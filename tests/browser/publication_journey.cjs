@@ -141,6 +141,7 @@ async function searchLoadAndRespond(page,configuration,load,label){
  await card.waitFor({state:'visible'});await card.click();
  await page.locator('#cargoOverlay').waitFor({state:'visible'});
  await page.locator('#mDesc').filter({hasText:label}).waitFor({state:'visible'});
+ assert.equal(await page.locator('#mDesc').textContent(),label);
  assert.equal(await page.locator('#mOwnerContacts a[href^="tel:"]:visible').count(),0);
  await page.locator('#respondPrice').fill('500');
  const response=await clickRequest(page,'#btnRespond','/api/responses/load/'+load.id,'POST',200);
@@ -249,7 +250,8 @@ async function contextPage(configuration,role){
 }
 async function run(configuration,index){
  const sh=await contextPage(configuration,'shipper'),ca=await contextPage(configuration,'carrier');
- const suffix=configuration.name+'.'+Date.now();
+ // Encode timestamp digits as letters so public QA labels cannot resemble phones.
+ const suffix=configuration.name+'.'+String(Date.now()).replace(/\d/g,d=>String.fromCharCode(97+Number(d)));
  try{
   const accounts={shipper:await register(sh.page,'shipper','shipper.'+suffix,index*2+1),carrier:await register(ca.page,'carrier','carrier.'+suffix,index*2+2)};
   const cargo=await cargoPath(sh.page,ca.page,configuration,accounts,'QA cargo '+suffix);
