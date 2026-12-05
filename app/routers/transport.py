@@ -15,12 +15,12 @@
 """
 from fastapi import APIRouter, Depends, HTTPException, Query, Header, BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, or_
+from sqlalchemy import select, func, or_, case
 from pydantic import BaseModel, Field, field_validator, model_validator
 from typing import Optional, Literal, Annotated
 from datetime import datetime, timezone
 
-from app.services.listing_freshness import current_transport_conditions, date_is_current, transport_availability_metadata
+from app.services.listing_freshness import current_transport_conditions, date_is_current, listing_day_start, transport_availability_metadata
 from app.services.transport_capacity import (TRUCK_TYPES, canonical_truck_type,
     validate_transport_capacity, capacity_metadata)
 from app.services.route_locations import RouteLocationInput, location_filter_clause
@@ -225,7 +225,11 @@ async def list_transport_offers(
     ))
     total = count_res.scalar_one()
 
-    q = q.order_by(TransportOffer.urgent.desc(), TransportOffer.created_at.desc())
+    # Keep expired history below current offers; urgency remains a display badge.
+    expiry_order = case((func.coalesce(TransportOffer.available_to,
+        TransportOffer.available_from) >= listing_day_start(), 0), else_=1)
+    q = q.order_by(expiry_order, TransportOffer.created_at.desc().nulls_last(),
+                   TransportOffer.id.desc())
     q = q.limit(limit).offset(offset)
     result = await db.execute(q)
     offers = result.scalars().all()
