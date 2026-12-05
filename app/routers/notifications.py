@@ -7,8 +7,9 @@ from app.database import get_db
 from app.models.notification import Notification
 from app.models.user import User
 from app.routers.auth import require_user
-from app.services.notifications import utc_iso, clean_data
+from app.services.notifications import utc_iso, public_data
 from app.services.user_display import display_name
+from app.services.public_text import redact_public_phones
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
 
@@ -27,10 +28,10 @@ async def inbox(limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=
     actors = {}
     if actor_ids:
         users = (await db.execute(select(User).where(User.id.in_(actor_ids)))).scalars().all()
-        actors = {user.id: display_name(user) for user in users}
+        actors = {user.id: redact_public_phones(display_name(user)) for user in users}
     serialized = []
     for row in rows:
-        data = clean_data(row.data)
+        data = public_data(row.data)
         if row.actor_id is not None:
             data["actor_name"] = actors.get(row.actor_id, "—")
         serialized.append({"id": row.id, "type": row.kind, "created_at": utc_iso(row.created_at),

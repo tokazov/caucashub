@@ -9,7 +9,7 @@ import re
 import unicodedata
 
 PHONE_REDACTION = '•••'
-_SEPARATORS = r'[\s()./\-\u2010-\u2015\u200b-\u200d\u2060\ufeff]*'
+_SEPARATORS = r'[\s()./:_\-\u2010-\u2015\u200b-\u200d\u2060\ufeff]*'
 _PHONE = re.compile(r'(?<!\d)(?:\+' + _SEPARATORS + r')?\d(?:' + _SEPARATORS + r'\d){6,}\)?(?!\d)')
 _DATE = re.compile(r'(?<!\d)(?:((?:19|20)\d{2})[-/.](\d{1,2})[-/.](\d{1,2})|(\d{1,2})[-/.](\d{1,2})[-/.]((?:19|20)\d{2}))(?!\d)')
 _COORDINATES = re.compile(r'(?<![\d.])([+-]?\d{1,2}\.\d{3,8})\s*[,;]\s*([+-]?\d{1,3}\.\d{3,8})(?![\d.])')
@@ -18,7 +18,7 @@ _CONTAINER = re.compile(r'\b[A-Z]{3}[UJZ]\d{7}\b')
 _QUANTITY = re.compile(r'(?<!\d)\d{1,6}(?:[.,]\d{1,3})?\s*(?:кг|kg|კგ|тонн(?:а|ы)?|т|tons?|tonnes?|ტონა|км|km|კმ|GEL|USD|EUR|лари|₾|\$|€)(?!\w)', re.IGNORECASE)
 _COMPLETE_GE_PHONE = re.compile(r'(?<!\d)(?:5\d{8}|\+?995\d{9}|00995\d{9})\s+$')
 _CONTACT_CUE = re.compile(r'(?:тел(?:ефон)?|номер|phone|tel|mobile|whatsapp|viber|ტელ(?:ეფონი)?|ნომერი)\s*[.:：-]?\s*$', re.IGNORECASE)
-_PUNCTUATION = str.maketrans({'＋': '+', '（': '(', '）': ')', '／': '/', '．': '.', '－': '-',
+_PUNCTUATION = str.maketrans({'＋': '+', '（': '(', '）': ')', '／': '/', '．': '.', '－': '-', '：': ':', '＿': '_',
                             "'": '-', '’': '-', '‘': '-', '`': '-', '"': '-'})
 
 
@@ -29,7 +29,7 @@ def _prior_digits(text, start):
         ch = text[index]
         if ch.isdecimal():
             count += 1
-        elif not (ch.isspace() or ch in '()./-+\u2010\u2011\u2012\u2013\u2014\u2015'):
+        elif not (ch.isspace() or ch in '()./:_-+\u2010\u2011\u2012\u2013\u2014\u2015'):
             break
     return count
 
