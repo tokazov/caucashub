@@ -5,6 +5,7 @@ from html import escape
 import math
 from sqlalchemy import select
 from app.models.notification import Notification, NotificationDelivery
+from app.services.public_text import redact_public_phones
 
 KINDS = frozenset({"new_response", "new_transport_request", "deal_created",
                    "delivery_waiting", "delivery_confirmation_required", "deal_completed",
@@ -30,6 +31,14 @@ def clean_data(data):
             if math.isfinite(number):
                 result[key] = number
     return result
+
+
+def public_data(data):
+    """Mask display text before length limits; retain the stored event snapshot."""
+    return clean_data({key: redact_public_phones(value)
+                       if key in _TEXT_FIELDS and isinstance(value, str) else value
+                       for key, value in (data or {}).items()})
+
 
 async def enqueue_event(db, *, event_key, kind, recipient_ids, actor_id=None, data=None):
     if kind not in KINDS or not isinstance(event_key, str) or not 1 <= len(event_key) <= 160:
@@ -99,11 +108,11 @@ def render_message(notification, language, actor_name=""):
     index = 1 if normalize_language(language) == "ge" else 0
     title = _TITLES[notification.kind][index]
     body = _BODIES[notification.kind][index]
-    data = clean_data(notification.data)
+    data = public_data(notification.data)
     route = " → ".join(str(data.get(key, "—")) for key in ("from_city", "to_city"))
     reference = str(data.get("deal_number") or "")
     amount = (f"{data['price']:,.2f} {data.get('currency', 'GEL')}" if 'price' in data else '')
-    details = [value for value in (reference, route if route != "— → —" else "", actor_name, amount) if value]
+    details = [value for value in (reference, route if route != "— → —" else "", redact_public_phones(actor_name), amount) if value]
     plain = title + "\n\n" + body
     if details:
         plain += "\n\n" + "\n".join(details)

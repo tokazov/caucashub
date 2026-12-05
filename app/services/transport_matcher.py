@@ -8,6 +8,7 @@
 """
 import logging
 import time
+from html import escape
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -16,6 +17,7 @@ from app.models.transport_subscription import TransportSubscription
 from app.models.transport_offer import TransportOffer
 from app.models.user import User
 from app.services.city_identity import endpoint_match_value
+from app.services.public_text import redact_public_phones
 
 logger = logging.getLogger(__name__)
 
@@ -123,10 +125,10 @@ async def _send_tg_notification(
 
     price_str = _format_offer_price(offer)
     cap_str   = _format_capacity(offer)
-    truck_str = offer.truck_type or ""
+    truck_str = redact_public_phones(offer.truck_type) or ""
 
     parts = ["🚛 *Новое транспортное предложение*"]
-    parts.append(f"*{offer.from_city} → {offer.to_city}*")
+    parts.append(f"*{redact_public_phones(offer.from_city)} → {redact_public_phones(offer.to_city)}*")
     details = []
     if truck_str:
         details.append(truck_str)
@@ -137,7 +139,7 @@ async def _send_tg_notification(
     if details:
         parts.append(" · ".join(details))
     if offer.notes:
-        parts.append(f"_{offer.notes[:80]}_")
+        parts.append(f"_{redact_public_phones(offer.notes)[:80]}_")
     parts.append(f"[Смотреть предложение]({site_url})")
 
     try:
@@ -173,15 +175,18 @@ async def _send_email_notification(
         return False
 
     lang = lang or "ka"
+    public_from = redact_public_phones(offer.from_city) or ''
+    public_to = redact_public_phones(offer.to_city) or ''
+    public_notes = escape((redact_public_phones(offer.notes) or '')[:100])
     subject = _tm(lang,
-        f"🚛 ტრანსპორტი: {offer.from_city} → {offer.to_city}",
-        f"🚛 Транспорт: {offer.from_city} → {offer.to_city}"
+        f"🚛 ტრანსპორტი: {public_from} → {public_to}",
+        f"🚛 Транспорт: {public_from} → {public_to}"
     )
     price_str = _format_offer_price(offer)
     cap_str   = _format_capacity(offer)
     note_row = (
-        f'<tr><td>{_tm(lang,"შენიშვნა","Примечание")}:</td><td>{offer.notes[:100]}</td></tr>'
-        if offer.notes else ""
+        f'<tr><td>{_tm(lang,"შენიშვნა","Примечание")}:</td><td>{public_notes}</td></tr>'
+        if public_notes else ""
     )
     html = f"""
     <div style="font-family:sans-serif;max-width:500px;margin:0 auto">
@@ -190,9 +195,9 @@ async def _send_email_notification(
       </div>
       <div style="padding:20px;background:#fff">
         <h3 style="color:#1a1a2e">🚛 {_tm(lang,'ახალი სატრანსპორტო შეთავაზება თქვენი გამოწერით','Новое транспортное предложение по вашей подписке')}</h3>
-        <p style="font-size:18px;font-weight:bold">{offer.from_city} → {offer.to_city}</p>
+        <p style="font-size:18px;font-weight:bold">{escape(public_from)} → {escape(public_to)}</p>
         <table style="font-size:14px;color:#333">
-          <tr><td>{_tm(lang,'კუზოვი','Кузов')}:</td><td>{offer.truck_type or '—'}</td></tr>
+          <tr><td>{_tm(lang,'კუზოვი','Кузов')}:</td><td>{escape(redact_public_phones(offer.truck_type) or '—')}</td></tr>
           <tr><td>{_tm(lang,'ტევადობა','Вместимость')}:</td><td>{cap_str or '—'}</td></tr>
           <tr><td>{_tm(lang,'ფასი','Цена')}:</td><td>{price_str}</td></tr>
           {note_row}

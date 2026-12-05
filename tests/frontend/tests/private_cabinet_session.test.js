@@ -43,14 +43,16 @@ function cabinet(path){
  }};
 }
 for(const path of ['main.js','frontend/main.js']){
- test(path+': real logout clears every private cache and visible cabinet while preserving public feeds',()=>{
+ test(path+': real logout clears private cabinet and applies the public-cache policy',()=>{
   const h=cabinet(path);h.context.LOCAL=[{id:99,public:true}];h.context.doLogout();
   for(const key of ['_myLoads','_orders','_deals','_myTrucks','_subscriptions','dealsData'])assert.equal(h.context[key].length,0,key);
   assert.equal(Object.keys(h.context._loadResponses).length,0);assert.equal(Object.keys(h.context.window._truckCache).length,0);
   for(const key of ['ch_my_loads','ch_orders','ch_my_trucks','ch_notifs','ch_ai_parsed_load','ch_user'])assert.ok(h.calls.removed.includes(key),key);
   assert.equal(h.context.user,null);assert.equal(h.context.token,null);assert.equal(h.fields.cabinetPanel.style.display,'none');
   for(const id of ['myLoadsList','myDealsList','myTransportRequestsIn','paymentsList','subscriptionsList'])assert.equal(h.fields[id].innerHTML,'',id);
-  assert.ok(h.calls.stopped>0);assert.equal(h.context.LOCAL[0].id,99);
+  assert.ok(h.calls.stopped>0);
+  if(path==='frontend/main.js')assert.equal(h.context.LOCAL.length,0,'Legacy public caches must be refetched after logout');
+  else assert.equal(h.context.LOCAL[0].id,99);
  });
  test(path+': all three deferred cabinet responses cannot repopulate a different account',async()=>{
   for(const mode of ['logout','new-account','same-token-new-owner','rotated-token']){

@@ -9,6 +9,7 @@ from app.models.deal import Deal
 from app.models.deal_review import DealReview
 from app.models.user import User
 from app.services.normalizers import sanitize_text
+from app.services.public_text import redact_public_phones
 from app.services.public_ratings import (
     confirmed_completed_deal, eligible_public_review, public_rating_fields, public_ratings,
 )
@@ -28,6 +29,7 @@ def _text(value, limit=200):
         return None
     value = sanitize_text(value.strip(), max_length=limit + 512)
     value = re.sub(r'[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+', '•••', value)
+    value = redact_public_phones(value)
     value = re.sub(r'\+?\d(?:[\s().\-]*\d){6,}', '•••', value)
     return value[:limit]
 

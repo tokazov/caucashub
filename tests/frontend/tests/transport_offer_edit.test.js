@@ -312,3 +312,10 @@ test('an old create-success timer cannot close or reload a newer editor',async t
  assert.equal(h.node('postTransportOverlay').classList.contains('on'),true);
  assert.equal(h.calls.closed.length,before.closed);assert.equal(h.calls.refreshOwn,before.own);assert.equal(h.calls.refreshPublic,before.pub);
 });
+
+test('a raw owner transport response stays private until the public GET refresh',async t=>{
+ const h=harness(t);h.w._transportOffers=[offer({notes:'Public •••'})];await h.edit();
+ h.node('ptNotes').value='Owner contact 599123456';await h.w.submitTransportOffer();
+ assert.equal(h.w._myTransportOffers[0].notes,'Owner contact 599123456');
+ assert.equal(h.w._transportOffers[0].notes,'Public •••');assert.equal(h.calls.refreshPublic,1);
+});

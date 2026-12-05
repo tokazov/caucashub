@@ -9,6 +9,7 @@ from datetime import timedelta
 
 from app.services.cities_seed import CITIES_SEED
 from app.services.listing_freshness import loading_day, listing_day_start, parse_loading_day
+from app.services.public_text import redact_public_phones
 
 
 def city_key(value):
@@ -192,7 +193,7 @@ def public_listing(row, transport=False):
     else:
         price = row.price_usd if intl else row.price_gel
         currency = "$" if intl else "₾"
-    return {"id": row.id, "from": row.from_city, "to": row.to_city,
+    return {"id": row.id, "from": redact_public_phones(row.from_city), "to": redact_public_phones(row.to_city),
             "kg": row.capacity_kg if transport else row.weight_kg,
-            "truck": truck_key(row.truck_type), "price": float(price) if price is not None else None,
+            "truck": redact_public_phones(truck_key(row.truck_type)), "price": float(price) if price is not None else None,
             "cur": currency, "kind": "transport" if transport else "load"}

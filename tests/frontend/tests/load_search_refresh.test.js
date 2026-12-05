@@ -27,6 +27,17 @@ test('frontend: authoritative empty refresh removes old public results and unsen
  assert.equal(h.ctx._myLoads[0].id,'private-draft');
  assert.equal(h.ctx._serverTotal,0);
 });
+
+test('frontend: private hydration after public refresh cannot populate a changed account',async()=>{
+ const held=defer(),h=sync('frontend/api.js',[{id:1,matches:true,desc:'Public •••'}]);
+ h.ctx.user={userId:7};h.ctx.token='token-a';h.ctx.getToken=()=>h.ctx.token;h.ctx.decodeJwtUserId=()=>7;
+ h.ctx.CaucasAPI.getMyLoads=()=>held.promise;
+ const pending=h.ctx.syncLoadsFromServer();
+ for(let i=0;i<6;i++)await Promise.resolve();
+ h.ctx.user={userId:8};h.ctx.token='token-b';
+ held.resolve([{id:1,desc:'Private 599123456'}]);await pending;
+ assert.equal(h.ctx._myLoads.length,0);assert.equal(h.ctx.LOCAL[0].desc,'Public •••');
+});
 for(const staleFails of [false,true])test('frontend: stale '+(staleFails?'error':'success')+' cannot finish a newer scope request',async()=>{
  const old=defer(),latest=defer(),requests=[];
  const h=sync('frontend/api.js',({scope})=>{requests.push(scope);return requests.length===1?old.promise:latest.promise;});
