@@ -49,10 +49,10 @@ for(const path of ['main.js','frontend/main.js']) {
     assert.equal(fields.postSuccess.style.display,'none');
     assert.equal(calls.timers.length,0);
     resolve(saved);await pending;
-    assert.equal(context.LOCAL.length,1);
+    assert.equal(context.LOCAL.length,path==='frontend/main.js'?0:1);
     assert.equal(context._myLoads.length,1);
-    assert.equal(context.LOCAL[0].id,31);
-    assert.equal(context.LOCAL[0].price,375.5);
+    assert.equal(context._myLoads[0].id,31);
+    assert.equal(context._myLoads[0].price,375.5);
     assert.equal(calls.requests[0].load.kg,1250.5);
     assert.equal(fields.postSuccess.style.display,'block');
     assert.equal(calls.closed.length,0);
@@ -67,7 +67,8 @@ for(const path of ['main.js','frontend/main.js']) {
     assert.equal(calls.requests[0].load.scope,'intl');
     assert.equal(calls.requests[0].load.cur,'$');
     assert.equal(context.LOCAL.length,0);
-    assert.equal(context.INTL[0].serverId,31);
+    if(path==='frontend/main.js'){assert.equal(context.INTL.length,0);assert.equal(context._myLoads[0].serverId,31);}
+    else assert.equal(context.INTL[0].serverId,31);
   });
 
   for(const reply of [
@@ -93,7 +94,7 @@ for(const path of ['main.js','frontend/main.js']) {
     await context.doPostLoad();
     assert.deepEqual(calls.requests.map(r=>r.key),['form-key','form-key']);
     assert.equal(context._myLoads.length,1);
-    assert.equal(context.LOCAL.length,1);
+    assert.equal(context.LOCAL.length,path==='frontend/main.js'?0:1);
   });
 
   test(path+': expired login and tariff limits preserve the entered form',async()=>{
@@ -134,7 +135,9 @@ for(const path of ['main.js','frontend/main.js']) {
     context.LOCAL.push({id:31,serverId:31});context._myLoads.push({id:31,serverId:31});
     await context.doPostLoad();
     assert.equal(context.LOCAL.length,1);assert.equal(context._myLoads.length,1);
-    assert.equal(context.LOCAL[0].from,'Tbilisi');
+    assert.equal(context._myLoads[0].from,'Tbilisi');
+    if(path==='frontend/main.js')assert.equal(context.LOCAL[0].from,undefined,'Raw owner response must not rewrite a public row');
+    else assert.equal(context.LOCAL[0].from,'Tbilisi');
   });
 
   test(path+': previous success timer cannot close a new publication form',async()=>{

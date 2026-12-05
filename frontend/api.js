@@ -270,12 +270,13 @@ async function syncLoadsFromServer(){
   const requestedScope=scope;
   const syncSequence=(window._loadsSyncSequence||0)+1;
   window._loadsSyncSequence=syncSequence;
-  const current=()=>syncSequence===window._loadsSyncSequence&&scope===requestedScope;
+  const syncOwner=typeof user==='undefined'?null:user,tok=getToken();
+  const current=()=>syncSequence===window._loadsSyncSequence&&scope===requestedScope&&getToken()===tok
+    &&(typeof user==='undefined'?null:user)===syncOwner;
   var syncFailed=false;
   window._loadsLoading = true;
   try {
     // Определяем currentUserId из токена
-    const tok = getToken();
     if(tok){
       currentUserId = decodeJwtUserId(tok);
     } else {

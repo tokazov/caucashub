@@ -127,7 +127,7 @@ test('unknown locality 422 preserves the address draft and never creates local s
 test('server-recognized international route cannot be temporarily inserted into Local',async()=>{
  const h=environment({reply:{ok:true,data:{id:502,from:'Тбилиси',to:'Владикавказ',route_scope:'intl'}}});
  h.fields.pFromAddr.value='Тбилиси';h.fields.pToAddr.value='Владикавказ';await h.ctx.doPostLoad();
- assert.equal(h.ctx.LOCAL.length,0);assert.equal(h.ctx.INTL.length,1);assert.equal(h.ctx.INTL[0].id,502);
+ assert.equal(h.ctx.LOCAL.length+h.ctx.INTL.length,0);assert.equal(h.ctx._myLoads[0].id,502);assert.equal(h.ctx._myLoads[0].scope,'intl');
 });
 
 test('international address geocoding is not forced to append Georgia',async()=>{

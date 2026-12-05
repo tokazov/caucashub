@@ -17,6 +17,7 @@ from app.models.transport_offer import TransportOffer
 from app.models.user import User
 from app.services.listing_freshness import current_load_conditions, current_transport_conditions
 from app.services.mari import clean_state, draft_question, listing_matches, public_listing
+from app.services.public_text import redact_public_phones
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +83,7 @@ async def ai_chat(req: ChatRequest, db: AsyncSession = Depends(get_db)):
     )
     loads = result.scalars().all()
     loads_ctx = "\n".join([
-        f"- {lo.from_city} → {lo.to_city}, {lo.weight_kg}кг, {lo.truck_type}, ${lo.price_usd}"
+        f"- {redact_public_phones(lo.from_city)} → {redact_public_phones(lo.to_city)}, {lo.weight_kg}кг, {redact_public_phones(lo.truck_type)}, ${lo.price_usd}"
         for lo in loads
     ]) or "Грузы не найдены"
 
@@ -90,7 +91,7 @@ async def ai_chat(req: ChatRequest, db: AsyncSession = Depends(get_db)):
 
     response = await generate_reply(prompt)
     return {
-        "reply": response.text,
+        "reply": redact_public_phones(response.text),
         "loads_count": len(loads)
     }
 

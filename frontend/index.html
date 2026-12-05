@@ -432,7 +432,8 @@ window.loadYmapsLazy = function(cb, onError) {
     </div>
     <div class="form-group" style="margin-bottom:16px">
       <label data-i18n="post_transport_lbl_notes">Примечание (опц.)</label>
-      <input class="form-input" id="ptNotes" placeholder="Готов к загрузке сразу" data-i18n-ph="post_transport_ph_notes">
+      <input class="form-input" id="ptNotes" placeholder="Готов к загрузке сразу" data-i18n-ph="post_transport_ph_notes" aria-describedby="ptNotesPrivacyHint">
+      <div id="ptNotesPrivacyHint" style="font-size:11px;color:#aaa;margin-top:3px" data-i18n="public_phone_text_hint">Телефоны в публичном тексте скрываются. Номер для связи укажите в профиле.</div>
     </div>
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px">
       <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px">
@@ -1113,7 +1114,8 @@ window.loadYmapsLazy = function(cb, onError) {
     </div>
     <div class="form-group">
       <label><span data-i18n="None"><span data-i18n="lbl_cargo_desc">Описание груза</span></span></label>
-      <input class="form-input" type="text" id="pDesc" placeholder="Стройматериалы, паллеты, документы готовы..." data-i18n-ph="ph_cargo_desc">
+      <input class="form-input" type="text" id="pDesc" placeholder="Стройматериалы, паллеты, документы готовы..." data-i18n-ph="ph_cargo_desc" aria-describedby="pDescPrivacyHint">
+      <div id="pDescPrivacyHint" style="font-size:11px;color:#aaa;margin-top:3px" data-i18n="public_phone_text_hint">Телефоны в публичном тексте скрываются. Номер для связи укажите в профиле.</div>
     </div>
     <div class="form-group">
       <label><span data-i18n="None"><span data-i18n="lbl_pay_type"><span data-i18n="lbl_pay_type">Тип оплаты</span></span></span></label>

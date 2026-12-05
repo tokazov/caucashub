@@ -1171,14 +1171,15 @@ function renderLoads(data){
 
 // ── RENDER TRUCKS ─────────────────────────────────────
 let _myTrucks = [];
-try { _myTrucks = JSON.parse(localStorage.getItem('ch_my_trucks')||'[]'); } catch(e){}
+// Legacy unscoped drafts stay in storage, outside the public catalogue.
 
 function renderTrucks(){
   const list=document.getElementById('truckList');
   if(!list) return;
   list.innerHTML='';
   window._truckCache = {}; // сбрасываем кеш перед каждым рендером
-  const allTrucks = [..._myTrucks, ...(window._serverTrucks||[]), ...((_myTrucks.length||(window._serverTrucks||[]).length)?[]:TRUCKS)];
+  const publicOwnTrucks=_myTrucks.filter(t=>t.publicText===true);
+  const allTrucks = [...publicOwnTrucks, ...(window._serverTrucks||[]), ...((publicOwnTrucks.length||(window._serverTrucks||[]).length)?[]:TRUCKS)];
   const countEl = document.getElementById('truckCount');
   if(countEl) countEl.textContent = allTrucks.length + ' ' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).trucks_free||'машин свободно');
   allTrucks.forEach((t, _ti)=>{
@@ -1284,7 +1285,7 @@ async function syncTrucksFromServer(){
       if(!current())return;
       const uid = currentUserId;
       const all = (d.trucks||[]).map(t=>({
-        id:'srv_'+t.id,userId:t.user_id,from:t.available_from||'Тбилиси',to:t.available_to||'Любое',
+        id:'srv_'+t.id,publicText:true,userId:t.user_id,from:t.available_from||'Тбилиси',to:t.available_to||'Любое',
         type:t.truck_type,kg:t.capacity_kg,plate:t.plate||'—',phone:t.phone||'',
         co:t.company||(TRANSLATIONS[lang]||TRANSLATIONS['ru']).role_carrier||'Перевозчик',rat:t.rating??null,review_count:t.review_count??0,rating_verified:t.rating_verified===true,trips:t.trips||0,
         isOwn:(t.user_id==uid),date:t.available_date||''
@@ -2306,6 +2307,26 @@ async function doRegister(){
   if(btn){btn.textContent=(TRANSLATIONS[lang]||TRANSLATIONS['ru']).btn_register_submit||'Создать аккаунт';btn.disabled=false;}
 }
 function resetCabinetState(clearDraft=false){
+  if(typeof invalidateLoadEditor==='function')invalidateLoadEditor();
+  window._loadsSyncSequence=(window._loadsSyncSequence||0)+1;
+  window._postLoadSaveSequence=(window._postLoadSaveSequence||0)+1;
+  if(typeof _postLoadSubmitting!=='undefined')_postLoadSubmitting=false;
+  if(typeof _postLoadIdempotencyKey!=='undefined')_postLoadIdempotencyKey=null;
+  for(const rows of [typeof LOCAL!=='undefined'?LOCAL:null,typeof INTL!=='undefined'?INTL:null])if(Array.isArray(rows))rows.splice(0);
+  window.allLoads=[];
+  if(typeof _transportOffers!=='undefined')_transportOffers=[];
+  if(typeof _transportTotal!=='undefined')_transportTotal=0;
+  if(typeof _transportRequestRevision!=='undefined')_transportRequestRevision++;
+  if(typeof _transportLoading!=='undefined')_transportLoading=false;
+  if(typeof _cancelTransportRender==='function')_cancelTransportRender();
+  for(const id of ['cargoList','transportList','truckList']){const list=document.getElementById(id);if(list)list.innerHTML='';}
+  for(const id of ['pFromAddr','pToAddr','pWeight','pPrice','pDesc','pDate','pDate2']){
+    const input=document.getElementById(id);if(input)input.value='';
+  }
+  const urgent=document.getElementById('pUrgent');if(urgent)urgent.checked=false;
+  if(typeof addrSelected!=='undefined'){addrSelected.pFrom=null;addrSelected.pTo=null;}
+  window.CaucasLocations?.close?.(false);
+  for(const field of ['pFrom','pTo'])window.CaucasLocations?.search?.(field,'');
   if(typeof resetTransportOfferEditor==='function')resetTransportOfferEditor(true);
   if(typeof stopCabRefresh==='function')stopCabRefresh();
   if(typeof _myLoads!=='undefined')_myLoads=[];
@@ -2373,6 +2394,8 @@ function doLogout(){
   document.getElementById('ordersEmpty').innerHTML='<div class="icon">📋</div><div style="font-size:18px;font-weight:700;color:#555;margin-bottom:8px">'+(TRANSLATIONS[lang]||TRANSLATIONS['ru']).empty_orders||'Нет активных заказов'+'</div><div style="font-size:14px;margin-bottom:20px">Войдите в аккаунт чтобы видеть свои заказы</div><button class="btn-primary" style="max-width:200px;margin:0 auto" onclick="openAuth(\'login\')">Войти</button>';
   document.getElementById('ordersList').style.display='none';
   closeModal('profileOverlay');
+  if(typeof syncLoadsFromServer==='function')syncLoadsFromServer();
+  if(typeof loadTransportOffers==='function')loadTransportOffers();
 }
 function openProfile(){
   if(!user){openAuth('login');return;}
@@ -2434,6 +2457,7 @@ function readPublicationEndpoint(field,raw){
 
 function openPostLoad(){
   if(_postLoadSubmitting) return;
+  if(typeof invalidateLoadEditor==='function')invalidateLoadEditor();
   if(!user){openAuth('register');return;}
   // Новый ключ идемпотентности для каждого открытия формы
   _postLoadIdempotencyKey = _genUUID();
@@ -2510,6 +2534,11 @@ async function doPostLoad(){
   const cur = scope==='intl' ? '$' : '₾';
   const submittedScope=scope==='intl'?'intl':'local';
   const submittedUserId=currentUserId;
+  const submittedOwner=user,submittedToken=getToken();
+  const formRevision=typeof _loadEditorOpenId==='undefined'?0:_loadEditorOpenId;
+  const saveSequence=(window._postLoadSaveSequence||0)+1;window._postLoadSaveSequence=saveSequence;
+  const current=()=>user===submittedOwner&&getToken()===submittedToken&&window._postLoadSaveSequence===saveSequence
+    &&(typeof _loadEditorOpenId==='undefined'?0:_loadEditorOpenId)===formRevision;
   const newLoad={from,to,kg,type:truckTypeApi,typeLabel:truck,...tc,price,cur,date:loadDate,date2:loadDate2,...loadingDates,urgent,scope:submittedScope,desc,co:user.name,pay,from2:fromAddr,to2:toAddr,badge:urgent?'urgent':'new',ownerId:user.email,userId:submittedUserId};
   for(const [side,endpoint] of [['from',fromEndpoint],['to',toEndpoint]]){
     if(endpoint.location)newLoad[side+'_location']=endpoint.location;
@@ -2524,6 +2553,7 @@ async function doPostLoad(){
   let saved=false;
   try {
     const r=await CaucasAPI.createLoad(newLoad,_postLoadIdempotencyKey);
+    if(!current())return;
     if(!r?.ok || !r.load?.serverId){
       if(r?.error==='session_expired'){
         if(typeof setToken==='function') setToken(null);
@@ -2540,17 +2570,13 @@ async function doPostLoad(){
       return;
     }
     const confirmed={...newLoad,...r.load,id:r.load.serverId,fromServer:true,userId:submittedUserId};
-    const confirmedScope=confirmed.route_scope||confirmed.scope||submittedScope;
-    const target=confirmedScope==='intl'?INTL:LOCAL;
-    const index=target.findIndex(l=>(l.serverId||l.id)===confirmed.serverId);
-    if(index<0) target.unshift(confirmed); else target[index]=confirmed;
-    window.allLoads=[...LOCAL,...INTL];
     if(currentUserId===submittedUserId){
       const ownIndex=_myLoads.findIndex(l=>(l.serverId||l.id)===confirmed.serverId);
       if(ownIndex<0) addMyLoad(confirmed);
       else {_myLoads[ownIndex]=confirmed;persistMyLoads();}
     }
     saved=true;
+    if(typeof syncLoadsFromServer==='function')syncLoadsFromServer();
     _postLoadIdempotencyKey=null;
     window._cabinetFetching=false;window._tabRestored=false;
     const visible=scope==='intl'?INTL:LOCAL;
@@ -2560,13 +2586,13 @@ async function doPostLoad(){
     document.getElementById('postSuccess').style.display='block';
     setTimeout(()=>{
       // An old completion timer must not close a newly opened form.
-      if(_postLoadIdempotencyKey===null && !_editingLoadId) closeModal('postOverlay');
+      if(current()&&_postLoadIdempotencyKey===null && !_editingLoadId) closeModal('postOverlay');
     },1200);
   } catch(error) {
-    showToastWarn(T.warn_network||'Нет связи с сервером');
+    if(current())showToastWarn(T.warn_network||'Нет связи с сервером');
   } finally {
-    _postLoadSubmitting=false;
-    if(!saved && _submitBtn){_submitBtn.disabled=false;_submitBtn.textContent=T.btn_post_submit||'Разместить груз';}
+    if(window._postLoadSaveSequence===saveSequence)_postLoadSubmitting=false;
+    if(current()&&!saved && _submitBtn){_submitBtn.disabled=false;_submitBtn.textContent=T.btn_post_submit||'Разместить груз';}
   }
 }
 
@@ -2869,19 +2895,51 @@ async function deleteMyLoad(id){
 
 // Редактирование своего груза
 let _editingLoadId = null;
-function editMyLoad(id){
-  const load = _myLoads.find(l=>l.id===id) || LOCAL.find(l=>l.id===id);
+var _loadEditorOpenId=0;
+var _loadEditorSession=null;
+function invalidateLoadEditor(){_loadEditorOpenId++;_loadEditorSession=null;_editingLoadId=null;}
+async function editMyLoad(id){
+  if(_postLoadSubmitting)return;
+  const owner=user,token=typeof getToken==='function'?getToken():null;
+  if(!owner||!token){openAuth('login');return;}
+  let load = _myLoads.find(l=>l.id===id) || LOCAL.find(l=>l.id===id) || INTL.find(l=>l.id===id);
   if(!load) return;
-
+  const publicLoad=LOCAL.find(l=>l.id===id)||INTL.find(l=>l.id===id);
+  const serverId=load.serverId||(load.fromServer?load.id:null)||publicLoad?.serverId||(publicLoad?.fromServer?publicLoad.id:null);
+  let ticket=++_loadEditorOpenId;
+  const current=()=>ticket===_loadEditorOpenId&&user===owner&&getToken()===token;
+  if(serverId){
+    try{
+      const response=await fetch(API_BASE+'/api/loads/my/loads',{
+        headers:{Authorization:'Bearer '+token},credentials:'omit',redirect:'error',signal:AbortSignal.timeout(10000)
+      });
+      const data=await response.json();if(!current())return;
+      if(!response.ok||!Array.isArray(data?.loads))throw Error('Owner loads unavailable');
+      const raw=data.loads.find(row=>row&&row.id===Number(serverId));
+      const ownerId=Number(owner.userId??owner.id??currentUserId);
+      if(!raw||(Number.isSafeInteger(ownerId)&&ownerId>0&&raw.user_id!=null&&Number(raw.user_id)!==ownerId))throw Error('Own load unavailable');
+      load={...(typeof mapServerLoad==='function'?mapServerLoad(raw):raw),id,serverId:Number(serverId),fromServer:true};
+    }catch(error){
+      if(current())showToastWarn((TRANSLATIONS[lang]||TRANSLATIONS.ru).load_edit_load_error||'Не удалось загрузить данные груза. Попробуйте ещё раз.');
+      return;
+    }
+  }
+  if(!current())return;
 
   // Закрываем модал груза перед открытием формы редактирования
   if(typeof closeModal === 'function') closeModal('cargoOverlay');
 
   // Открываем форму размещения с данными груза
   if(typeof openPostLoad === 'function') openPostLoad();
+  ticket=_loadEditorOpenId;
+  if(!current())return;
+  if(serverId){
+    const index=_myLoads.findIndex(row=>row.id===id||(row.serverId||row.id)===Number(serverId));
+    if(index===-1)_myLoads.push(load);else _myLoads[index]=load;
+  }
   _editingLoadId=id;
+  _loadEditorSession={owner,token,ticket,load};
 
-  setTimeout(()=>{
     const fill = (elId, val) => { const el=document.getElementById(elId); if(el&&val!=null) el.value=val; };
     fill('pFromAddr', load.from2||load.from);
     fill('pToAddr',   load.to2||load.to);
@@ -2905,15 +2963,17 @@ function editMyLoad(id){
     const title = document.querySelector('#postOverlay .modal-title');
     if(title) title.textContent = (TRANSLATIONS[lang]||TRANSLATIONS['ru']).modal_edit_title||'✏️ Редактировать груз';
     const btn = document.querySelector('#postOverlay .btn-primary');
-    if(btn) btn.textContent = '💾 Сохранить изменения';
-    btn.onclick = saveEditedLoad;
-  }, 300);
+    if(btn){btn.textContent=(TRANSLATIONS[lang]||TRANSLATIONS.ru).post_transport_save||'💾 Сохранить изменения';btn.onclick=saveEditedLoad;}
 }
 
 
 async function saveEditedLoad(){
   if(!_editingLoadId) return doPostLoad();
-  const original=_myLoads.find(l=>l.id===_editingLoadId)
+  const session=typeof _loadEditorSession==='undefined'?null:_loadEditorSession;
+  const current=()=>!session||(session===_loadEditorSession&&user===session.owner&&getToken()===session.token&&_loadEditorOpenId===session.ticket);
+  if(!current())return;
+  const editId=_editingLoadId;
+  const original=session?.load||_myLoads.find(l=>l.id===editId)
     || LOCAL.find(l=>l.id===_editingLoadId) || INTL.find(l=>l.id===_editingLoadId);
   const serverId=original && (original.serverId || (original.fromServer ? original.id : null));
   if(!serverId || !getToken()){
@@ -2955,22 +3015,23 @@ async function saveEditedLoad(){
   if(btn) btn.disabled=true;
   try {
     const result=await CaucasAPI.updateLoad(serverId,updates);
+    if(!current())return;
     if(!result.ok) { showToastWarn(result.error || 'Не удалось сохранить изменения'); return; }
     const changed={...original,...result.load};
-    for(const list of [LOCAL,INTL,_myLoads]){
-      const i=list.findIndex(l=>l.id===_editingLoadId || l.serverId===serverId);
+    for(const list of [_myLoads]){
+      const i=list.findIndex(l=>l.id===editId || l.serverId===serverId);
       if(i!==-1) list[i]={...changed,id:list[i].id,serverId};
     }
-    window.allLoads=[...LOCAL,...INTL];
     persistMyLoads();
+    if(typeof syncLoadsFromServer==='function')syncLoadsFromServer();
     _editingLoadId=null;
     closeModal('postOverlay');
     renderLoads(scope==='local'?LOCAL:INTL);
     if(typeof _renderOrders==='function') _renderOrders();
   } catch(e) {
-    showToastWarn('Нет соединения. Изменения не сохранены');
+    if(current())showToastWarn('Нет соединения. Изменения не сохранены');
   } finally {
-    if(btn) btn.disabled=false;
+    if(current()&&btn)btn.disabled=false;
   }
 }
 
@@ -3648,6 +3709,8 @@ const TRANSLATIONS = {
     public_new_carrier: "Новый перевозчик",
     public_reviews: "отзывов",
     load_empty_help: "По выбранным фильтрам пока нет грузов. Разместите груз или запросите помощь.",
+    public_phone_text_hint: 'Телефоны в публичном тексте скрываются. Номер для связи укажите в профиле.',
+    load_edit_load_error: 'Не удалось загрузить данные груза. Попробуйте ещё раз.',
     empty_post_request: "Оставить заявку на перевозку",
     empty_ask_help: "Помощь Мари",
     transport_expired: "Срок доступности истёк",
@@ -4293,6 +4356,8 @@ const TRANSLATIONS = {
     public_new_carrier: "ახალი გადამზიდველი",
     public_reviews: "შეფასება",
     load_empty_help: "არჩეული ფილტრებით ტვირთები ჯერ არ არის. განათავსეთ ტვირთი ან ითხოვეთ დახმარება.",
+    public_phone_text_hint: 'საჯარო ტექსტში ტელეფონის ნომრები იმალება. საკონტაქტო ნომერი პროფილში მიუთითეთ.',
+    load_edit_load_error: 'ტვირთის მონაცემების ჩატვირთვა ვერ მოხერხდა. სცადეთ ხელახლა.',
     empty_post_request: "გადაზიდვის განაცხადის დატოვება",
     empty_ask_help: "მარის დახმარება",
     transport_expired: "ხელმისაწვდომობის ვადა ამოიწურა",
@@ -5618,6 +5683,7 @@ window.trapFocus = trapFocus;
 
 // ── MODALS ────────────────────────────────────────────
 function closeModal(id){ 
+  if(id==='postOverlay'&&typeof invalidateLoadEditor==='function')invalidateLoadEditor();
   if(id==='postTransportOverlay'&&typeof resetTransportOfferEditor==='function')resetTransportOfferEditor();
   var el = document.getElementById(id);
   if(!el) return;

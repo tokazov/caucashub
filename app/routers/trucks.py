@@ -7,6 +7,7 @@ from app.models.user import User
 from app.routers.auth import require_user
 from app.services.user_display import display_name
 from app.services.public_ratings import public_ratings, public_rating_fields
+from app.services.public_text import redact_public_phones
 from app.services.transport_capacity import (TRUCK_TYPES, canonical_truck_type,
     validate_transport_capacity, capacity_metadata)
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -66,18 +67,18 @@ async def get_trucks(
         trucks.append({
             "id": truck.id,
             "user_id": truck.user_id,
-            "company": display_name(user),
+            "company": redact_public_phones(display_name(user)),
             # Public catalogue contacts follow the accepted-deal policy (ADR-013).
             "phone": None,
             **public_rating_fields(ratings.get(user.id)),
             **capacity_metadata(truck.truck_type, truck.capacity_kg),
             "trips": user.trips_count or 0,
-            "truck_type": truck.truck_type,
+            "truck_type": redact_public_phones(truck.truck_type),
             "capacity_kg": truck.capacity_kg,
             "volume_m3": truck.volume_m3,
-            "plate": truck.plate,
-            "available_from": truck.available_from,
-            "available_to": truck.available_to or "Любое направление",
+            "plate": redact_public_phones(truck.plate),
+            "available_from": redact_public_phones(truck.available_from),
+            "available_to": redact_public_phones(truck.available_to) or "Любое направление",
             "available_date": truck.available_date.strftime("%d.%m.%y") if truck.available_date else None,
             "created_at": truck.created_at.isoformat() if truck.created_at else None,
         })

@@ -100,6 +100,45 @@ async def test_destination_weight_body_date_and_scope_are_real_filters(mari):
 
 
 @pytest.mark.asyncio
+async def test_dispatcher_masks_stored_route_even_when_search_uses_the_same_text(mari):
+    client, sessions, answer, _ = mari
+    original = 'Тбилиси +995599123456'
+    async with sessions() as db:
+        row = await db.get(Load, 1)
+        row.from_city = original
+        await db.commit()
+    answer({'intent': 'search_load', 'from': original, 'to': 'Батуми'})
+    result = await client.post('/api/ai/dispatcher', json={'message': original, 'lang': 'ru'})
+    assert result.status_code == 200
+    card = next(row for row in result.json()['loads'] if row['id'] == 1)
+    assert card['from'] == 'Тбилиси •••'
+    assert '+995599123456' not in json.dumps(result.json()['loads'])
+    async with sessions() as db:
+        assert (await db.get(Load, 1)).from_city == original
+
+
+@pytest.mark.asyncio
+async def test_legacy_chat_masks_stored_context_and_generated_reply(mari, monkeypatch):
+    client, sessions, _, _ = mari
+    original = 'Тбилиси +995599123456'
+    async with sessions() as db:
+        row = await db.get(Load, 1)
+        row.from_city = original
+        await db.commit()
+    prompts = []
+    def generate(prompt):
+        prompts.append(prompt)
+        return SimpleNamespace(text='Контакт: +995599123456')
+    monkeypatch.setattr(ai.model, 'generate_content', generate)
+    result = await client.post('/api/ai/chat', json={'message': 'Find cargo', 'lang': 'ru'})
+    assert result.status_code == 200
+    assert result.json()['reply'] == 'Контакт: •••'
+    assert '+995599123456' not in prompts[0]
+    async with sessions() as db:
+        assert (await db.get(Load, 1)).from_city == original
+
+
+@pytest.mark.asyncio
 async def test_transport_search_requires_current_dates_and_enough_capacity(mari):
     client, _, answer, _ = mari
     answer({"intent": "search_transport", "from": "თბილისი", "to": "ბათუმი", "truck": "bort", "weight_cap": 4000})

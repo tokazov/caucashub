@@ -9,6 +9,7 @@
 """
 import logging
 import time
+from html import escape
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -17,6 +18,7 @@ from app.models.subscription import RouteSubscription
 from app.models.user import User
 from app.services.city_identity import endpoint_match_value
 from app.models.load import Load
+from app.services.public_text import redact_public_phones
 
 logger = logging.getLogger(__name__)
 
@@ -132,10 +134,10 @@ async def _send_tg_notification(
 
     price_str  = _format_price(load)
     weight_str = _format_weight(load)
-    truck_str  = load.truck_type or ""
+    truck_str  = redact_public_phones(load.truck_type) or ""
 
     parts = ["🚛 *Новый груз по подписке*"]
-    parts.append(f"*{load.from_city} → {load.to_city}*")
+    parts.append(f"*{redact_public_phones(load.from_city)} → {redact_public_phones(load.to_city)}*")
     details = []
     if truck_str:
         details.append(truck_str)
@@ -146,7 +148,7 @@ async def _send_tg_notification(
     if details:
         parts.append(" · ".join(details))
     if load.cargo_desc:
-        parts.append(f"_{load.cargo_desc[:80]}_")
+        parts.append(f"_{redact_public_phones(load.cargo_desc)[:80]}_")
     parts.append(f"[Открыть груз]({site_url})")
 
     text = "\n".join(parts)
@@ -181,16 +183,19 @@ async def _send_email_notification(
 
     price_str  = _format_price(load)
     weight_str = _format_weight(load)
-    subject = f"🚛 Новый груз: {load.from_city} → {load.to_city}"
+    public_from = redact_public_phones(load.from_city) or ''
+    public_to = redact_public_phones(load.to_city) or ''
+    public_desc = escape((redact_public_phones(load.cargo_desc) or '')[:100])
+    subject = f"🚛 Новый груз: {public_from} → {public_to}"
     html = f"""
     <div style="font-family:sans-serif;max-width:500px">
       <h3 style="color:#1a1a2e">🚛 Новый груз по вашей подписке</h3>
-      <p style="font-size:18px;font-weight:bold">{load.from_city} → {load.to_city}</p>
+      <p style="font-size:18px;font-weight:bold">{escape(public_from)} → {escape(public_to)}</p>
       <table style="font-size:14px;color:#333">
-        <tr><td>Кузов:</td><td>{load.truck_type or '—'}</td></tr>
+        <tr><td>Кузов:</td><td>{escape(redact_public_phones(load.truck_type) or '—')}</td></tr>
         <tr><td>Вес:</td><td>{weight_str or '—'}</td></tr>
         <tr><td>Цена:</td><td>{price_str}</td></tr>
-        {'<tr><td>Описание:</td><td>' + load.cargo_desc[:100] + '</td></tr>' if load.cargo_desc else ''}
+        {'<tr><td>Описание:</td><td>' + public_desc + '</td></tr>' if public_desc else ''}
       </table>
       <a href="{site_url}" style="display:inline-block;margin-top:16px;background:#f7b731;color:#1a1a2e;padding:10px 20px;border-radius:8px;text-decoration:none;font-weight:bold">Открыть биржу →</a>
     </div>

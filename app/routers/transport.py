@@ -33,6 +33,8 @@ from app.services.city_identity import (
     city_registry, city_filter_clause, route_scope_clause,
     public_route_metadata, apply_publication_cities,
 )
+from app.services.public_text import redact_public_phones
+from app.services.public_location_text import redact_public_route_metadata
 
 router = APIRouter(prefix="/api/transport", tags=["transport"])
 
@@ -129,14 +131,19 @@ class TransportOfferPatch(BaseModel):
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 def _offer_to_dict(offer: TransportOffer, user: User = None,
-                   show_contacts: bool = False, review_summary=None, registry=None) -> dict:
+                   show_contacts: bool = False, review_summary=None, registry=None, *, public_text: bool = True) -> dict:
+    text = redact_public_phones if public_text else lambda value: value
+    route = public_route_metadata(offer, registry)
+    if public_text:
+        route = redact_public_route_metadata(route)
+    show_contacts = show_contacts and not public_text
     return {
         "id":             offer.id,
-        **public_route_metadata(offer, registry),
+        **route,
         "user_id":        offer.user_id,
-        "from_city":      offer.from_city,
-        "to_city":        offer.to_city,
-        "truck_type":     offer.truck_type,
+        "from_city":      text(offer.from_city),
+        "to_city":        text(offer.to_city),
+        "truck_type":     text(offer.truck_type),
         "capacity_kg":    offer.capacity_kg,
         "available_from": offer.available_from.isoformat() if offer.available_from else None,
         "available_to":   offer.available_to.isoformat() if offer.available_to else None,
@@ -145,14 +152,14 @@ def _offer_to_dict(offer: TransportOffer, user: User = None,
         "price_usd":      offer.price_usd,
         "status":         offer.status,
         "urgent":         offer.urgent,
-        "notes":          offer.notes,
+        "notes":          text(offer.notes),
         "views":          offer.views or 0,
         "is_demo":        offer.is_demo,
         "created_at":     offer.created_at.isoformat() if offer.created_at else None,
         # Контакты только через сделку (ADR-013 B)
         "owner_phone":    user.phone if (user and show_contacts) else None,
         "owner_email":    user.email if (user and show_contacts) else None,
-        "company_name":   user.company_name if user else None,
+        "company_name":   text(user.company_name if user else None),
         **public_rating_fields(review_summary),
         **transport_availability_metadata(offer),
         **capacity_metadata(offer.truck_type, offer.capacity_kg),
@@ -277,7 +284,7 @@ async def create_transport_offer(
     background_tasks.add_task(notify_transport_subscribers, offer, db)
 
     ratings = await public_ratings(db, [current_user.id])
-    return {"ok": True, "offer": _offer_to_dict(offer, current_user, review_summary=ratings.get(current_user.id), registry=registry)}
+    return {"ok": True, "offer": _offer_to_dict(offer, current_user, review_summary=ratings.get(current_user.id), registry=registry, public_text=False)}
 
 
 @router.get("/my")
@@ -302,7 +309,7 @@ async def my_transport_offers(
     ratings = await public_ratings(db, [current_user.id])
     return {
         "offers": [_offer_to_dict(o, current_user, show_contacts=True,
-                    review_summary=ratings.get(current_user.id)) for o in offers],
+                    review_summary=ratings.get(current_user.id), public_text=False) for o in offers],
         "total": total,
     }
 
@@ -393,7 +400,7 @@ async def update_transport_offer(
     await db.commit()
     await db.refresh(offer)
     ratings = await public_ratings(db, [current_user.id])
-    return {"ok": True, "offer": _offer_to_dict(offer, current_user, review_summary=ratings.get(current_user.id), registry=registry)}
+    return {"ok": True, "offer": _offer_to_dict(offer, current_user, review_summary=ratings.get(current_user.id), registry=registry, public_text=False)}
 
 
 @router.delete("/{offer_id}")

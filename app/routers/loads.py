@@ -20,6 +20,8 @@ from app.services.listing_freshness import (
 )
 from app.services.route_locations import RouteLocationInput, location_filter_clause
 from app.services.public_ratings import public_ratings, public_rating_fields
+from app.services.public_text import redact_public_phones
+from app.services.public_location_text import redact_public_route_metadata
 
 router = APIRouter()
 
@@ -102,7 +104,7 @@ def validate_loading_period(start, end):
         raise HTTPException(status_code=400, detail="load_date cannot be in the past")
 
 
-def load_to_dict(load: Load, company_name: str = None, user: object = None, show_contacts: bool = False, review_summary=None, registry=None) -> dict:  # noqa: E741
+def load_to_dict(load: Load, company_name: str = None, user: object = None, show_contacts: bool = False, review_summary=None, registry=None, *, public_text: bool = True) -> dict:  # noqa: E741
     """Конвертируем Load в dict для фронтенда."""
     # Берём company_name: явный параметр → user объект → fallback
     from app.services.user_display import display_name
@@ -123,23 +125,28 @@ def load_to_dict(load: Load, company_name: str = None, user: object = None, show
         completed_deals = getattr(user, 'completed_deals_count', 0) or 0
         ratings_received = verified["review_count"]
 
+    text = redact_public_phones if public_text else lambda value: value
+    route = public_route_metadata(load, registry)
+    if public_text:
+        route = redact_public_route_metadata(route)
+    show_contacts = show_contacts and not public_text
     return {
         "id": load.id,
-        **public_route_metadata(load, registry),
-        "from": load.from_city,
-        "from2": load.from_address or load.from_city,
-        "to": load.to_city,
-        "to2": load.to_address or load.to_city,
+        **route,
+        "from": text(load.from_city),
+        "from2": text(load.from_address or load.from_city),
+        "to": text(load.to_city),
+        "to2": text(load.to_address or load.to_city),
         "declared_scope": load.scope.value if hasattr(load.scope, 'value') else str(load.scope),
-        "scope": public_route_metadata(load, registry)["route_scope"],
+        "scope": route["route_scope"],
         "kg": load.weight_kg,
         "type": load.truck_type.value if hasattr(load.truck_type, 'value') else str(load.truck_type),
         "typeLabel": {"tent":"Тент","ref":"Рефрижератор","reftent":"Рефтент","megatent":"Мегатент","bort":"Бортовой","termos":"Термос","gazel":"Фургон","container":"Контейнер","auto":"Автовоз","evacuator":"Эвакуатор","cistern":"Цистерна","grain":"Зерновоз","dump":"Самосвал","other":"Другой"}.get(
             load.truck_type.value if hasattr(load.truck_type,'value') else str(load.truck_type), "Тент"),
         "price": load.price_gel or load.price_usd or 0,
         "cur": "₾" if load.price_gel else ("$" if load.price_usd else "₾"),
-        "desc": load.cargo_desc or "",
-        "pay": load.payment_type or "Нал",
+        "desc": text(load.cargo_desc or ""),
+        "pay": text(load.payment_type or "Нал"),
         "urgent": load.is_urgent,
         "status": load.status.value if hasattr(load.status, 'value') else str(load.status),
         "badge": "urgent" if load.is_urgent else None,
@@ -147,7 +154,7 @@ def load_to_dict(load: Load, company_name: str = None, user: object = None, show
         "date2": loading_day(load.load_date_end).strftime("%d.%m.%y") if load.load_date_end else None,
         "load_date": loading_day(load.load_date).isoformat() if load.load_date else None,
         "load_date_end": loading_day(load.load_date_end).isoformat() if load.load_date_end else None,
-        "co": co,
+        "co": text(co),
         "rat": rat,
         **verified,
         "trips": trips,
@@ -305,7 +312,7 @@ async def create_load(data: LoadCreate, request: Request,
     await db.flush()
     await db.refresh(load)
     ratings = await public_ratings(db, [user_id])
-    response_dict = load_to_dict(load, data.company_name, review_summary=ratings.get(user_id), registry=registry)
+    response_dict = load_to_dict(load, data.company_name, review_summary=ratings.get(user_id), registry=registry, public_text=False)
     await save_idempotency(request, db, scope="create_load", user_id=user_id,
                            response_status=200, response_body=response_dict, strict=True)
     await db.commit()
@@ -377,7 +384,7 @@ async def update_load(load_id: int, data: LoadUpdate, db: AsyncSession = Depends
     from app.routers.stats import invalidate_counters_cache
     invalidate_counters_cache()
     ratings = await public_ratings(db, [load.user_id])
-    return load_to_dict(load, review_summary=ratings.get(load.user_id), registry=registry)
+    return load_to_dict(load, review_summary=ratings.get(load.user_id), registry=registry, public_text=False)
 
 @router.delete("/{load_id}")
 async def delete_load(load_id: int, db: AsyncSession = Depends(get_db),
@@ -421,7 +428,7 @@ async def get_my_loads(db: AsyncSession = Depends(get_db),
     loads = result.scalars().all()
     owner = current_user
     ratings = await public_ratings(db, [user_id])
-    return {"loads": [load_to_dict(lo, user=owner, review_summary=ratings.get(user_id)) for lo in loads]}
+    return {"loads": [load_to_dict(lo, user=owner, review_summary=ratings.get(user_id), public_text=False) for lo in loads]}
 
 @router.get("/{load_id}")
 async def get_load(
