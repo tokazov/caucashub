@@ -232,14 +232,22 @@ for(const path of ['main.js','frontend/main.js']) {
       const context={window:{},document:{getElementById:id=>fields[id],querySelector:()=>button},
         getToken:()=> 'test',TRANSLATIONS:{ru:{}},lang:'ru',API_BASE:'https://api.example.test',
         _currentTransportOfferId:17,_currentTransportMaxKg:10000,
-        _transportRequestSubmitting:false,_transportOfferSubmitting:false,
+        _transportRequestSubmitting:false,_transportOfferSubmitting:false,user:{userId:7},AbortSignal,
         fetch:(...args)=>{requests.push(args);return new Promise(r=>{resolve=r;});},
         closeModal:id=>closed.push(id),pushNotif:message=>notifications.push(message),showToastWarn:message=>notifications.push(message),
         setTimeout:callback=>timers.push(callback),loadTransportOffers:()=>{}};
       vm.createContext(context);
-      const start=code.indexOf('window.'+method+' = async function()');
-      const end=code.indexOf('\n};',start)+4;
-      vm.runInContext(code.slice(start,end),context);
+      if(method==='submitTransportOffer'&&path==='frontend/main.js'){
+        const calendar=source('frontend/api.js');
+        const dates=calendar.indexOf('// Calendar days in Georgia');
+        vm.runInContext(calendar.slice(dates,calendar.indexOf('// ── AUTH',dates)),context);
+        const start=code.indexOf('// Форма размещения транспортного предложения');
+        vm.runInContext(code.slice(start,code.indexOf('\n// ═',start)),context);
+      }else{
+        const start=code.indexOf('window.'+method+' = async function()');
+        const end=code.indexOf('\n};',start)+4;
+        vm.runInContext(code.slice(start,end),context);
+      }
       const pending=context.window[method]();await context.window[method]();
       assert.equal(requests.length,1);assert.equal(button.disabled,true);
       const body=valid?{ok:true,request:{id:71},offer:{id:72}}:{};
