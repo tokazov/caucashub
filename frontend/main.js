@@ -2307,6 +2307,7 @@ async function doRegister(){
   if(btn){btn.textContent=(TRANSLATIONS[lang]||TRANSLATIONS['ru']).btn_register_submit||'Создать аккаунт';btn.disabled=false;}
 }
 function resetCabinetState(clearDraft=false){
+  if(typeof window!=='undefined')window.CaucasMessages?.reset?.();
   if(typeof resetTransportAcceptState==='function')resetTransportAcceptState();
   if(typeof invalidateLoadEditor==='function')invalidateLoadEditor();
   window._loadsSyncSequence=(window._loadsSyncSequence||0)+1;
@@ -2371,6 +2372,7 @@ function showUserState(){
   document.getElementById('ordersEmpty').innerHTML='<div class="icon">📋</div><div style="font-size:18px;font-weight:700;color:#555;margin-bottom:8px">'+(TRANSLATIONS[lang]||TRANSLATIONS['ru']).empty_orders||'Нет активных заказов'+'</div><div style="font-size:14px">Откликайтесь на грузы — они появятся здесь</div>';
   const nb=document.getElementById('notifBtn');if(nb)nb.style.display='inline-flex';
   if(typeof startNotificationPolling==='function')startNotificationPolling();
+  if(typeof window!=='undefined')window.CaucasMessages?.start?.();
   const od=document.getElementById('onlineDot');if(od)od.style.display='inline-block';
 }
 function doLogout(){
@@ -2660,6 +2662,7 @@ function renderDealCard(d){
       <span style="background:${st.border}22;color:${st.color};padding:4px 9px;border-radius:10px;font-size:11px;font-weight:700;white-space:nowrap">${st.label}</span>
     </div>
     ${actions ? `<div style="margin-top:8px">${actions}</div>` : ''}
+    ${(isCarrier||isShipper)&&typeof platformChatButton==='function'?platformChatButton('deal_id',d.id):''}
     ${renderDealDocumentState(d)}
   </div>`;
 }
@@ -3240,6 +3243,10 @@ function switchCabTab(tab, el){
  if(tab === 'transport-subs') { loadMyTransportSubs(); if(typeof applyLang==='function') applyLang(lang); var _T2=TRANSLATIONS[lang]||TRANSLATIONS['ru']; var _f=document.getElementById('tsSubFrom'); if(_f&&_T2.transport_sub_from_ph) _f.placeholder=_T2.transport_sub_from_ph; var _t=document.getElementById('tsSubTo'); if(_t&&_T2.transport_sub_to_ph) _t.placeholder=_T2.transport_sub_to_ph; }
  if(tab === 'pricing') { renderPricingTab(); }
  if(tab === 'payments') { loadMyPayments(); }
+ if(typeof window!=='undefined'){
+  window.CaucasMessages?.visibilityChanged?.();
+  if(tab === 'messages')window.CaucasMessages?.show?.();
+ }
 }
 
 function renderPricingTab() {
@@ -3387,6 +3394,10 @@ function loadCabinetData(){
     }).catch(()=>false);
 }
 
+function platformChatButton(source,id){
+ if(!['transport_request_id','response_id','deal_id'].includes(source)||!Number.isSafeInteger(Number(id))||Number(id)<=0)return '';
+ return '<button type="button" class="cab-btn edit platform-chat-open" data-platform-chat-source="'+source+'" data-platform-chat-id="'+Number(id)+'">💬 '+(lang==='ge'?'მიწერა':'Написать')+'</button>';
+}
 function renderCabLoads(){
  var el = document.getElementById('myLoadsList');
  if(!el) return;
@@ -3415,7 +3426,7 @@ function renderCabLoads(){
  } else {
  actions = '<span class="cab-status-badge rejected">' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).resp_rejected||'Отклонён') + '</span>';
  }
- return '<div class="cab-inline-resp-row"><div><div class="cab-inline-resp-name">' + publicUserName(r.name,r.userId) + '</div>' + (r.price ? '<div class="cab-inline-resp-price">₾' + r.price + '</div>' : '') + (r.phone ? '<a href="tel:' + r.phone + '" style="font-size:11px;color:#1a6ec0;text-decoration:none;display:block">📞 ' + r.phone + '</a>' : '') + '</div>' + actions + '</div>';
+ return '<div class="cab-inline-resp-row"><div><div class="cab-inline-resp-name">' + publicUserName(r.name,r.userId) + '</div>' + (r.price ? '<div class="cab-inline-resp-price">₾' + r.price + '</div>' : '') + (r.phone ? '<a href="tel:' + r.phone + '" style="font-size:11px;color:#1a6ec0;text-decoration:none;display:block">📞 ' + r.phone + '</a>' : '') + '</div><div class="platform-context-actions">' + (['pending','accepted'].includes(r.status)&&typeof platformChatButton==='function'?platformChatButton('response_id',r.id):'') + actions + '</div></div>';
  }).join('') + '</div>';
  } else {
  respBlock = '<div style="font-size:12px;color:#ccc;padding:6px 0;text-align:center">' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).no_responses_yet||'Откликов пока нет') + '</div>';
@@ -3464,7 +3475,7 @@ function renderCabResponses(){
  return '<div class="cab-resp-item">'
  + '<div><div class="cab-resp-route">🚛 ' + esc(_rt) + '</div>'
  + '<div class="cab-resp-meta">' + (o.price && o.price !== 'null' && o.price !== null ? '₾' + o.price + ' · ' : '') + publicUserName(o.co,o.userId) + (ts ? ' · ' + ts : '') + '</div>'
- + cancelBtn + '</div>'
+ + (['pending','accepted'].includes(o.status)&&typeof platformChatButton==='function'?platformChatButton('response_id',o.serverId):'') + cancelBtn + '</div>'
  + '<span class="cab-status-badge ' + statusCls + '">' + statusLabel + '</span>'
  + '</div>';
  }).join('');
@@ -3604,6 +3615,7 @@ function renderCabDeals(){
  + renderDealReviews(d)
  + '</div>'
  + '<div class="cab-deal-actions">'
+ + (dealViewerRole(d)&&typeof platformChatButton==='function'?platformChatButton('deal_id',d.id):'')
  + (dealViewerRole(d) ? ((d.status==='completed'||d.status==='rated') ? '<button type="button" onclick="downloadDealAct(' + Number(d.id) + ',null,this)" class="cab-btn pdf" style="display:inline-block;padding:7px 14px;font-size:12px">📄 ' + (_tr.btn_download_act||'Скачать акт PDF') + '</button>' : '<span style="font-size:12px;color:#888">'+(lang==='ge'?'აქტი ხელმისაწვდომი იქნება ორივე მხარის დადასტურების შემდეგ':'Акт доступен после подтверждения обеих сторон')+'</span>') : '')
  + ((d.status === 'confirmed' || d.status === 'loading' || d.status === 'in_transit' || d.status === 'delivered') && dealViewerRole(d)
  ? (function(){
@@ -3635,6 +3647,7 @@ function showSection(name, el){
   document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
   const _secEl = document.getElementById('sec-'+name);
   if(_secEl) _secEl.classList.add('active');
+  if(typeof window!=='undefined')window.CaucasMessages?.visibilityChanged?.();
   // fix P1: скрываем/показываем фильтры грузов — они вне .section, видны всегда
   var _filtersEl = document.querySelector('.filters');
   if(_filtersEl) _filtersEl.style.display = (name === 'trucks' || name === 'rates' || name === 'orders' || name === 'cabinet') ? 'none' : '';
@@ -5141,6 +5154,7 @@ function setLang(l, btn) {
   applyLang(l);
   window.CaucasLocations?.refreshLanguage?.();
   window.CaucasPublicProfile?.refreshLanguage?.();
+  if(typeof window!=='undefined')window.CaucasMessages?.refreshLanguage?.();
   if(typeof refreshDocumentNameLanguage==='function')refreshDocumentNameLanguage();
   refreshOpenCargoAddresses();
   console.log('[T] applyLang done:', (performance.now()-_t0).toFixed(0)+'ms');
@@ -6185,7 +6199,8 @@ async function refreshNotifications(force=false){
           type:typeof row.type==='string'?row.type:'',
           created_at:typeof row.created_at==='string'?row.created_at:'',
           read_at:typeof row.read_at==='string'?row.read_at:null,
-          data:row.data&&typeof row.data==='object'&&!Array.isArray(row.data)?row.data:{}});
+          data:row.data&&typeof row.data==='object'&&!Array.isArray(row.data)?row.data:{},
+          target:row.target?.type==='conversation'&&Number.isSafeInteger(row.target.id)&&row.target.id>0?{type:'conversation',id:row.target.id}:null});
       }
       const local=_notifs.filter(n=>!n.server);
       _notifs=[...records.values(),...local].sort((a,b)=>(Date.parse(b.created_at)||0)-(Date.parse(a.created_at)||0));
@@ -6208,17 +6223,18 @@ function pushNotif(title,body,actions){
 function _notificationText(notification){
   if(!notification.server)return{title:notification.title,body:notification.body};
   const labels=lang==='ge'?{
-    new_response:'ახალი გამოხმაურება ტვირთზე',new_transport_request:'ახალი მოთხოვნა ტრანსპორტზე',
+    new_response:'ახალი გამოხმაურება ტვირთზე',new_transport_request:'ახალი მოთხოვნა ტრანსპორტზე',new_message:'ახალი შეტყობინება',
     deal_created:'გარიგება შეიქმნა',delivery_waiting:'დადასტურება გაგზავნილია',
     delivery_confirmation_required:'დაადასტურეთ მიწოდება',deal_completed:'გარიგება დასრულებულია',
     response_rejected:'გამოხმაურება უარყოფილია',transport_request_rejected:'ტრანსპორტის მოთხოვნა უარყოფილია'
   }:{
-    new_response:'Новый отклик на груз',new_transport_request:'Новый запрос на транспорт',
+    new_response:'Новый отклик на груз',new_transport_request:'Новый запрос на транспорт',new_message:'Новое сообщение',
     deal_created:'Сделка создана',delivery_waiting:'Подтверждение отправлено',
     delivery_confirmation_required:'Подтвердите доставку',deal_completed:'Сделка завершена',
     response_rejected:'Отклик отклонён',transport_request_rejected:'Запрос на транспорт отклонён'
   };
   const data=notification.data;
+  if(notification.type==='new_message')return{title:labels.new_message,body:lang==='ge'?'გახსენით მიმოწერა პირად კაბინეტში.':'Откройте переписку в кабинете.'};
   const city=value=>typeof translateCity==='function'?translateCity(String(value||'')):String(value||'');
   const route=data.from_city&&data.to_city?city(data.from_city)+' → '+city(data.to_city):'';
   const parts=[route,data.deal_number?String(data.deal_number):'',data.actor_name?String(data.actor_name):''].filter(Boolean);
@@ -6226,6 +6242,7 @@ function _notificationText(notification){
 }
 function _notificationTarget(notification){
   if(!notification.server)return null;
+  if(notification.type==='new_message'&&notification.target?.type==='conversation'&&Number.isSafeInteger(notification.target.id)&&notification.target.id>0&&notification.data.conversation_id===notification.target.id)return notification.target;
   if(notification.type==='new_response'&&notification.data.source==='cargo')return 'loads';
   if(notification.type==='new_transport_request'&&notification.data.source==='transport')return 'transport-requests-in';
   if(notification.type==='response_rejected'&&notification.data.source==='cargo')return 'responses';
@@ -6307,6 +6324,10 @@ async function openNotification(key){
   await markRead(key);
   if(!_notificationCurrent(snapshot)||!target)return;
   const panel=document.getElementById('notifPanel');if(panel)panel.classList.remove('open');
+  if(target.type==='conversation'){
+    if(_notificationCurrent(snapshot)&&typeof window!=='undefined'&&typeof window.openPlatformConversation==='function')window.openPlatformConversation(target.id);
+    return;
+  }
   if(typeof showSection==='function')showSection('orders',null);
   if(typeof switchCabTab==='function'){
     const button=document.querySelector('.cab-tab[onclick*="switchCabTab(\''+target+'\'"]');
@@ -6649,6 +6670,7 @@ function renderDeals(){
       +'<div id="deal-btns-'+deal.id+'" style="display:flex;gap:8px;flex-wrap:wrap"></div>'+renderDealDocumentState(deal);
     el.appendChild(card);
     const btns=document.getElementById('deal-btns-'+deal.id);
+    if(dealViewerRole(deal)&&typeof platformChatButton==='function')btns.insertAdjacentHTML('beforeend',platformChatButton('deal_id',deal.id));
     if(next && deal.status !== 'in_transit'){const b=document.createElement('button');b.textContent='→ '+(DEAL_STATUS_MAP[next]&&DEAL_STATUS_MAP[next].label||next);b.style.cssText='background:#1a1a2e;color:#fff;border:none;padding:8px 14px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer';b.onclick=function(){updateDealStatus(deal.id,next);};btns.appendChild(b);} if(deal.status==='in_transit'){const isCa=currentUserId&&deal.carrier&&deal.carrier.id==currentUserId;if(isCa){const b=document.createElement('button');b.textContent='🏁 Груз доставлен';b.style.cssText='background:#f7b731;color:#1a1a2e;border:none;padding:8px 14px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer';b.onclick=function(){updateDealStatus(deal.id,'delivered');};btns.appendChild(b);}}
     if(deal.status==='delivered'&&!myConf){const b=document.createElement('button');b.textContent='✅ Подтвердить получение';b.style.cssText='background:#2ecc71;color:#fff;border:none;padding:8px 14px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer';b.onclick=function(){confirmDeal(deal.id);};btns.appendChild(b);}
     if(deal.status==='completed'){const b=document.createElement('button');b.textContent=(TRANSLATIONS[lang]||TRANSLATIONS['ru']).btn_rate||'⭐ Оценить';b.style.cssText='background:#f7b731;color:#1a1a2e;border:none;padding:8px 14px;border-radius:8px;font-size:13px;cursor:pointer';b.onclick=function(){rateDealDialog(deal.id,deal.deal_number||'');};btns.appendChild(b);}
@@ -8224,7 +8246,7 @@ function renderIncomingTransportRequests(requests) {
       (req.weight_kg ? '<div style="font-size:12px;color:#888">' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).transport_req_weight||'Вес:') + ' ' + req.weight_kg + ' ' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).unit_kg||'кг') + '</div>' : '') +
       (req.message ? '<div style="font-size:12px;color:#888;margin-top:2px">' + esc(req.message) + '</div>' : '') +
       (req.status === 'accepted' && req.shipper_phone ? '<a href="tel:' + req.shipper_phone + '" style="font-size:12px;color:#1a6ec0;display:block;margin-top:4px">📞 ' + req.shipper_phone + '</a>' : '') +
-      actions +
+      (['pending','accepted'].includes(req.status)&&typeof platformChatButton==='function'?platformChatButton('transport_request_id',req.id):'') + actions +
     '</div>';
   }).join('');
 }
@@ -8314,7 +8336,7 @@ function renderMyTransportRequestsOut(requests) {
       (req.cargo_description ? '<div style="font-size:12px;color:#888;margin-top:2px">' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).transport_req_cargo||'Груз:') + ' ' + esc(req.cargo_description) + '</div>' : '') +
       (req.message ? '<div style="font-size:12px;color:#888">' + esc(req.message) + '</div>' : '') +
       (req.status === 'accepted' ? '<div style="font-size:12px;color:#2ecc71;margin-top:4px">✅ Перевозчик принял — проверьте «Сделки»</div>' : '') +
-      cancelBtn +
+      (['pending','accepted'].includes(req.status)&&typeof platformChatButton==='function'?platformChatButton('transport_request_id',req.id):'') + cancelBtn +
     '</div>';
   }).join('');
 }

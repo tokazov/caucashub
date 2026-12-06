@@ -14,3 +14,5 @@ from .deal_review import DealReview as DealReview
 from .deal_act_archive import DealActArchive as DealActArchive
 
 from .notification import Notification as Notification, NotificationDelivery as NotificationDelivery
+from .conversation import Conversation as Conversation
+from .chat_message import ChatMessage as ChatMessage

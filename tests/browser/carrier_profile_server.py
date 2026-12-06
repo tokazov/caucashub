@@ -221,7 +221,7 @@ if ADDRESS_ENABLED:
 # A separate later publication-browser job may opt into the real trade routes.
 # Profile regression remains independent of that wider journey.
 if os.environ.get("CARRIER_BROWSER_PUBLICATION") == "1":
-    from app.routers import loads, trucks, deals, responses, transport, transport_requests, dictionaries
+    from app.routers import loads, trucks, deals, responses, transport, transport_requests, dictionaries, conversations
     from app.services import exchange_rate, subscription_matcher, transport_matcher
 
     async def no_delivery(*args, **kwargs):
@@ -245,6 +245,7 @@ if os.environ.get("CARRIER_BROWSER_PUBLICATION") == "1":
         (loads.router, "/api/loads"), (trucks.router, "/api/trucks"),
         (deals.router, "/api/deals"), (responses.router, ""),
         (transport.router, ""), (transport_requests.router, ""),
+        (conversations.router, ""),
         (dictionaries.router, "/api/dictionaries"),
     ]:
         app.include_router(router, prefix=prefix)
@@ -385,6 +386,7 @@ async def ready():
         "isolated_sqlite": (engine.url.drivername == "sqlite+aiosqlite"
                             and Path(engine.url.database).resolve() == DATABASE.resolve()),
         "actual_profile_routers": True,
+        "actual_message_routers": os.environ.get("CARRIER_BROWSER_PUBLICATION") == "1",
         "notification_test": NOTIFICATIONS_ENABLED,
         "auth_test": AUTH_ENABLED,
         "pilot_test": PILOT_ENABLED,

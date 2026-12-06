@@ -25,7 +25,10 @@ async def _deliver(sessions, identifier, token):
         user = await db.get(User, notification.recipient_id) if notification else None
         actor = await db.get(User, notification.actor_id) if notification and notification.actor_id else None
         attempts = delivery.attempts
-        if user is None or user.is_deleted or not user.is_active:
+        if notification is not None and notification.kind == "new_message":
+            # Chat stays on-platform even if an unexpected old task exists.
+            result = channels.DeliveryResult("skipped", error="in_app_only")
+        elif user is None or user.is_deleted or not user.is_active:
             result = channels.DeliveryResult("skipped", error="recipient_unavailable")
         else:
             message = render_message(notification, user.lang, display_name(actor) if actor else "")

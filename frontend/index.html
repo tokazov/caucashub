@@ -575,6 +575,7 @@ window.loadYmapsLazy = function(cb, onError) {
  <button class="cab-tab-btn cab-tab active" onclick="switchCabTab('loads',this)"><span data-i18n="nav_loads">📦 Грузы</span></button>
  <button class="cab-tab-btn cab-tab" onclick="switchCabTab('responses',this)"><span data-i18n="cab_responses">🚛 Отклики</span> <span class="cab-tab-badge" id="cabRespBadge" style="display:none">0</span></button>
  <button class="cab-tab-btn cab-tab" onclick="switchCabTab('deals',this)"><span data-i18n="None"><span data-i18n="cab_deals">🤝 Сделки</span></span></button>
+ <button id="cabMessagesTab" class="cab-tab-btn cab-tab" onclick="switchCabTab('messages',this)"><span id="cabMessagesLabel">💬 Сообщения</span> <span id="cabMessagesBadge" class="cab-tab-badge" hidden style="display:none"></span></button>
  <button class="cab-tab-btn cab-tab" onclick="switchCabTab('subscriptions',this)"><span data-i18n="cab_subscriptions">🔔 Подписки</span></button>
  <!-- Транспортные вкладки — скрыты по умолчанию, показываются по роли -->
  <button class="cab-tab-btn cab-tab cab-tab-carrier" style="display:none" onclick="switchCabTab('my-transport',this)" data-i18n="cab_my_transport">🚛 Мой транспорт</button>
@@ -611,6 +612,7 @@ window.loadYmapsLazy = function(cb, onError) {
  </div>
 
  <!-- Вкладка: ОТЧЁТ -->
+ <div id="cabTab-messages" class="cab-tab-content" style="display:none"><div id="platformMessages"></div></div>
  <!-- Вкладка: ПОДПИСКИ НА МАРШРУТЫ -->
  <div id="cabTab-subscriptions" class="cab-tab-content" style="display:none">
 
@@ -1640,6 +1642,7 @@ window.loadYmapsLazy = function(cb, onError) {
 <script src="location-presentation.js?v=20261030-address-language"></script>
 <script src="public-profile.js?v=20261030-public-profile"></script>
 <script src="main.js?v=20261031-act-archive"></script>
+<script src="messages.js?v=20261206-platform-messages"></script>
 <script src="locations.js?v=20261030-address-language"></script>
 <script src="ai-dispatcher.js?v=20261029-mari-avatar"></script>
 
