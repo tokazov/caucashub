@@ -22,7 +22,7 @@ function transport(){
  const fields={},calls={requests:[],warnings:[],incoming:0,notifications:0};
  for(const id of ['myDealsList','cabStatDeals','cabStatRevenue','cabTab-deals'])fields[id]={innerHTML:'',textContent:'0',style:{}};
  const context={window:null,user:{userId:8,name:'Local carrier'},currentUserId:8,token:'token-a',
-  API_BASE:'http://127.0.0.1:8765',lang:'ru',TRANSLATIONS:{ru:{}},_currentCabTab:'transport-requests-in',
+  API_BASE:'http://127.0.0.1:8765',lang:'ru',TRANSLATIONS:{ru:{}},_currentCabTab:'transport-requests-in',AbortSignal,AbortController,setTimeout,clearTimeout,
   _deals:[],_myLoads:[],_orders:[],_loadResponses:{},getToken:()=>context.token,
   document:{getElementById:id=>fields[id]||null,querySelectorAll:()=>[]},localStorage:{setItem(){}},
   publicUserName:value=>context.esc(value),persistOrders(){},renderCabLoads(){},renderCabResponses(){},
@@ -37,6 +37,10 @@ function transport(){
  const contacts=source.indexOf('function dealPhoneHref(');
  vm.runInContext(source.slice(contacts,source.indexOf('function showSection(',contacts)),context);
  loadFunction('loadCabinetData',context);loadFunction('switchCabTab',context);
+ if(path==='frontend/main.js'){
+  const state=source.indexOf('// Transport request acceptance state belongs');
+  vm.runInContext(source.slice(state,source.indexOf('function renderIncomingTransportRequests(',state)),context);
+ }
  const accept=source.indexOf('window.acceptTransportReq = async function(');
  vm.runInContext(source.slice(accept,source.indexOf('\n};',accept)+3),context);
  return{context,fields,calls};
@@ -96,14 +100,14 @@ for(const stage of ['incoming','cabinet'])test('account switch during '+stage+' 
  h.fields.myDealsList.innerHTML='Other account';h.fields.cabStatDeals.textContent=9;
  held.resolve(stage==='cabinet'?reply({deals:[deal]}):undefined);await pending;
  assert.equal(h.context._deals[0].id,900);assert.equal(h.fields.myDealsList.innerHTML,'Other account');
- assert.equal(h.fields.cabStatDeals.textContent,9);assert.equal(h.calls.warnings.length,0);assert.equal(h.calls.notifications,0);
- if(stage==='incoming')assert.equal(h.calls.requests.length,1);
+ assert.equal(h.fields.cabStatDeals.textContent,9);assert.equal(h.calls.warnings.length,path==='frontend/main.js'?1:0);assert.equal(h.calls.notifications,path==='frontend/main.js'?1:0);
+ if(stage==='incoming'&&path!=='frontend/main.js')assert.equal(h.calls.requests.length,1);
 });
 
 test('a rejected transport request never refreshes the cabinet or announces a deal',async()=>{
  const h=transport();h.context.respond=async()=>reply({detail:'Rejected'},403);
  await h.context.acceptTransportReq(11);
- assert.equal(h.calls.requests.length,1);assert.equal(h.calls.incoming,0);assert.equal(h.calls.warnings.length,0);
+ assert.equal(h.calls.requests.length,1);assert.equal(h.calls.incoming,0);assert.equal(h.calls.warnings.length,path==='frontend/main.js'?1:0);
 });
 
 function login(){

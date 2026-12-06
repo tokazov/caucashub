@@ -2307,6 +2307,7 @@ async function doRegister(){
   if(btn){btn.textContent=(TRANSLATIONS[lang]||TRANSLATIONS['ru']).btn_register_submit||'Создать аккаунт';btn.disabled=false;}
 }
 function resetCabinetState(clearDraft=false){
+  if(typeof resetTransportAcceptState==='function')resetTransportAcceptState();
   if(typeof invalidateLoadEditor==='function')invalidateLoadEditor();
   window._loadsSyncSequence=(window._loadsSyncSequence||0)+1;
   window._postLoadSaveSequence=(window._postLoadSaveSequence||0)+1;
@@ -4068,6 +4069,17 @@ const TRANSLATIONS = {
     transport_req_status_rejected: '❌ Отклонён',
     transport_req_status_canceled: '⛔ Отменён',
     transport_req_btn_accept: '✓ Принять',
+    transport_req_accept_sending: 'Принимаем…',
+    transport_req_accept_success: '✅ Сделка создана. Откройте «Сделки».',
+    transport_req_accept_error: 'Не удалось принять запрос. Попробуйте ещё раз.',
+    transport_req_accept_auth: 'Сессия истекла. Войдите в аккаунт ещё раз.',
+    transport_req_accept_forbidden: 'Этот запрос недоступен вашему аккаунту.',
+    transport_req_accept_missing: 'Запрос не найден. Обновите список.',
+    transport_req_accept_conflict: 'Запрос уже обработан или транспорт недоступен. Обновите список.',
+    transport_req_accept_rate: 'Слишком много попыток. Попробуйте позже.',
+    transport_req_accept_uncertain: 'Не удалось подтвердить результат. Проверьте «Сделки» перед повторной попыткой.',
+    transport_req_accept_network: 'Связь прервалась. Проверьте «Сделки» перед повторной попыткой.',
+    transport_req_offer_unavailable: 'Предложение занято или недоступно. Принять этот запрос нельзя.',
     transport_req_btn_reject: '✕ Отклонить',
     transport_req_cargo: 'Груз:',
     transport_req_weight: 'Вес:',
@@ -4905,6 +4917,17 @@ const TRANSLATIONS = {
     transport_req_status_rejected: '❌ უარყოფილი',
     transport_req_status_canceled: '⛔ გაუქმებული',
     transport_req_btn_accept: '✓ მიღება',
+    transport_req_accept_sending: 'მიღება მიმდინარეობს…',
+    transport_req_accept_success: '✅ გარიგება შეიქმნა. გახსენით «გარიგებები».',
+    transport_req_accept_error: 'მოთხოვნის მიღება ვერ მოხერხდა. სცადეთ ხელახლა.',
+    transport_req_accept_auth: 'სესია დასრულდა. ანგარიშში ხელახლა შედით.',
+    transport_req_accept_forbidden: 'ეს მოთხოვნა თქვენი ანგარიშისთვის მიუწვდომელია.',
+    transport_req_accept_missing: 'მოთხოვნა ვერ მოიძებნა. განაახლეთ სია.',
+    transport_req_accept_conflict: 'მოთხოვნა უკვე დამუშავებულია ან ტრანსპორტი მიუწვდომელია. განაახლეთ სია.',
+    transport_req_accept_rate: 'ძალიან ბევრი მცდელობაა. სცადეთ მოგვიანებით.',
+    transport_req_accept_uncertain: 'შედეგის დადასტურება ვერ მოხერხდა. ხელახლა ცდამდე შეამოწმეთ «გარიგებები».',
+    transport_req_accept_network: 'კავშირი შეწყდა. ხელახლა ცდამდე შეამოწმეთ «გარიგებები».',
+    transport_req_offer_unavailable: 'შეთავაზება დაკავებულია ან მიუწვდომელია. ამ მოთხოვნის მიღება შეუძლებელია.',
     transport_req_btn_reject: '✕ უარყოფა',
     transport_req_cargo: 'ტვირთი:',
     transport_req_weight: 'წონა:',
@@ -8151,6 +8174,29 @@ async function loadIncomingTransportRequests() {
   } catch(e) {}
 }
 
+// Transport request acceptance state belongs to one account/session only.
+var _transportAcceptEpoch=0;
+var _transportAcceptPending=Object.create(null);
+function resetTransportAcceptState(){_transportAcceptEpoch++;_transportAcceptPending=Object.create(null);}
+function transportAcceptText(key){return (TRANSLATIONS[lang]||TRANSLATIONS.ru)[key]||TRANSLATIONS.ru[key]||'Не удалось принять запрос. Попробуйте ещё раз.';}
+function transportAcceptState(id){
+  var state=_transportAcceptPending[id];
+  return state&&state.owner===user&&state.token===getToken()&&state.epoch===_transportAcceptEpoch?state:null;
+}
+function paintTransportAccept(id){
+  var state=transportAcceptState(id),key=state?(state.accepted?'transport_req_status_accepted':'transport_req_accept_sending'):'transport_req_btn_accept';
+  document.querySelectorAll('[data-transport-accept="'+id+'"]').forEach(function(button){
+    button.disabled=!!state;button.textContent=transportAcceptText(key);
+    if(state&&!state.accepted)button.setAttribute('aria-busy','true');else button.removeAttribute('aria-busy');
+  });
+  document.querySelectorAll('[data-transport-reject="'+id+'"]').forEach(function(button){button.disabled=!!state;});
+}
+function transportAcceptFeedback(id,key){
+  var message=transportAcceptText(key);
+  document.querySelectorAll('[data-transport-accept-feedback="'+id+'"]').forEach(function(element){element.textContent=message;});
+  showToastWarn(message);
+}
+
 function renderIncomingTransportRequests(requests) {
   var list = document.getElementById('myTransportRequestsIn');
   if(!list) return;
@@ -8164,10 +8210,12 @@ function renderIncomingTransportRequests(requests) {
     var offer = req._offer || {};
     var actions = '';
     if(req.status === 'pending') {
+      var accept=offer.status==='active'&&Number.isSafeInteger(req.id)&&req.id>0;
+      var state=transportAcceptState(req.id);
       actions = '<div style="display:flex;gap:6px;margin-top:8px">' +
-        '<button onclick="acceptTransportReq(' + req.id + ')" style="flex:1;background:#2ecc71;color:#fff;border:none;padding:7px;border-radius:8px;font-size:12px;cursor:pointer;font-weight:600">' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).transport_req_btn_accept||'✓ Принять') + '</button>' +
-        '<button onclick="rejectTransportReq(' + req.id + ')" style="flex:1;background:#fee;border:1px solid #fcc;color:#e74c3c;border-radius:8px;padding:7px;font-size:12px;cursor:pointer">' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).transport_req_btn_reject||'✕ Отклонить') + '</button>' +
-        '</div>';
+        (accept?'<button data-transport-accept="'+req.id+'" onclick="acceptTransportReq(' + req.id + ')"'+(state?' disabled':'')+(state&&!state.accepted?' aria-busy="true"':'')+' style="flex:1;background:#2ecc71;color:#fff;border:none;padding:7px;border-radius:8px;font-size:12px;cursor:pointer;font-weight:600">' + esc(transportAcceptText(state?(state.accepted?'transport_req_status_accepted':'transport_req_accept_sending'):'transport_req_btn_accept')) + '</button>':'') +
+        '<button data-transport-reject="'+req.id+'" onclick="rejectTransportReq(' + req.id + ')"'+(state?' disabled':'')+' style="flex:1;background:#fee;border:1px solid #fcc;color:#e74c3c;border-radius:8px;padding:7px;font-size:12px;cursor:pointer">' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).transport_req_btn_reject||'✕ Отклонить') + '</button>' +
+        '</div><div data-transport-accept-feedback="'+req.id+'" role="status" aria-live="polite" style="font-size:12px;color:#666;margin-top:6px">'+(accept?'':esc(transportAcceptText('transport_req_offer_unavailable')))+'</div>';
     }
     return '<div style="padding:14px 16px;background:#fff;border-bottom:1px solid #f2f2f2;border-left:3px solid #f7b731">' +
       '<div style="font-size:12px;color:#888;margin-bottom:4px">'+ ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).transport_req_offer_label||'По предложению:') + ' ' + esc(offer.from_city||'') + ' → ' + esc(offer.to_city||'') + '</div>' +
@@ -8183,24 +8231,50 @@ function renderIncomingTransportRequests(requests) {
 
 window.acceptTransportReq = async function(reqId) {
   var tk = typeof getToken === 'function' ? getToken() : null;
-  const owner=user,current=()=>user===owner&&getToken()===tk;
-  if(!owner||!tk) return;
+  var id=Number(reqId),owner=user,epoch=_transportAcceptEpoch;
+  if(!Number.isSafeInteger(id)||id<=0)return;
+  if(!owner||!tk){transportAcceptFeedback(id,'transport_req_accept_auth');return;}
+  if(transportAcceptState(id))return;
+  var state={owner,token:tk,epoch,accepted:false};_transportAcceptPending[id]=state;
+  const current=()=>user===owner&&getToken()===tk&&epoch===_transportAcceptEpoch&&_transportAcceptPending[id]===state;
+  paintTransportAccept(id);
+  var controller=typeof AbortController==='function'?new AbortController():null,timer;
   try {
-    var r = await fetch(API_BASE + '/api/transport-requests/' + reqId + '/accept', {method:'POST', headers:{'Authorization':'Bearer '+tk}});
-    var d = await r.json();
+    var result=await Promise.race([
+      (async function(){
+        var options={method:'POST',headers:{'Authorization':'Bearer '+tk},credentials:'omit',redirect:'error'};
+        if(controller)options.signal=controller.signal;
+        var response=await fetch(API_BASE + '/api/transport-requests/' + id + '/accept',options);
+        return {response,data:await response.json().catch(function(){return null;})};
+      })(),
+      new Promise(function(_,reject){timer=setTimeout(function(){
+        if(controller)controller.abort();
+        var error=new Error('Transport acceptance timed out');error.name='TimeoutError';reject(error);
+      },15000);})
+    ]);
+    clearTimeout(timer);timer=null;
+    var r=result.response,d=result.data;
     if(!current()) return;
-    if(r.ok) {
-      await loadIncomingTransportRequests();
-      if(!current()) return;
-      await loadCabinetData();
-      if(!current()) return;
-      showToastWarn(lang==='ge'?'გარიგება შეიქმნა. გახსენით «გარიგებები».':'✅ Сделка создана. Откройте «Сделки».');
-      if(typeof refreshNotifications==='function')refreshNotifications();
+    if(!r.ok){
+      var key=r.status===401?'transport_req_accept_auth':r.status===403?'transport_req_accept_forbidden':r.status===404?'transport_req_accept_missing':r.status===400||r.status===409?'transport_req_accept_conflict':r.status===429?'transport_req_accept_rate':'transport_req_accept_error';
+      transportAcceptFeedback(id,key);return;
     }
-  } catch(e) {}
+    if(r.status!==200||d?.ok!==true||!Number.isSafeInteger(d.deal_id)||d.deal_id<=0){transportAcceptFeedback(id,'transport_req_accept_uncertain');return;}
+    state.accepted=true;paintTransportAccept(id);
+    transportAcceptFeedback(id,'transport_req_accept_success');
+    if(typeof refreshNotifications==='function'){try{Promise.resolve(refreshNotifications()).catch(function(){});}catch{}}
+    // The POST is already committed. Refresh failures must not turn it into an error.
+    await Promise.allSettled([loadIncomingTransportRequests,loadCabinetData].map(async function(refresh){if(current())await refresh();}));
+  } catch(e) {
+    if(current()&&!state.accepted)transportAcceptFeedback(id,'transport_req_accept_network');
+  } finally {
+    clearTimeout(timer);
+    if(current()&&!state.accepted){delete _transportAcceptPending[id];paintTransportAccept(id);}
+  }
 };
 
 window.rejectTransportReq = async function(reqId) {
+  if(transportAcceptState(reqId))return;
   if(!confirm((TRANSLATIONS[lang]||TRANSLATIONS['ru']).transport_req_confirm_reject||'Отклонить запрос?')) return;
   var tk = typeof getToken === 'function' ? getToken() : null;
   if(!tk) return;

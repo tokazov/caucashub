@@ -47,6 +47,11 @@ def verify_connection(connection):
         except SQLAlchemyError:
             # Do not expose connection strings or raw driver errors in health.
             raise SchemaNotReady('Required database schema unavailable: ' + table.name) from None
+    from app.services.transport_deal_schema import TransportDealSchemaError, verify_source
+    try:
+        verify_source(connection)
+    except (TransportDealSchemaError, SQLAlchemyError):
+        raise SchemaNotReady('Transport deal schema unavailable: deals.load_id') from None
     return tuple(table.name for table in tables)
 
 
