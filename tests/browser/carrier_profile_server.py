@@ -289,7 +289,7 @@ if NOTIFICATIONS_ENABLED:
     from app.routers.auth import require_user
     from app.routers import notifications as notification_router
     from app.models.notification import Notification, NotificationDelivery
-    from app.services.notifications import utc_iso, clean_data
+    from app.services.notifications import utc_iso, notification_data
     from app.services.notification_delivery import dispatch_once
     from notification_sink import NotificationProviderSink
 
@@ -316,7 +316,8 @@ if NOTIFICATIONS_ENABLED:
             "test_only": True, "recipient_id": user.id,
             "notifications": [{
                 "id": row.id, "recipient_id": row.recipient_id, "actor_id": row.actor_id,
-                "event_key": row.event_key, "type": row.kind, "data": clean_data(row.data),
+                "event_key": row.event_key, "type": row.kind,
+                "data": notification_data(row.kind, row.data),
                 "created_at": utc_iso(row.created_at), "read_at": utc_iso(row.read_at),
             } for row in rows],
             "deliveries": [{
