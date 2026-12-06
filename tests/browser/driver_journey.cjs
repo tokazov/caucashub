@@ -80,7 +80,7 @@ async function registerDriver(page,mobile){
   const driver=await registerDriver(mobile,true);
   assert.equal(requestPosts,0);assert.equal(profileWrites,0);assert.equal((await api('/api/users/me',{token:driver.token})).role,'carrier');
   result.checks.push('carrier-registering-from-vehicles-immediately-lands-on-cargo-with-own-vehicle-action');
-  await mobile.locator('#fFrom').fill('Synthetic empty route '+randomUUID());await mobile.locator('#loadSearchBtn').click();
+  await mobile.locator('#fFrom').click();await mobile.locator('#fFrom').fill('Synthetic empty route '+randomUUID());await mobile.locator('#loadSearchBtn').click();
   await mobile.locator('#cargoList [data-marketplace-action="post-transport"]').waitFor({state:'visible'});
   await mobile.locator('#cargoList [data-marketplace-action="subscribe-load"]').waitFor({state:'visible'});
   await mobile.locator('#cargoList [data-marketplace-action="subscribe-load"]').click();await mobile.locator('#cabTab-subscriptions').waitFor({state:'visible'});
