@@ -33,7 +33,7 @@ async function transport(page,mobile){
  await page.locator((mobile?'.bitem':'.nav-tab')+'[onclick*="showSection(\'trucks\'"]').first().click();
  await page.locator('#transportList .transport-card').first().waitFor({state:'visible'});
 }
-async function openOffer(page,id){await page.locator('#transportList button[onclick="openTransportRequest('+id+')"]:visible').first().click();}
+async function openOffer(page,id){await page.locator('#transportList .transport-card[data-offer-id="'+id+'"]:visible').first().click();await page.locator('#transportDetailsOverlay').waitFor({state:'visible'});}
 async function saveRole(page,role){
  await page.locator('#sRole').selectOption(role);
  const pending=page.waitForResponse(r=>r.url().split('?')[0]===BASE+'/api/users/me'&&r.request().method()==='PUT');
@@ -59,14 +59,14 @@ async function saveRole(page,role){
   const mobile=await view(true);let requestPosts=0;
   mobile.on('request',r=>{if(r.method()==='POST'&&r.url().split('?')[0]===BASE+'/api/transport/'+offer.id+'/request')requestPosts++;});
   await login(mobile,actor);await mobile.getByRole('button',{name:'GE',exact:true}).click();await transport(mobile,true);await openOffer(mobile,offer.id);
-  await mobile.locator('#roleIntentOverlay').waitFor({state:'visible'});assert.equal(requestPosts,0);assert.equal(await mobile.locator('#transportRequestOverlay').isVisible(),false);
-  await mobile.locator('#roleIntentOverlay [data-role-intent-action="find-load"]').click();await mobile.locator('#sec-loads.active').waitFor({state:'visible'});
+  await mobile.locator('#transportDetailsOverlay').waitFor({state:'visible'});assert.equal(requestPosts,0);assert.equal(await mobile.locator('#transportRequestOverlay').isVisible(),false);
+  await mobile.locator('#transportDetailsOverlay [data-marketplace-action="find-load"]').click();await mobile.locator('#sec-loads.active').waitFor({state:'visible'});
   assert.equal(requestPosts,0);assert.equal((await api('/api/users/me',{token:actor.token})).role,'carrier');
   result.checks.push('carrier-request-blocked-by-server-and-mobile-intent-routes-to-loads-without-post-or-role-change');
-  await transport(mobile,true);await openOffer(mobile,offer.id);await mobile.locator('#roleIntentOverlay [data-role-intent-action="settings"]').click();
+  await transport(mobile,true);await openOffer(mobile,offer.id);await mobile.locator('#transportDetailsClose').click();await mobile.locator('#userAvatar').click();await mobile.locator('#profileOverlay [onclick="openSettings()"]').click();
   await mobile.locator('#settingsOverlay').waitFor({state:'visible'});assert.equal(await mobile.locator('#sRole').inputValue(),'carrier','Opening settings must not silently select both');
   await saveRole(mobile,'both');assert.equal((await api('/api/users/me',{token:actor.token})).role,'both');
-  await mobile.reload({waitUntil:'domcontentloaded'});await transport(mobile,true);await openOffer(mobile,offer.id);await mobile.locator('#transportRequestOverlay').waitFor({state:'visible'});
+  await mobile.reload({waitUntil:'domcontentloaded'});await transport(mobile,true);await mobile.locator('#marketplaceTaskBar [data-marketplace-mode="shipper"]').click();await openOffer(mobile,offer.id);await mobile.locator('#transportDetailsOverlay [data-marketplace-action="request-transport"]').click();await mobile.locator('#transportRequestOverlay').waitFor({state:'visible'});
   assert.equal(await mobile.locator('#roleIntentOverlay').isVisible(),false);
   const labels=await mobile.locator('#transportRequestOverlay label,#transportRequestTitle').allTextContents();assert.ok(labels.length>=3);assert.equal(labels.some(s=>/[А-Яа-яЁё]/.test(s)),false,'GE labels must be translated');
   await mobile.locator('#transportRequestOverlay button[onclick="submitTransportRequest()"]').click();assert.equal(requestPosts,0,'Missing cargo must not send a request');

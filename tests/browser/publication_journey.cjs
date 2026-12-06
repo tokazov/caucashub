@@ -69,6 +69,7 @@ async function readApi(page,endpoint){
 async function register(page,role,label,number){
  await page.goto(BASE.href,{waitUntil:'domcontentloaded'});
  await page.locator('#btnReg').click();
+ if(role!=='carrier')await page.locator('#rtCargoOwner').click();
  await page.locator(role==='carrier'?'#rtCarrier':'#rtShipperCo').click();
  const email='journey.'+label+'.'+Date.now()+'@example.test';
  await page.locator('#regName').fill('Isolated '+label);
@@ -211,6 +212,8 @@ async function transportPath(shipper,carrier,configuration,accounts,label){
  if(pilotEnabled)diagnostics.pilotSearchResults.push({viewport:configuration.name,kind:'transport',
   aliases:await require('./pilot_search_steps.cjs').searchAliases(shipper,{kind:'transport',label:accounts.carrier.company_name})});
  await card.click();
+ await shipper.locator('#transportDetailsOverlay').waitFor({state:'visible'});
+ await shipper.locator('#transportDetailsOverlay [data-marketplace-action="request-transport"]').click();
  await shipper.locator('#transportRequestOverlay').waitFor({state:'visible'});
  await shipper.locator('#trDesc').fill(label+' cargo');
  await shipper.locator('#trWeight').fill('3000');
