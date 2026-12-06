@@ -45,10 +45,10 @@ async def catalog(notification_db, monkeypatch):
 async def seed(context, *specifications):
     ids = []
     async with context["sessions"]() as db:
-        for specification in specifications:
+        for index, specification in enumerate(specifications):
             values = dict(user_id=context["profiles"]["carrier"]["id"],
                 from_city="Тбилиси", to_city="Батуми", truck_type="tent",
-                capacity_kg=10000, available_from=CUTOFF + DAY, created_at=NOW,
+                capacity_kg=10000+index, available_from=CUTOFF + DAY, created_at=NOW,
                 status="active", is_demo=False, urgent=False)
             values.update(specification)
             row = TransportOffer(**values)

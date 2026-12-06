@@ -258,9 +258,19 @@ async def prepare_schema(engine, *, verify_application=False, bootstrap_empty=Fa
             # migration tests intentionally use partial tables, not an app DB.
             source_result = await connection.run_sync(prepare_transport_deal_source)
             await connection.run_sync(prepare_platform_messages)
+            await connection.run_sync(prepare_transport_bump)
             from app.services.schema_readiness import verify_connection
             await connection.run_sync(verify_connection)
     return source_result
+
+
+def prepare_transport_bump(connection):
+    path = Path(__file__).resolve().parents[1] / 'alembic/versions/032_transport_bump.py'
+    spec = importlib.util.spec_from_file_location('transport_bump_release_migration', path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    migration.op = Operations(MigrationContext.configure(connection))
+    return migration.upgrade()
 
 
 def prepare_platform_messages(connection):

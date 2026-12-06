@@ -55,6 +55,7 @@ class TransportOffer(Base):
     created_at   = Column(DateTime(timezone=True), server_default=func.now())
     updated_at   = Column(DateTime(timezone=True), onupdate=func.now())
     last_confirmed_at = Column(DateTime(timezone=True), nullable=True)
+    bumped_at = Column(DateTime(timezone=True), nullable=True)
 
     # Связи
     carrier        = relationship("User", foreign_keys=[user_id])

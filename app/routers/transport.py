@@ -35,6 +35,7 @@ from app.services.city_identity import (
 )
 from app.services.public_text import redact_public_phones
 from app.services.public_location_text import redact_public_route_metadata
+from app.services import transport_offer_policy as offer_policy
 
 router = APIRouter(prefix="/api/transport", tags=["transport"])
 
@@ -156,6 +157,7 @@ def _offer_to_dict(offer: TransportOffer, user: User = None,
         "views":          offer.views or 0,
         "is_demo":        offer.is_demo,
         "created_at":     offer.created_at.isoformat() if offer.created_at else None,
+        **offer_policy.bump_fields(offer),
         # Контакты только через сделку (ADR-013 B)
         "owner_phone":    user.phone if (user and show_contacts) else None,
         "owner_email":    user.email if (user and show_contacts) else None,
@@ -175,7 +177,7 @@ async def list_transport_offers(
     to_city:     Optional[str] = Query(None),
     truck_type:  Optional[str] = Query(None),
     min_cap_kg:  Optional[float] = Query(None),
-    limit:       int = Query(50, le=200),
+    limit:       int = Query(50, ge=1, le=200),
     offset:      int = Query(0, ge=0),
     available_only: bool = False,
     db:          AsyncSession = Depends(get_db),
@@ -220,26 +222,24 @@ async def list_transport_offers(
     if min_cap_kg:
         q = q.where(TransportOffer.capacity_kg >= min_cap_kg)
 
-    count_res = await db.execute(select(func.count()).select_from(
-        q.subquery()
-    ))
-    total = count_res.scalar_one()
-
     # Keep expired history below current offers; urgency remains a display badge.
     expiry_order = case((func.coalesce(TransportOffer.available_to,
         TransportOffer.available_from) >= listing_day_start(), 0), else_=1)
-    q = q.order_by(expiry_order, TransportOffer.created_at.desc().nulls_last(),
+    q = q.order_by(expiry_order, func.coalesce(TransportOffer.bumped_at, TransportOffer.created_at).desc().nulls_last(),
                    TransportOffer.id.desc())
-    q = q.limit(limit).offset(offset)
     result = await db.execute(q)
-    offers = result.scalars().all()
+    # Canonical aliases/pins are resolved by the shared registry. Collapse only
+    # exact calendar spans before paging, without mutating legacy business rows.
+    representatives, hints = offer_policy.collapse(result.scalars().all(), registry)
+    total = len(representatives)
+    offers = representatives[offset:offset+limit]
     ratings = await public_ratings(db, [offer.user_id for offer in offers])
 
     out = []
     for o in offers:
         u_res = await db.execute(select(User).where(User.id == o.user_id))
         u = u_res.scalar_one_or_none()
-        out.append(_offer_to_dict(o, u, review_summary=ratings.get(o.user_id), registry=registry))
+        out.append({**_offer_to_dict(o, u, review_summary=ratings.get(o.user_id), registry=registry), **hints[o.id]})
 
     return {"offers": out, "total": total, "limit": limit, "offset": offset}
 
@@ -252,7 +252,8 @@ async def create_transport_offer(
     current_user:     User = Depends(require_user),
 ):
     """Перевозчик публикует транспортное предложение."""
-    if data.available_to and data.available_to <= data.available_from:
+    await offer_policy.lock_owner(db, current_user.id)
+    if data.available_to and offer_policy.utc(data.available_to) <= offer_policy.utc(data.available_from):
         raise HTTPException(422, "available_to должно быть позже available_from")
 
     resolved = data.model_dump()
@@ -260,6 +261,7 @@ async def create_transport_offer(
         registry = await apply_publication_cities(db, resolved)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+    await offer_policy.reject_duplicate(db, {**resolved, "user_id": current_user.id}, registry)
     offer = TransportOffer(
         user_id        = current_user.id,
         from_city      = resolved["from_city"],
@@ -293,7 +295,7 @@ async def create_transport_offer(
 
 @router.get("/my")
 async def my_transport_offers(
-    limit:  int = Query(50, le=200),
+    limit:  int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
     db:     AsyncSession = Depends(get_db),
     current_user: User = Depends(require_user),
@@ -310,10 +312,18 @@ async def my_transport_offers(
         .limit(limit).offset(offset)
     )
     offers = result.scalars().all()
+    registry = await city_registry(db)
+    all_active = (await db.execute(select(TransportOffer).where(
+        TransportOffer.user_id == current_user.id, TransportOffer.status == "active",
+        TransportOffer.is_demo.is_(False)).order_by(
+            func.coalesce(TransportOffer.bumped_at, TransportOffer.created_at).desc().nulls_last(),
+            TransportOffer.id.desc()))).scalars().all()
+    _, hints = offer_policy.collapse(all_active, registry)
     ratings = await public_ratings(db, [current_user.id])
     return {
-        "offers": [_offer_to_dict(o, current_user, show_contacts=True,
-                    review_summary=ratings.get(current_user.id), public_text=False) for o in offers],
+        "offers": [{**_offer_to_dict(o, current_user, show_contacts=True,
+                    review_summary=ratings.get(current_user.id), registry=registry, public_text=False),
+                    **hints.get(o.id, {"duplicate_count": 0, "duplicate_of_offer_id": None})} for o in offers],
         "total": total,
     }
 
@@ -346,9 +356,21 @@ async def update_transport_offer(
     current_user: User = Depends(require_user),
 ):
     """Изменить своё транспортное предложение."""
-    result = await db.execute(select(TransportOffer).where(TransportOffer.id == offer_id))
+    result = await db.execute(select(TransportOffer).where(TransportOffer.id == offer_id)
+                              .with_for_update().execution_options(populate_existing=True))
     offer = result.scalar_one_or_none()
     if not offer:
+        raise HTTPException(404, "Предложение не найдено")
+    if offer.user_id != current_user.id:
+        raise HTTPException(403, "Это не ваше предложение")
+    if offer.status in ("taken", "completed"):
+        raise HTTPException(400, f"Нельзя изменить предложение со статусом {offer.status}")
+    await offer_policy.lock_owner(db, current_user.id)
+    # SQLite's first FOR UPDATE was a plain read. Rebuild the merged candidate
+    # only after acquiring its writer lock, never from a stale identity map.
+    offer = (await db.execute(select(TransportOffer).where(TransportOffer.id == offer_id)
+        .execution_options(populate_existing=True))).scalar_one_or_none()
+    if offer is None:
         raise HTTPException(404, "Предложение не найдено")
     if offer.user_id != current_user.id:
         raise HTTPException(403, "Это не ваше предложение")
@@ -392,6 +414,16 @@ async def update_transport_offer(
         registry = await apply_publication_cities(db, updates, existing=offer)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+    candidate = {field: getattr(offer, field) for field in (
+        "user_id", "from_city", "to_city", "from_city_id", "to_city_id", "from_location", "to_location",
+        "truck_type", "capacity_kg", "available_from", "available_to")}
+    for field in candidate:
+        if field in updates and (updates[field] is not None or field.endswith("_city_id")
+                                 or field in ("available_to", "from_location", "to_location")):
+            candidate[field] = updates[field]
+    if (offer.status == "active" and offer.is_demo is False
+            and offer_policy.identity(candidate, registry) != offer_policy.identity(offer, registry)):
+        await offer_policy.reject_duplicate(db, candidate, registry, exclude_id=offer.id)
     for field in ("from_city", "to_city", "from_city_id", "to_city_id", "from_location", "to_location",
                   "truck_type", "capacity_kg", "available_from", "available_to",
                   "price", "price_usd", "urgent", "notes"):
@@ -405,6 +437,23 @@ async def update_transport_offer(
     await db.refresh(offer)
     ratings = await public_ratings(db, [current_user.id])
     return {"ok": True, "offer": _offer_to_dict(offer, current_user, review_summary=ratings.get(current_user.id), registry=registry, public_text=False)}
+
+
+@router.post("/{offer_id}/bump")
+async def bump_transport_offer(offer_id: int, db: AsyncSession = Depends(get_db),
+                               current_user: User = Depends(require_user)):
+    offer = (await db.execute(select(TransportOffer).where(TransportOffer.id == offer_id)
+        .with_for_update().execution_options(populate_existing=True))).scalar_one_or_none()
+    if offer is None:
+        raise HTTPException(404, "Предложение не найдено")
+    if offer.user_id != current_user.id:
+        raise HTTPException(403, "Это не ваше предложение")
+    await offer_policy.bump(db, offer)
+    await db.commit()
+    await db.refresh(offer)
+    ratings, registry = await public_ratings(db, [current_user.id]), await city_registry(db)
+    return {"ok": True, "offer": _offer_to_dict(offer, current_user,
+        review_summary=ratings.get(current_user.id), registry=registry, public_text=False)}
 
 
 @router.delete("/{offer_id}")

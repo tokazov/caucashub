@@ -2307,6 +2307,7 @@ async function doRegister(){
   if(btn){btn.textContent=(TRANSLATIONS[lang]||TRANSLATIONS['ru']).btn_register_submit||'Создать аккаунт';btn.disabled=false;}
 }
 function resetCabinetState(clearDraft=false){
+  if(typeof resetTransportBumpState==='function')resetTransportBumpState();
   if(typeof window!=='undefined')window.CaucasMessages?.reset?.();
   if(typeof resetTransportAcceptState==='function')resetTransportAcceptState();
   if(typeof invalidateLoadEditor==='function')invalidateLoadEditor();
@@ -4128,6 +4129,17 @@ const TRANSLATIONS = {
     transport_edit_clear_price: 'Чтобы убрать указанную цену, введите 0.',
     transport_edit_select_location: 'Выберите новый адрес из подсказок или на карте.',
     transport_date_error: 'Проверьте даты: конец периода должен быть позже начала.',
+    transport_duplicate: 'Такое предложение транспорта уже есть. Откройте его, чтобы изменить данные.',
+    transport_duplicate_open: 'Открыть предложение',
+    transport_bump: '↑ Поднять',
+    transport_bump_pending: 'Поднимаем…',
+    transport_bump_success: 'Предложение поднято.',
+    transport_bump_error: 'Не удалось подтвердить поднятие. Повторите попытку.',
+    transport_bump_auth: 'Поднятие недоступно. Проверьте вход в аккаунт.',
+    transport_bump_unavailable: 'Поднятие недоступно для этого предложения. Обновите список.',
+    transport_bump_expired: 'Срок доступности истёк. Измените даты и подтвердите доступность.',
+    transport_bump_demo: 'Демо-предложение нельзя поднять.',
+    transport_bump_next: 'Снова можно поднять: ',
     post_transport_sub: 'Укажите маршрут и характеристики машины',
     post_transport_lbl_from: 'Откуда',
     post_transport_lbl_to: 'Куда',
@@ -5020,6 +5032,17 @@ const TRANSLATIONS = {
     transport_edit_clear_price: 'მითითებული ფასის წასაშლელად შეიყვანეთ 0.',
     transport_edit_select_location: 'აირჩიეთ ახალი მისამართი მინიშნებებიდან ან რუკაზე.',
     transport_date_error: 'შეამოწმეთ თარიღები: პერიოდის დასასრული დასაწყისზე გვიან უნდა იყოს.',
+    transport_duplicate: 'ასეთი სატრანსპორტო შეთავაზება უკვე არსებობს. მონაცემების შესაცვლელად გახსენით ის.',
+    transport_duplicate_open: 'შეთავაზების გახსნა',
+    transport_bump: '↑ აწევა',
+    transport_bump_pending: 'იწევა…',
+    transport_bump_success: 'შეთავაზება აწეულია.',
+    transport_bump_error: 'აწევა ვერ დადასტურდა. სცადეთ ხელახლა.',
+    transport_bump_auth: 'აწევა მიუწვდომელია. შეამოწმეთ ანგარიშში შესვლა.',
+    transport_bump_unavailable: 'ამ შეთავაზების აწევა მიუწვდომელია. განაახლეთ სია.',
+    transport_bump_expired: 'ხელმისაწვდომობის ვადა ამოიწურა. შეცვალეთ თარიღები და დაადასტურეთ ხელმისაწვდომობა.',
+    transport_bump_demo: 'დემო-შეთავაზების აწევა შეუძლებელია.',
+    transport_bump_next: 'ხელახლა აწევა შესაძლებელი იქნება: ',
     post_transport_sub: 'მიუთითეთ მარშრუტი და თქვენი მანქანის მახასიათებლები',
     post_transport_lbl_from: 'საიდან',
     post_transport_lbl_to: 'სად',
@@ -7852,12 +7875,90 @@ var _editingTransportOffer=null;
 var _transportOfferOpenId=0;
 var _transportOfferSaveId=0;
 var _myTransportOffers=[];
+var _myTransportReadSequence=0;
+var _transportBumpEpoch=0;
+var _transportBumpStates=Object.create(null);
 
 function transportOfferText(key,fallback){return (TRANSLATIONS[lang]||TRANSLATIONS.ru)[key]||fallback;}
 function transportOfferError(message){
   var element=document.getElementById('ptError');
   if(element){element.textContent=message;element.style.display=message?'block':'none';}
 }
+function transportOfferDuplicateError(id,isCurrent){
+  if(!Number.isSafeInteger(id)||id<=0)return false;
+  var element=document.getElementById('ptError');if(!element)return false;
+  element.textContent=transportOfferText('transport_duplicate',lang==='ge'?'ასეთი სატრანსპორტო შეთავაზება უკვე არსებობს.':'Такое предложение транспорта уже есть.')+' ';
+  var button=document.createElement('button');button.type='button';button.className='cab-btn edit';button.dataset.transportDuplicateId=String(id);
+  button.textContent=transportOfferText('transport_duplicate_open',lang==='ge'?'შეთავაზების გახსნა':'Открыть предложение');
+  button.addEventListener('click',function(){if(isCurrent())editMyTransportOffer(id);});element.appendChild(button);element.style.display='block';return true;
+}
+function resetTransportBumpState(){
+  _transportBumpEpoch=(_transportBumpEpoch||0)+1;_myTransportReadSequence=(_myTransportReadSequence||0)+1;
+  for(const state of Object.values(_transportBumpStates||{}))state.cancel?.();
+  _transportBumpStates=Object.create(null);
+}
+function transportBumpState(id){
+  var state=_transportBumpStates[id];
+  var ownerId=Number(user?.userId??user?.id??(typeof currentUserId==='undefined'?null:currentUserId));
+  return state&&state.epoch===_transportBumpEpoch&&state.owner===user&&state.token===getToken()&&(!Number.isSafeInteger(state.ownerId)||state.ownerId<=0||state.ownerId===ownerId)?state:null;
+}
+function transportBumpDate(value){
+  if(typeof value!=='string')return '';
+  var date=new Date(value);if(!Number.isFinite(date.getTime()))return '';
+  return new Intl.DateTimeFormat(lang==='ge'?'ka-GE':'ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Tbilisi'}).format(date);
+}
+function transportBumpControls(offer){
+  if(offer.status!=='active'||!Number.isSafeInteger(offer.id)||offer.id<=0)return '';
+  var state=transportBumpState(offer.id),pending=!!state?.pending;
+  var next=transportBumpDate(offer.can_bump===true?offer.next_bump_at:(state?.nextBumpAt||offer.next_bump_at));
+  var expired=offer.dates_expired===true||offer.availability_status==='expired';
+  var eligible=offer.can_bump===true&&!offer.is_demo&&!expired;
+  var feedback=state?.key?transportOfferText(state.key,''):'';
+  if(expired)feedback=transportOfferText('transport_bump_expired',lang==='ge'?'შეცვალეთ თარიღები და დაადასტურეთ ხელმისაწვდომობა.':'Измените даты и подтвердите доступность.');
+  else if(offer.is_demo)feedback=transportOfferText('transport_bump_demo',lang==='ge'?'დემო-შეთავაზების აწევა შეუძლებელია.':'Демо-предложение нельзя поднять.');
+  else if(!eligible&&next)feedback+=(feedback?' ':'')+transportOfferText('transport_bump_next',lang==='ge'?'ხელახლა აწევა: ':'Снова можно поднять: ')+next;
+  else if(!eligible&&!pending&&!feedback)feedback=transportOfferText('transport_bump_unavailable',lang==='ge'?'აწევა მიუწვდომელია.':'Поднятие недоступно.');
+  return '<button type="button" class="cab-btn edit" data-transport-bump-id="'+offer.id+'" onclick="bumpMyTransportOffer('+offer.id+')"'+(!eligible||pending?' disabled':'')+(pending?' aria-busy="true"':'')+'>'+esc(transportOfferText(pending?'transport_bump_pending':'transport_bump',pending?(lang==='ge'?'იწევა…':'Поднимаем…'):(lang==='ge'?'↑ აწევა':'↑ Поднять')))+'</button>'+
+    '<div data-transport-bump-feedback="'+offer.id+'" role="status" aria-live="polite" style="font-size:11px;color:#666;max-width:200px;text-align:right">'+esc(feedback)+'</div>';
+}
+window.bumpMyTransportOffer=async function(offerId){
+  var id=Number(offerId),owner=typeof user==='undefined'?null:user,tk=typeof getToken==='function'?getToken():null;
+  if(!owner||!tk||!Number.isSafeInteger(id)||id<=0)return;
+  var offer=_myTransportOffers.find(row=>row.id===id),ownerId=Number(owner.userId??owner.id??(typeof currentUserId==='undefined'?null:currentUserId));
+  if(!offer||offer.status!=='active'||offer.is_demo||offer.dates_expired===true||offer.availability_status==='expired'||offer.can_bump!==true||
+    (Number.isSafeInteger(ownerId)&&ownerId>0&&offer.user_id!=null&&Number(offer.user_id)!==ownerId)||transportBumpState(id)?.pending)return;
+  var state={owner,ownerId,token:tk,epoch:_transportBumpEpoch,pending:true,key:'transport_bump_pending',nextBumpAt:null};_transportBumpStates[id]=state;
+  var current=()=>user===owner&&getToken()===tk&&transportBumpState(id)===state;
+  _myTransportReadSequence++;renderMyTransportOffers(_myTransportOffers);
+  var controller=typeof AbortController==='function'?new AbortController():null,timer,cancel;
+  var cancellation=new Promise((_,reject)=>{cancel=()=>{controller?.abort();reject(Error('stale'));};});state.cancel=cancel;
+  var confirmed=false;
+  try{
+    var result=await Promise.race([
+      (async function(){
+        var response=await fetch(API_BASE+'/api/transport/'+id+'/bump',{method:'POST',credentials:'omit',redirect:'error',cache:'no-store',headers:{Authorization:'Bearer '+tk,Accept:'application/json'},...(controller?{signal:controller.signal}:{})});
+        var data=await response.json();return{response,data};
+      })(),
+      new Promise((_,reject)=>{timer=setTimeout(()=>{controller?.abort();reject(Error('timeout'));},15000);}),cancellation
+    ]);
+    if(!current())return;
+    var response=result.response,data=result.data;
+    if(response.status===200&&data?.ok===true&&data.offer?.id===id&&typeof data.offer.can_bump==='boolean'&&transportBumpDate(data.offer.bumped_at)&&transportBumpDate(data.offer.next_bump_at)&&
+      !(Number.isSafeInteger(ownerId)&&ownerId>0&&data.offer.user_id!=null&&Number(data.offer.user_id)!==ownerId)){
+      confirmed=true;state.pending=false;state.key='transport_bump_success';state.nextBumpAt=data.offer.next_bump_at;
+      renderMyTransportOffers(_myTransportOffers.map(row=>row.id===id?data.offer:row));
+      Promise.allSettled([loadMyTransportOffers,loadTransportOffers].map(async refresh=>{if(current())await refresh();}));return;
+    }
+    state.key=response.status===401||response.status===403?'transport_bump_auth':'transport_bump_error';
+    if(response.status===429&&data?.detail?.code==='bump_cooldown'&&transportBumpDate(data.detail.next_bump_at)){
+      state.key='';state.nextBumpAt=data.detail.next_bump_at;
+      _myTransportOffers=_myTransportOffers.map(row=>row.id===id?{...row,can_bump:false,next_bump_at:state.nextBumpAt}:row);
+    }else if(response.status===409&&data?.detail?.code==='transport_offer_not_bumpable'){
+      state.key='transport_bump_unavailable';_myTransportOffers=_myTransportOffers.map(row=>row.id===id?{...row,can_bump:false}:row);
+    }
+  }catch(error){if(current()&&!confirmed)state.key='transport_bump_error';}
+  finally{clearTimeout(timer);state.cancel=null;if(current()){state.pending=false;renderMyTransportOffers(_myTransportOffers);}}
+};
 function transportOfferFormValues(){
   var result={};
   for(const [key,id] of Object.entries({from_city:'ptFrom',to_city:'ptTo',truck_type:'ptTruckType',capacity_kg:'ptCapacity',available_from:'ptDateFrom',available_to:'ptDateTo',price:'ptPrice',notes:'ptNotes'})){
@@ -8075,6 +8176,7 @@ window.submitTransportOffer = async function() {
       if(errEl){ errEl.textContent = msg422; errEl.style.display = 'block'; }
       return;
     }
+    if(r.status===409&&d?.detail?.code==='duplicate_transport_offer'&&transportOfferDuplicateError(d.detail.offer_id,current))return;
     if(r.ok && r.status === (editor?200:201) && d?.ok && Number.isSafeInteger(d.offer?.id) && d.offer.id>0 && (!editor||d.offer.id===editor.id)) {
       confirmed=true;
       if(editor){
@@ -8122,7 +8224,8 @@ window.showCabinet = function() {
 // ── Мои транспортные предложения ─────────────────────────────────────────────
 async function loadMyTransportOffers() {
   var tk = typeof getToken === 'function' ? getToken() : null;
-  const owner=user,current=()=>user===owner&&getToken()===tk;
+  var revision=globalThis._myTransportReadSequence=(globalThis._myTransportReadSequence||0)+1;
+  const owner=user,current=()=>user===owner&&getToken()===tk&&revision===globalThis._myTransportReadSequence;
   if(!owner)return;
   if(!tk) return;
   try {
@@ -8147,13 +8250,14 @@ function renderMyTransportOffers(offers) {
     var price = o.price ? o.price + ' ₾' : '';
     var status = statusLabels[o.status] || o.status;
     var dateFrom = o.available_from ? new Date(o.available_from).toLocaleDateString('ru',{day:'2-digit',month:'2-digit'}) : '';
-    return '<div style="padding:14px 16px;background:#fff;border-bottom:1px solid #f2f2f2;border-left:3px solid #2ecc71">' +
+    return '<div'+(Number.isSafeInteger(o.id)&&o.id>0?' data-transport-offer-id="'+o.id+'"':'')+' style="padding:14px 16px;background:#fff;border-bottom:1px solid #f2f2f2;border-left:3px solid #2ecc71">' +
       '<div style="display:flex;justify-content:space-between;align-items:flex-start">' +
         '<div><div style="font-weight:700">' + esc(typeof translateCity==='function'?translateCity(o.from_city,o.from_location):o.from_city) + ' → ' + esc(typeof translateCity==='function'?translateCity(o.to_city,o.to_location):o.to_city) + '</div>' +
           '<div style="font-size:12px;color:#888;margin-top:2px">' + esc(typeof getTypeLabel==="function"?getTypeLabel(o.truck_type||''):o.truck_type||'') + (cap?' · '+cap:'') + (price?' · '+price:'') + (dateFrom?' · '+dateFrom:'') + '</div>' +
         '</div>' +
         '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">' +
           '<span style="font-size:11px">' + status + '</span>' +
+          (typeof transportBumpControls==='function'?transportBumpControls(o):'') +
           (o.status === 'active' && Number.isSafeInteger(o.id) && o.id>0 ? '<button onclick="editMyTransportOffer(' + o.id + ')" class="cab-btn edit">' + esc(transportOfferText('btn_edit','✏️ Редактировать')) + '</button><button onclick="deleteMyTransportOffer(' + o.id + ')" style="background:#fee;border:1px solid #fcc;color:#e74c3c;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer">' + esc(transportOfferText('transport_offer_btn_remove','Снять')) + '</button>' : '') +
         '</div>' +
       '</div>' +
