@@ -372,13 +372,21 @@ body:not(:has(#sec-loads.active)) #mapWrap {
 .platform-message-controls { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }
 .platform-message-older { align-self: center; background: #f5f6f8; border: 1px solid #ddd; }
 .platform-messages button:disabled { opacity: .6; cursor: wait; }
-@media(max-width:600px) {
- .platform-messages { display: block; min-height: 300px; }
+@media(max-width:768px) {
+ .platform-messages { display: block; min-height: 0; }
+ .platform-messages.has-thread { height: var(--platform-chat-height,calc(100dvh - 170px)); }
  .platform-conversation-sidebar { border-right: 0; }
  .platform-messages.has-thread .platform-conversation-sidebar { display: none; }
  .platform-messages:not(.has-thread) .platform-message-thread { display: none; }
- .platform-message-log { height: min(43dvh,340px); }
- .platform-message-composer textarea { font-size: 16px; }
+ .platform-message-thread { display:flex; flex-direction:column; height:100%; min-height:0; padding:8px; overflow:hidden; }
+ .platform-message-heading { flex:0 1 auto; min-height:0; max-height:28%; overflow-y:auto; }
+ .platform-message-log { flex:1 1 0; height:auto; min-height:0; padding:8px 0; }
+ .platform-message-composer { flex:0 0 auto; }
+ .platform-message-composer textarea { font-size:16px; line-height:20px; height:56px; min-height:48px; max-height:96px; resize:none; padding:8px; display:block; }
+ .platform-message-status { flex:0 0 auto; }
+ .platform-message-status:empty { display:none; }
+ .platform-message-thread > .platform-message-error { flex:0 1 auto; min-height:0; max-height:25%; overflow-y:auto; }
+ body.platform-chat-mobile-active .ai-fab { visibility:hidden; pointer-events:none; }
 }
 .cab-resp-item { padding: 12px 20px; border-bottom: 1px solid #f5f5f5; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .cab-resp-route { font-size: 14px; font-weight: 700; color: #1a1a2e; }
