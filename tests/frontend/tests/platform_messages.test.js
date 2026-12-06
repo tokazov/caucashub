@@ -148,6 +148,30 @@ test('poll catches up after pages and never marks read while scrolled up or back
  await h.reveal();assert.equal(h.intervals.size,2);
 });
 
+for(const direction of ['up','down'])
+test('pending poll respects current scroll intent when the user scrolls '+direction,async t=>{
+ const h=harness(t,{messages:[message(1)]}),held=deferred();
+ Object.defineProperties(h.w.HTMLElement.prototype,{
+  scrollHeight:{configurable:true,get(){return this.id==='platformMessageLog'?this.querySelectorAll('[data-message-id]').length*500:0;}},
+  clientHeight:{configurable:true,get(){return this.id==='platformMessageLog'?100:0;}}
+ });
+ await h.open();const readsBefore=h.reads().length,log=h.w.document.getElementById('platformMessageLog');
+ log.scrollTop=direction==='up'?log.scrollHeight-log.clientHeight:0;
+ h.w.respond=(url,opts,normal)=>url.includes('after_id=')?held.promise:normal(url,opts);
+ await h.tick(7000);
+ log.scrollTop=direction==='up'?50:log.scrollHeight-log.clientHeight;
+ held.resolve(response({conversation:conversation({unread_count:1}),messages:[message(2)],has_more:false,next_before_id:null,has_more_after:false}));await settle();
+ const updated=h.w.document.getElementById('platformMessageLog');assert.ok(updated.querySelector('[data-message-id="2"]'));
+ if(direction==='up'){
+  assert.equal(updated.scrollTop,50,'Incoming text must preserve the position selected while the request was pending');
+  assert.equal(h.reads().length,readsBefore,'Incoming text below the visible history must stay unread');
+  updated.dispatchEvent(new h.w.Event('scroll'));await settle();assert.equal(h.reads().length,readsBefore,'The independent read guard must still reject a scrolled-up log');
+ }else{
+  assert.ok(updated.scrollTop>=updated.scrollHeight-updated.clientHeight,'Returning to the latest text must continue following incoming messages');
+  assert.equal(h.reads().length,readsBefore+1);assert.deepEqual(JSON.parse(h.reads().at(-1).options.body),{last_read_message_id:2});
+ }
+});
+
 test('poll uses fetched cursor after own send so unseen incoming messages are not skipped',async t=>{
  const h=harness(t,{messages:[message(1)]});await h.open();h.state.messages.push(message(2,'Arrived before own send'));
  h.type('Own message');h.submit();await settle();

@@ -183,7 +183,7 @@
  }
  async function poll(target=thread){
   const snapshot=session;if(!currentThread(snapshot,target)||!chatVisible(target)||!target.conversation||target.pollPending||target.loading||target.historyPending)return;
-  target.pollPending=true;const wasBottom=nearBottom();
+  target.pollPending=true;
   try{
    let more=true,pages=0;
    while(more&&pages++<5&&currentThread(snapshot,target)&&chatVisible(target)){
@@ -195,7 +195,8 @@
     const seen=new Set(target.messages.map(row=>row.id));target.messages.push(...data.messages.filter(row=>!seen.has(row.id)));target.messages.sort((a,b)=>Number(a.id)-Number(b.id));
     target.pollCursor=Number(data.messages.at(-1)?.id||last);target.conversation=data.conversation;mergeConversation(data.conversation);more=data.has_more_after===true&&data.messages.length>0;
    }
-   target.caughtUp=!more;target.error='';target.scrollToBottom=wasBottom;renderShell();if(wasBottom)markRead(target);
+   const followLatest=nearBottom();
+   target.caughtUp=!more;target.error='';target.scrollToBottom=followLatest;renderShell();if(followLatest)markRead(target);
   }catch(error){if(currentThread(snapshot,target)&&chatVisible(target)){target.retryKind='poll';target.error=messageError(error);renderThread();}}
   finally{if(currentThread(snapshot,target))target.pollPending=false;}
  }
