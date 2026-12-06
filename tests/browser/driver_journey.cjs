@@ -10,6 +10,8 @@ const ROOT=path.resolve(process.env.CARRIER_PROFILE_REPO_ROOT||path.join(__dirna
 const {chromium}=require(require.resolve('playwright',{paths:[ROOT,__dirname]}));
 const ARTIFACTS=path.resolve(process.env.CARRIER_DRIVER_ARTIFACTS||path.join(ROOT,'artifacts/driver-journey'));
 const PASSWORD='Synthetic-Driver-Journey-2030!';
+let phoneSequence=0;
+const syntheticPhone=()=>'+995555709'+String(++phoneSequence).padStart(3,'0');
 const result={syntheticOnly:true,productionApiAttempts:0,blockedHosts:[],checks:[]};
 fs.mkdirSync(ARTIFACTS,{recursive:true});
 async function api(endpoint,{method='GET',body,token,status=200}={}){
@@ -20,7 +22,7 @@ async function api(endpoint,{method='GET',body,token,status=200}={}){
 }
 async function account(label,role){
  const email='driver.'+label+'.'+randomUUID()+'@example.test';
- const r=await api('/api/auth/register',{method:'POST',body:{email,password:PASSWORD,company_name:'Journey '+label,phone:'+995555707909',role,inn:'404123456',city:'Тбилиси',truck_type:'gazel',tonnage:3.5}});
+ const r=await api('/api/auth/register',{method:'POST',body:{email,password:PASSWORD,company_name:'Journey '+label,phone:syntheticPhone(),role,inn:'404123456',city:'Тбилиси',truck_type:'gazel',tonnage:3.5}});
  assert.equal(r.role,role);return {email,token:r.token,id:r.user_id};
 }
 async function section(page,mobile,name){
@@ -49,7 +51,7 @@ async function registerDriver(page,mobile){
  await page.goto(BASE+'/',{waitUntil:'domcontentloaded'});await page.getByRole('button',{name:'RU',exact:true}).click();await section(page,mobile,'trucks');
  await page.locator('#btnReg').click();await page.locator('#rtCarrier').click();
  const email='driver.registered.'+randomUUID()+'@example.test';
- for(const [id,value]of Object.entries({regName:'Journey Registered Driver',regPhone:'+995555707808',regEmail:email,regInn:'404123456',regCity:'Тбилиси',regTonnage:'3.5',regPass:PASSWORD}))await page.locator('#'+id).fill(value);
+ for(const [id,value]of Object.entries({regName:'Journey Registered Driver',regPhone:syntheticPhone(),regEmail:email,regInn:'404123456',regCity:'Тбилиси',regTonnage:'3.5',regPass:PASSWORD}))await page.locator('#'+id).fill(value);
  await page.locator('#regOrgType').selectOption('ООО');await page.locator('#regTruckType').selectOption('gazel');await page.locator('#regAgree').check();
  const pending=page.waitForResponse(r=>r.url().split('?')[0]===BASE+'/api/auth/register'&&r.request().method()==='POST');
  await page.locator('#formRegister button[onclick="doRegister()"]').click();const response=await pending;assert.equal(response.status(),200);const person=await response.json();assert.equal(person.role,'carrier');
