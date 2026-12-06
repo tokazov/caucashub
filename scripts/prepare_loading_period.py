@@ -2,6 +2,7 @@
 
 Apply the selected release migrations directly using idempotent additive DDL,
 including the private-review, owner-confirmed names and act archive in 027-029.
+The full-application release also repairs the legacy cargo-only source in 030.
 All steps and the final application check share one transaction. The production
 database has a history of startup fallback migrations, so this release must
 not stamp or replay unrelated Alembic revisions without a schema audit.
@@ -223,6 +224,7 @@ def prepare_password_recovery(connection):
 
 
 async def prepare_schema(engine, *, verify_application=False, bootstrap_empty=False):
+    source_result = None
     async with engine.begin() as connection:
         if connection.dialect.name == "postgresql":
             await connection.execute(text("SET LOCAL lock_timeout = '10s'"))
@@ -252,8 +254,21 @@ async def prepare_schema(engine, *, verify_application=False, bootstrap_empty=Fa
             "response_body, created_at, expires_at FROM idempotency_keys LIMIT 0"
         ))
         if verify_application:
+            # Production always uses this complete-schema path. Older selected-
+            # migration tests intentionally use partial tables, not an app DB.
+            source_result = await connection.run_sync(prepare_transport_deal_source)
             from app.services.schema_readiness import verify_connection
             await connection.run_sync(verify_connection)
+    return source_result
+
+
+def prepare_transport_deal_source(connection):
+    path = Path(__file__).resolve().parents[1] / 'alembic/versions/030_nullable_transport_deal_load.py'
+    spec = importlib.util.spec_from_file_location('transport_deal_source_release_migration', path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    migration.op = Operations(MigrationContext.configure(connection))
+    return migration.upgrade()
 
 
 def prepare_deal_act_archives(connection):
