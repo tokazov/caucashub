@@ -329,6 +329,7 @@ async def register(data: RegisterRequest, request: Request, db: AsyncSession = D
     except Exception:
         pass  # не ломаем регистрацию если уведомление не отправилось
     return {"token": create_token(user.id, user.password_changed_at, user.password_version), "user_id": user.id,
+            "role": user.role,
             "truck_type": user.truck_type, "tonnage": user.tonnage}
 
 @router.post("/login")

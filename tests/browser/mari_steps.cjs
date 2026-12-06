@@ -64,7 +64,21 @@ module.exports=async function mariSteps(page, options){
   await page.locator('.ai-close').click();
   await page.getByRole('button',{name:'RU',exact:true}).click();
 
+  // Only this later draft scenario needs both cargo and transport publication.
+  // Keep the earlier registration/search checks on the original carrier role.
+  await page.locator('#userAvatar').click();
+  await page.locator('#profileOverlay button[onclick="openSettings()"]').click();
+  await page.locator('#settingsOverlay').waitFor({state:'visible'});
+  await page.locator('#sRole').selectOption('both');
+  const roleSaved=page.waitForResponse(response=>new URL(response.url()).origin===new URL(page.url()).origin&&new URL(response.url()).pathname==='/api/users/me'&&response.request().method()==='PUT');
+  await page.locator('#saveSettingsBtn').click();const roleResponse=await roleSaved;
+  assert.equal(roleResponse.status(),200);assert.equal(roleResponse.request().postDataJSON().role,'both');assert.equal((await roleResponse.json()).role,'both');
+  await page.locator('#settingsOverlay').waitFor({state:'hidden'});
+  await page.reload({waitUntil:'domcontentloaded'});await page.locator('#userAvatar').waitFor({state:'visible'});
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('ch_user')||'{}').role==='both');
+
   await open();await send('draft','MARI DRAFT READY');
+  assert.equal(requests.at(-1).user_role,'both');
   assert.equal(await page.locator('#tTruck').innerText(),'Тент');
   await page.locator('#aiPostBtn').click();
   await page.locator('#postOverlay').waitFor({state:'visible'});

@@ -85,9 +85,13 @@ async function register(page,role,label,number){
  assert.equal(new URL(page.url()).origin,BASE.origin);
  await page.locator('#regAgree').check();
  const data=await clickRequest(page,'#formRegister button[onclick="doRegister()"]','/api/auth/register','POST',200);
+ assert.equal(data.role,role,'Registration response must return the canonical business role');
  await page.locator('#authOverlay').waitFor({state:'hidden'});
  const profile=await readApi(page,'/api/users/me');
  assert.equal(profile.id,data.user_id);
+ assert.equal(profile.role,role,'Registration must store the intended single business role');
+ // The first publication must work immediately after registration, without reload.
+ await page.waitForFunction(expected=>JSON.parse(localStorage.getItem('ch_user')||'{}').role===expected,profile.role);
  const account={...profile,email};
  if(notificationsEnabled)await notificationSteps.linkChannels(page,account);
  return account;

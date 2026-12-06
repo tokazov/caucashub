@@ -158,6 +158,38 @@ async def test_new_transport_request_requires_valid_cargo_and_weight_without_par
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("alias,canonical", [
+    ("shipper_person", "shipper"), ("shipper_company", "shipper"), ("shipper", "shipper"),
+    ("carrier", "carrier"), ("both", "both"), (None, "carrier"),
+])
+async def test_registration_returns_canonical_role_and_immediate_creation_works_without_relogin(business, alias, canonical):
+    ctx = business
+    credentials = {"email": f"registration-role-{alias or 'default'}@example.test", "password": "SyntheticRoleRegistration42!"}
+    payload = {**credentials, "company_name": "Synthetic registered account", "phone": "+995599776600"}
+    if alias is not None:
+        payload["role"] = alias
+    registered = await ctx["client"].post("/api/auth/register", json=payload)
+    assert registered.status_code == 200, registered.text
+    account = registered.json()
+    assert account["role"] == canonical
+    headers = {"Authorization": "Bearer " + account["token"]}
+    # This action must succeed using the original registration token before
+    # login/profile refresh; the response supplies the frontend's initial role.
+    created = await ctx["client"].post("/api/loads/" if canonical in ("shipper", "both") else "/api/transport/",
+        json=cargo() if canonical in ("shipper", "both") else offer(), headers=headers)
+    assert created.status_code == (200 if canonical in ("shipper", "both") else 201), created.text
+    me = await ctx["client"].get("/api/users/me", headers=headers)
+    assert me.status_code == 200 and me.json()["role"] == canonical
+    logged_in = await ctx["client"].post("/api/auth/login", json=credentials)
+    assert logged_in.status_code == 200 and logged_in.json()["role"] == canonical, logged_in.text
+    me_after_login = await ctx["client"].get("/api/users/me",
+        headers={"Authorization": "Bearer " + logged_in.json()["token"]})
+    assert me_after_login.json()["role"] == canonical
+    async with ctx["sessions"]() as db:
+        assert (await db.get(User, account["user_id"])).role.value == canonical
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("field,value", [("weight_kg", float("nan")), ("weight_kg", float("inf")), ("price", float("nan"))])
 async def test_nonfinite_raw_json_is_rejected_safely_without_server_error_or_rows(business, field, value):
     ctx = business

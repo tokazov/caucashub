@@ -20,7 +20,7 @@ async function api(endpoint,{method='GET',body,token,status=200}={}){
 }
 async function account(label,role,suffix){
  const email='roles.'+label+'.'+randomUUID()+'@example.test';
- await api('/api/auth/register',{method:'POST',body:{email,password:PASSWORD,company_name:'Role '+label,phone:'+9955557070'+suffix,role,inn:'404123456',city:'Тбилиси',truck_type:'gazel',tonnage:3.5}});
+ const registered=await api('/api/auth/register',{method:'POST',body:{email,password:PASSWORD,company_name:'Role '+label,phone:'+9955557070'+suffix,role,inn:'404123456',city:'Тбилиси',truck_type:'gazel',tonnage:3.5}});assert.equal(registered.role,role,'Registration must return the canonical role');
  const login=await api('/api/auth/login',{method:'POST',body:{email,password:PASSWORD}});
  assert.ok(login.token);assert.equal(login.role,role);return {email,token:login.token,id:login.user_id};
 }

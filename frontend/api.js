@@ -105,6 +105,7 @@ const CaucasAPI = {
     if(r.ok && r.data?.token){
       setToken(r.data.token);
       return { ok: true, token: r.data.token, user_id: r.data.user_id,
+        ...(['carrier','shipper','both'].includes(r.data.role)?{role:r.data.role}:{}),
         ...(Object.prototype.hasOwnProperty.call(r.data,'truck_type')?{truck_type:r.data.truck_type}:{}),
         ...(Object.prototype.hasOwnProperty.call(r.data,'tonnage')?{tonnage:r.data.tonnage}:{}) };
     }
