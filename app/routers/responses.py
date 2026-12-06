@@ -9,6 +9,7 @@ from app.models.load import Load, LoadStatus
 from app.models.response import Response, ResponseStatus
 from app.routers.auth import require_user
 from app.services.notifications import enqueue_event
+from app.services.business_roles import lock_active_user, require_business_role
 # plan_check.check_can_respond удалён (ADR-013 B) — лимиты вернутся с Pro-тарифом
 
 router = APIRouter(prefix="/api/responses", tags=["responses"])
@@ -47,12 +48,6 @@ async def _respond_to_load_impl(load_id, data, request, db, current_user):
     if replayed:
         return make_idempotent_response(cached)
 
-    # Проверяем лимит откликов по тарифному плану
-    from app.services.plan_check import check_responses_limit
-    ok, limit_err = check_responses_limit(current_user)
-    if not ok:
-        raise HTTPException(status_code=403, detail=limit_err)
-
     # Проверяем груз
     load_res = await db.execute(select(Load).where(Load.id == load_id)
                                 .with_for_update().execution_options(populate_existing=True))
@@ -64,6 +59,9 @@ async def _respond_to_load_impl(load_id, data, request, db, current_user):
         return make_idempotent_response(cached)
     if not load:
         raise HTTPException(status_code=404, detail="Load not found")
+    current_user = await lock_active_user(db, current_user.id, related_user_id=load.user_id)
+    require_business_role(current_user, "carrier")
+    await db.refresh(load)
     # ADR-012: демо-грузы не принимают реальные отклики
     if getattr(load, 'is_demo', False):
         raise HTTPException(status_code=400, detail="Demo loads cannot receive responses")
@@ -71,6 +69,12 @@ async def _respond_to_load_impl(load_id, data, request, db, current_user):
         raise HTTPException(status_code=400, detail="Load is no longer available")
     if load.user_id == current_user.id:
         raise HTTPException(status_code=400, detail="Cannot respond to your own load")
+
+    # Use the refreshed account for both role and tariff checks.
+    from app.services.plan_check import check_responses_limit
+    ok, limit_err = check_responses_limit(current_user)
+    if not ok:
+        raise HTTPException(status_code=403, detail=limit_err)
 
     # Проверяем дубликат
     existing = await db.execute(

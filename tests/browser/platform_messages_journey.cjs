@@ -87,7 +87,7 @@ async function send(page,text){
   const carrier=await account('carrier','Carrier','01'),shipper=await account('shipper','Shipper','02'),outsider=await account('shipper','Outsider','03');
   const date=new Date(Date.now()+86400000).toISOString().slice(0,10);
   const published=await api('/api/transport/',{method:'POST',token:carrier.token,status:201,body:{from_city:'Тбилиси',to_city:'Батуми',truck_type:'tent',capacity_kg:2000,available_from:date,price:500}});
-  const requested=await api('/api/transport/'+published.offer.id+'/request',{method:'POST',token:shipper.token,status:201,body:{}});
+  const requested=await api('/api/transport/'+published.offer.id+'/request',{method:'POST',token:shipper.token,status:201,body:{cargo_description:'Synthetic furniture for two-party chat',weight_kg:200}});
   const requestId=requested.request.id;
   browser=await chromium.launch({headless:true});
   const contexts=[];

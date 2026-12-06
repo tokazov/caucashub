@@ -15,9 +15,10 @@ TransportRequest CRUD — отклики грузовладельцев на т�
 from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 from typing import Optional
 import logging
+import math
 
 from app.database import get_db
 from app.models.transport_offer import TransportOffer
@@ -27,6 +28,7 @@ from app.models.user import User
 from app.routers.auth import require_user
 from app.services.user_display import display_name, display_phone
 from app.services.notifications import enqueue_event
+from app.services.business_roles import lock_active_user, require_business_role
 
 logger = logging.getLogger(__name__)
 
@@ -34,10 +36,24 @@ router = APIRouter(tags=["transport-requests"])
 
 
 class TransportRequestCreate(BaseModel):
-    cargo_description: Optional[str] = None
-    weight_kg:         Optional[float] = None
-    price:             Optional[float] = None
-    message:           Optional[str] = None
+    cargo_description: str = Field(min_length=1, max_length=2000, strict=True)
+    weight_kg: float = Field(gt=0, allow_inf_nan=False, strict=True)
+    price: Optional[float] = Field(None, ge=0, allow_inf_nan=False, strict=True)
+    message: Optional[str] = Field(None, max_length=2000, strict=True)
+
+    @field_validator("cargo_description", mode="before")
+    @classmethod
+    def trim_cargo_description(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("weight_kg", "price", mode="before")
+    @classmethod
+    def reject_nonfinite_number(cls, value):
+        if isinstance(value, float) and not math.isfinite(value):
+            # JSON NaN/Infinity must not enter a validation error's input field:
+            # Starlette cannot serialize those values in an ordinary 422 body.
+            raise HTTPException(422, "Вес груза и цена должны быть конечными числами")
+        return value
 
 
 def _req_to_dict(r: TransportRequest, show_contacts: bool = False,
@@ -78,6 +94,22 @@ async def create_transport_request(
         raise HTTPException(400, f"Предложение недоступно (статус: {offer.status})")
     if offer.user_id == current_user.id:
         raise HTTPException(400, "Нельзя откликаться на собственное предложение")
+
+    current_user = await lock_active_user(db, current_user.id, related_user_id=offer.user_id)
+    require_business_role(current_user, "shipper")
+    # Refresh after the SQLite writer lock too: source capacity/status may have
+    # changed between the first read and acquiring that lock.
+    await db.refresh(offer)
+    if offer.status != "active":
+        raise HTTPException(400, f"Предложение недоступно (статус: {offer.status})")
+    try:
+        capacity = float(offer.capacity_kg)
+    except (TypeError, ValueError):
+        capacity = math.nan
+    if not math.isfinite(capacity) or capacity <= 0:
+        raise HTTPException(422, "У предложения не указана корректная грузоподъёмность")
+    if data.weight_kg > capacity:
+        raise HTTPException(422, "Вес груза превышает грузоподъёмность предложения")
 
     # Проверяем дубль
     dup = await db.execute(

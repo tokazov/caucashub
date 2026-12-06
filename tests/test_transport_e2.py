@@ -170,21 +170,21 @@ async def test_duplicate_request_rejected(client):
                                 headers={"Authorization": f"Bearer {carrier_tok}"})
     oid = r_offer.json()["offer"]["id"]
 
-    await client.post(f"/api/transport/{oid}/request", json={"message": "1"},
+    await client.post(f"/api/transport/{oid}/request", json={"cargo_description": "Synthetic valid cargo", "weight_kg": 1000, "message": "1"},
                       headers={"Authorization": f"Bearer {shipper_tok}"})
-    r2 = await client.post(f"/api/transport/{oid}/request", json={"message": "2"},
+    r2 = await client.post(f"/api/transport/{oid}/request", json={"cargo_description": "Synthetic valid cargo", "weight_kg": 1000, "message": "2"},
                            headers={"Authorization": f"Bearer {shipper_tok}"})
     assert r2.status_code == 409
 
 
 @pytest.mark.asyncio
 async def test_owner_cannot_request_own_offer(client):
-    tok, _ = await _reg(client, "c012")
+    tok, _ = await _reg(client, "c012", role="both")
     r_offer = await client.post("/api/transport/", json=_OFFER_DATA,
                                 headers={"Authorization": f"Bearer {tok}"})
     oid = r_offer.json()["offer"]["id"]
 
-    r = await client.post(f"/api/transport/{oid}/request", json={},
+    r = await client.post(f"/api/transport/{oid}/request", json={"cargo_description": "Synthetic valid cargo", "weight_kg": 1000},
                           headers={"Authorization": f"Bearer {tok}"})
     assert r.status_code == 400
 
@@ -199,7 +199,7 @@ async def test_accept_transport_request_creates_deal(client):
                                 headers={"Authorization": f"Bearer {carrier_tok}"})
     oid = r_offer.json()["offer"]["id"]
 
-    r_req = await client.post(f"/api/transport/{oid}/request", json={"message": "Хочу"},
+    r_req = await client.post(f"/api/transport/{oid}/request", json={"cargo_description": "Synthetic valid cargo", "weight_kg": 1000, "message": "Хочу"},
                               headers={"Authorization": f"Bearer {shipper_tok}"})
     req_id = r_req.json()["request"]["id"]
 
@@ -225,7 +225,7 @@ async def test_reject_transport_request(client):
                                 headers={"Authorization": f"Bearer {carrier_tok}"})
     oid = r_offer.json()["offer"]["id"]
 
-    r_req = await client.post(f"/api/transport/{oid}/request", json={},
+    r_req = await client.post(f"/api/transport/{oid}/request", json={"cargo_description": "Synthetic valid cargo", "weight_kg": 1000},
                               headers={"Authorization": f"Bearer {shipper_tok}"})
     req_id = r_req.json()["request"]["id"]
 
@@ -244,7 +244,7 @@ async def test_cancel_transport_request(client):
                                 headers={"Authorization": f"Bearer {carrier_tok}"})
     oid = r_offer.json()["offer"]["id"]
 
-    r_req = await client.post(f"/api/transport/{oid}/request", json={},
+    r_req = await client.post(f"/api/transport/{oid}/request", json={"cargo_description": "Synthetic valid cargo", "weight_kg": 1000},
                               headers={"Authorization": f"Bearer {shipper_tok}"})
     req_id = r_req.json()["request"]["id"]
 
@@ -265,7 +265,7 @@ async def test_idor_accept_others_request(client):
                                 headers={"Authorization": f"Bearer {c1}"})
     oid = r_offer.json()["offer"]["id"]
 
-    r_req = await client.post(f"/api/transport/{oid}/request", json={},
+    r_req = await client.post(f"/api/transport/{oid}/request", json={"cargo_description": "Synthetic valid cargo", "weight_kg": 1000},
                               headers={"Authorization": f"Bearer {s1}"})
     req_id = r_req.json()["request"]["id"]
 

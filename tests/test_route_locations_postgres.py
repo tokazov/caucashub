@@ -62,7 +62,7 @@ async def pg_locations():
             await connection.run_sync(Base.metadata.create_all)
         async with sessions() as db:
             db.add(User(id=990101, email='pg-locations@example.test', hashed_password='unused',
-                        company_name='Disposable PG location test', plan=UserPlan.pro_plus))
+                        company_name='Disposable PG location test', plan=UserPlan.pro_plus, role='both'))
             await db.flush()
             db.add_all([Load(**cargo(1)), Load(**{**cargo(2), 'to_city': 'Владикавказ'}),
                         TransportOffer(**offer(1)),

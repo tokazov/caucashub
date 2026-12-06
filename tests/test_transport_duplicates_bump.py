@@ -27,6 +27,12 @@ DAY = timedelta(days=1)
 @pytest_asyncio.fixture
 async def directory(notification_db, monkeypatch):
     context, clock = dict(notification_db), [NOW]
+    # Another eligible carrier is needed to prove owner-scoped duplicate detection.
+    from app.models.user import User, UserRole
+    async with context["sessions"]() as db:
+        other = await db.get(User, context["profiles"]["outsider"]["id"])
+        other.role = UserRole.both
+        await db.commit()
     class FixedDatetime(datetime):
         @classmethod
         def now(cls, tz=None):

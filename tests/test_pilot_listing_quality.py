@@ -43,7 +43,7 @@ async def db():
     async with async_sessionmaker(engine, expire_on_commit=False)() as session:
         session.add_all([User(id=1, email="carrier@example.test", hashed_password="unused",
                              company_name="Carrier", rating=50, ratings_received_count=99,
-                             truck_type="gazel", tonnage=3),
+                             truck_type="gazel", tonnage=3, role="both"),
                          User(id=2, email="shipper@example.test", hashed_password="unused"),
                          User(id=3, email="outsider@example.test", hashed_password="unused")])
         await session.commit()

@@ -1466,9 +1466,34 @@ function openCargo(d){
 }
 
 // ── RESPOND ───────────────────────────────────────────
+var _roleIntent=null;
+function roleActionText(key){return (TRANSLATIONS[lang]||TRANSLATIONS.ru)[key]||key;}
+function renderRoleIntent(){
+  const intent=_roleIntent,panel=document.getElementById('roleIntentOverlay');if(!intent||!panel)return;
+  document.getElementById('roleIntentTitle').textContent=roleActionText('role_intent_title');
+  document.getElementById('roleIntentMessage').textContent=roleActionText(intent.required==='shipper'?'role_intent_carrier':'role_intent_shipper');
+  const actions=document.getElementById('roleIntentActions');actions.replaceChildren();
+  const options=intent.required==='shipper'?[['find-load','role_find_load'],['post-transport','role_post_transport'],['settings','role_need_shipper']]:[['find-transport','role_find_transport'],['post-load','role_post_load'],['settings','role_need_carrier']];
+  for(const [action,key]of options){const button=document.createElement('button');button.type='button';button.className='cab-btn '+(action==='settings'?'edit':'primary');button.dataset.roleIntentAction=action;button.textContent=roleActionText(key);
+    button.addEventListener('click',()=>{if(_roleIntent!==intent||user!==intent.owner||getToken()!==intent.token)return;closeModal('roleIntentOverlay');_roleIntent=null;
+      if(action==='settings'){openSettings();const hint=document.getElementById('sRoleHint');if(hint)hint.textContent=roleActionText('role_both_save_hint');const field=document.getElementById('sRole');field?.focus();field?.scrollIntoView?.({block:'center'});}
+      else if(action==='find-load')showSection('loads',null);else if(action==='find-transport')showSection('trucks',null);else if(action==='post-transport')openPostTransportOffer();else if(action==='post-load')openPostLoad();
+    });actions.appendChild(button);
+  }
+}
+function ensureActionRole(required,serverDenied=false){
+  if(!serverDenied&&user&&[required,'both'].includes(user.role))return true;
+  if(!user||!getToken()){openAuth('login');return false;}
+  _roleIntent={required,owner:user,token:getToken()};
+  for(const id of ['cargoOverlay','postOverlay','postTransportOverlay','transportRequestOverlay'])if(document.getElementById(id)?.classList.contains('on'))closeModal(id);
+  renderRoleIntent();const panel=document.getElementById('roleIntentOverlay');if(panel){panel.classList.add('on');const modal=panel.querySelector('.modal');if(modal)trapFocus(modal);}return false;
+}
 function doRespond(){
   const _tk = getToken ? getToken() : localStorage.getItem('ch_token');
   if(!user || !user.email || !_tk){ closeModal('cargoOverlay'); openAuth('login'); return; }
+  if(typeof ensureActionRole==='function'&&!ensureActionRole('carrier'))return;
+  const _respondOwner=user,_respondToken=_tk;
+  const _responseCurrent=()=>user===_respondOwner&&getToken()===_respondToken;
 
   // Тарификация временно отключена
   // if(!user || user.plan === 'free'){ paywallOverlay — DISABLED }
@@ -1503,9 +1528,11 @@ function doRespond(){
       body:JSON.stringify({price: _priceVal})
     }).then(async r=>{
       const data=await r.json().catch(()=>null);
+      if(!_responseCurrent())return;
       if(r.status===403){
         btn.textContent=(TRANSLATIONS[lang]||TRANSLATIONS.ru).btn_respond_back||'Откликнуться';btn.disabled=false;
         const detail=data?.detail;
+        if(detail?.code==='carrier_role_required'&&typeof ensureActionRole==='function'){ensureActionRole('carrier',true);return;}
         if(detail?.error==='limit_exceeded'||(typeof detail==='string'&&detail.startsWith('respond_limit|'))){
           closeModal('cargoOverlay');openPaywall('respond');return;
         }
@@ -1526,7 +1553,7 @@ function doRespond(){
       }
       return data;
     }).then(r=>{
-      if(!r) return;
+      if(!r||!_responseCurrent()) return;
       // Обрабатываем ошибки от сервера
       if(r?.detail){
         const detail = typeof r.detail === 'string' ? r.detail : JSON.stringify(r.detail);
@@ -1565,6 +1592,7 @@ function doRespond(){
       if(typeof refreshNotifications==='function')refreshNotifications();
       if(typeof renderLoads === 'function') renderLoads();
     }).catch(()=>{
+      if(!_responseCurrent())return;
       // Сетевая ошибка — не показываем "успех", честно сообщаем об ошибке
       btn.textContent=(TRANSLATIONS[lang]||TRANSLATIONS['ru']).btn_respond_back||'Откликнуться'; btn.disabled=false;
       showToastWarn((TRANSLATIONS[lang]||TRANSLATIONS['ru']).warn_network||'⚠️ Ошибка сети. Проверьте интернет-соединение и попробуйте ещё раз.');
@@ -2112,8 +2140,9 @@ function backToStep1(){
     document.getElementById(id).classList.remove('selected');
   });
 }
-function applyCarrierProfileDefaults(profile,target){
+function applyCarrierProfileDefaults(profile,target,roleReadRevision){
   if(!profile||!target) return;
+  if(['carrier','shipper','both'].includes(profile.role)&&(roleReadRevision===undefined||roleReadRevision===(globalThis._profileRoleWriteRevision||0)))target.role=profile.role;
   // Document party names are private server fields, independent of the display name.
   target.legalNameKa=typeof profile.legal_name_ka==='string'?profile.legal_name_ka:'';
   target.legalNameKaConfirmed=!!target.legalNameKa&&profile.legal_name_ka_confirmed===true;
@@ -2191,6 +2220,7 @@ async function doLogin(){
     if(typeof loadDeals==='function') loadDeals();
     // Подгружаем полный профиль с сервера
     const profileToken=userData.token;
+    const profileRoleRevision=globalThis._profileRoleWriteRevision||0;
     if(profileToken) fetch(API_BASE+'/api/users/me',{
       headers:{'Authorization':'Bearer '+profileToken}
     }).then(r=>r.ok?r.json():null).then(d=>{
@@ -2198,7 +2228,7 @@ async function doLogin(){
         user.inn=d.inn||user.inn; user.orgType=d.org_type||user.orgType;
         user.city=d.city||user.city; user.phone=d.phone||user.phone;
         user.name=d.company_name||user.name;
-        applyCarrierProfileDefaults(d,user);
+        applyCarrierProfileDefaults(d,user,profileRoleRevision);
         _lsSet('ch_user',JSON.stringify(user));
         showUserState();
       }
@@ -2307,6 +2337,10 @@ async function doRegister(){
   if(btn){btn.textContent=(TRANSLATIONS[lang]||TRANSLATIONS['ru']).btn_register_submit||'Создать аккаунт';btn.disabled=false;}
 }
 function resetCabinetState(clearDraft=false){
+  if(typeof _roleIntent!=='undefined')_roleIntent=null;
+  if(typeof saveSettings==='function'){saveSettings.pending=false;saveSettings.attempt=null;}
+  if(typeof _transportRequestEpoch!=='undefined'){_transportRequestEpoch++;_transportRequestSubmitting=false;}
+  for(const id of ['trDesc','trWeight','trMsg']){const input=document.getElementById(id);if(input)input.value='';}
   if(typeof resetTransportBumpState==='function')resetTransportBumpState();
   if(typeof window!=='undefined')window.CaucasMessages?.reset?.();
   if(typeof resetTransportAcceptState==='function')resetTransportAcceptState();
@@ -2354,7 +2388,7 @@ function resetCabinetState(clearDraft=false){
   const phone=document.getElementById('phoneChangeBlock');
   if(phone){phone.style.display='none';phone.querySelectorAll?.('button').forEach(button=>{button.disabled=false;});}
   for(const id of ['sPhoneNew','sPhoneCode']){const input=document.getElementById(id);if(input)input.value='';}
-  for(const id of ['profileOverlay','settingsOverlay','cargoOverlay','postOverlay','postTruckOverlay','postTransportOverlay','transportRequestOverlay']){
+  for(const id of ['profileOverlay','settingsOverlay','cargoOverlay','postOverlay','postTruckOverlay','postTransportOverlay','transportRequestOverlay','roleIntentOverlay']){
     if(document.getElementById(id)&&typeof closeModal==='function')closeModal(id);
   }
 }
@@ -2463,6 +2497,7 @@ function openPostLoad(){
   if(_postLoadSubmitting) return;
   if(typeof invalidateLoadEditor==='function')invalidateLoadEditor();
   if(!user){openAuth('register');return;}
+  if(typeof ensureActionRole==='function'&&!ensureActionRole('shipper'))return;
   // Новый ключ идемпотентности для каждого открытия формы
   _postLoadIdempotencyKey = _genUUID();
   document.getElementById('postSuccess').style.display='none';
@@ -2488,6 +2523,7 @@ async function doPostLoad(){
   if(!user || !getToken()){
     showToastWarn(T.warn_login||'Войдите в аккаунт');openAuth('login');return;
   }
+  if(typeof ensureActionRole==='function'&&!ensureActionRole('shipper'))return;
   if(typeof CaucasAPI==='undefined'){
     showToastWarn(T.warn_network||'Нет связи с сервером');return;
   }
@@ -3721,6 +3757,25 @@ function setScope(s, el){
 // ── LANG / i18n ───────────────────────────────────────
 const TRANSLATIONS = {
   ru: {
+    role_intent_title: "Что вы хотите сделать?",
+    role_intent_carrier: "Вы вошли как перевозчик. Найдите груз или разместите свою машину. Для перевозки собственного груза выберите обе роли в настройках.",
+    role_intent_shipper: "Вы вошли как грузовладелец. Найдите транспорт или разместите груз. Чтобы предлагать перевозку, выберите обе роли в настройках.",
+    role_find_load: "Найти груз",
+    role_post_transport: "Разместить свой транспорт",
+    role_need_shipper: "Мне нужно перевезти свой груз",
+    role_find_transport: "Найти транспорт",
+    role_post_load: "Разместить свой груз",
+    role_need_carrier: "Я хочу перевозить грузы",
+    role_both_save_hint: "Для обеих задач выберите «Перевозчик и грузовладелец», сохраните настройки и повторите нужное действие.",
+    transport_req_description_label: "Что нужно перевезти?",
+    transport_req_weight_label: "Вес перевозимого груза",
+    transport_req_weight_hint: "2 тонны = 2000 кг",
+    transport_req_message_label: "Сообщение перевозчику",
+    weight_unit_kg: "кг",
+    weight_unit_t: "т",
+    transport_req_desc_required: "Опишите груз: от 1 до 2000 символов.",
+    transport_req_weight_required: "Укажите вес груза больше нуля в выбранной единице.",
+    transport_req_text_long: "Сообщение должно быть не длиннее 2000 символов.",
     public_new_carrier: "Новый перевозчик",
     public_reviews: "отзывов",
     load_empty_help: "По выбранным фильтрам пока нет грузов. Разместите груз или запросите помощь.",
@@ -4063,7 +4118,7 @@ const TRANSLATIONS = {
     transport_count_suffix: 'предложений транспорта',
     transport_empty_title: 'Предложений нет',
     transport_empty_sub: 'По выбранному маршруту пока нет транспорта. Оставьте заявку на перевозку или запросите помощь.',
-    transport_interested: 'Интересует',
+    transport_interested: "Мне нужно перевезти груз",
     transport_capacity: 'Грузопод.',
     my_transport_title: 'Мои предложения транспорта',
     my_transport_add: '+ Добавить',
@@ -4098,17 +4153,17 @@ const TRANSLATIONS = {
     transport_req_cargo: 'Груз:',
     transport_req_weight: 'Вес:',
     transport_req_weight_ph: '5000',
-    transport_req_cargo_ph: 'Строительные материалы',
-    transport_req_msg_ph: 'Нужна машина с 1 июня',
+    transport_req_cargo_ph: "Мебель или автомобиль для перевозки эвакуатором",
+    transport_req_msg_ph: "Когда и откуда нужно забрать груз?",
     transport_req_out_title: 'Мои отклики на предложения транспорта',
     transport_req_out_empty: 'Откликов нет',
     transport_req_out_empty_sub: 'Перейдите в раздел «Транспорт»',
     transport_req_accepted_hint: '✅ Перевозчик принял — проверьте «Сделки»',
     transport_req_btn_cancel: 'Отменить',
-    transport_req_btn_send: '📤 Отправить запрос',
+    transport_req_btn_send: "📤 Отправить заявку перевозчику",
     transport_req_err_network: 'Ошибка сети',
-    transport_req_modal_title: '📦 Отклик на транспорт',
-    transport_req_modal_sub: 'Опишите ваш груз',
+    transport_req_modal_title: "📦 Заявка на перевозку груза",
+    transport_req_modal_sub: "Укажите груз, который нужно перевезти. Автомобиль для перевозки тоже может быть грузом.",
     transport_sub_title: '➕ Подписка на транспорт',
     transport_sub_from_ph: 'Тбилиси',
     transport_sub_to_ph: 'Батуми',
@@ -4390,6 +4445,25 @@ const TRANSLATIONS = {
     lbl_enter_open: 'Откройте доступ',
   },
   ge: {
+    role_intent_title: "რისი გაკეთება გსურთ?",
+    role_intent_carrier: "ანგარიშში შესული ხართ როგორც გადამზიდველი. იპოვეთ ტვირთი ან განათავსეთ თქვენი ტრანსპორტი. საკუთარი ტვირთის გადასაზიდად პარამეტრებში აირჩიეთ ორივე როლი.",
+    role_intent_shipper: "ანგარიშში შესული ხართ როგორც ტვირთმფლობელი. იპოვეთ ტრანსპორტი ან განათავსეთ ტვირთი. გადაზიდვის შესათავაზებლად პარამეტრებში აირჩიეთ ორივე როლი.",
+    role_find_load: "ტვირთის მოძებნა",
+    role_post_transport: "ჩემი ტრანსპორტის განთავსება",
+    role_need_shipper: "ჩემი ტვირთის გადაზიდვა მჭირდება",
+    role_find_transport: "ტრანსპორტის მოძებნა",
+    role_post_load: "ჩემი ტვირთის განთავსება",
+    role_need_carrier: "ტვირთების გადაზიდვა მსურს",
+    role_both_save_hint: "ორივე ამოცანისთვის აირჩიეთ „გადამზიდველი და ტვირთმფლობელი“, შეინახეთ პარამეტრები და გაიმეორეთ სასურველი მოქმედება.",
+    transport_req_description_label: "რა არის გადასაზიდი?",
+    transport_req_weight_label: "გადასაზიდი ტვირთის წონა",
+    transport_req_weight_hint: "2 ტონა = 2000 კგ",
+    transport_req_message_label: "შეტყობინება გადამზიდველს",
+    weight_unit_kg: "კგ",
+    weight_unit_t: "ტ",
+    transport_req_desc_required: "აღწერეთ ტვირთი: 1-დან 2000 სიმბოლომდე.",
+    transport_req_weight_required: "მიუთითეთ ნულზე მეტი წონა არჩეულ ერთეულში.",
+    transport_req_text_long: "შეტყობინება არ უნდა აღემატებოდეს 2000 სიმბოლოს.",
     public_new_carrier: "ახალი გადამზიდველი",
     public_reviews: "შეფასება",
     load_empty_help: "არჩეული ფილტრებით ტვირთები ჯერ არ არის. განათავსეთ ტვირთი ან ითხოვეთ დახმარება.",
@@ -4920,7 +4994,7 @@ const TRANSLATIONS = {
     transport_count_suffix: 'ტრანსპორტის შეთავაზება',
     transport_empty_title: 'შეთავაზებები არ არის',
     transport_empty_sub: 'არჩეულ მარშრუტზე ტრანსპორტი ჯერ არ არის. დატოვეთ გადაზიდვის განაცხადი ან ითხოვეთ დახმარება.',
-    transport_interested: 'მაინტერესებს',
+    transport_interested: "ტვირთის გადაზიდვა მჭირდება",
     transport_capacity: 'ტვირთამწ.',
     // ტრანსპორტის კაბინეტი
     my_transport_title: 'ჩემი სატრანსპორტო შეთავაზებები',
@@ -5014,12 +5088,12 @@ const TRANSLATIONS = {
     transport_sub_tg: 'TG:',
     transport_sub_email: 'Email:',
     // TransportRequest modal
-    transport_req_modal_title: '📦 ტრანსპორტზე გამოხმაურება',
-    transport_req_modal_sub: 'აღწერეთ თქვენი ტვირთი',
-    transport_req_cargo_ph: 'სამშენებლო მასალები',
+    transport_req_modal_title: "📦 ტვირთის გადაზიდვის მოთხოვნა",
+    transport_req_modal_sub: "მიუთითეთ გადასაზიდი ტვირთი. გადასაყვანი ავტომობილიც შეიძლება იყოს ტვირთი.",
+    transport_req_cargo_ph: "ავეჯი ან ევაკუატორით გადასაყვანი ავტომობილი",
     transport_req_weight_ph: '5000',
-    transport_req_msg_ph: 'მჭირდება მანქანა 1 ივნისიდან',
-    transport_req_btn_send: '📤 მოთხოვნის გაგზავნა',
+    transport_req_msg_ph: "როდის და საიდან უნდა აიღონ ტვირთი?",
+    transport_req_btn_send: "📤 მოთხოვნის გაგზავნა გადამზიდველთან",
     transport_req_err_network: 'ქსელის შეცდომა',
     // PostTransport modal
     post_transport_title: '🚛 ტრანსპორტის შეთავაზება',
@@ -5177,6 +5251,7 @@ function setLang(l, btn) {
   applyLang(l);
   window.CaucasLocations?.refreshLanguage?.();
   window.CaucasPublicProfile?.refreshLanguage?.();
+  if(typeof renderRoleIntent==='function')renderRoleIntent();
   if(typeof window!=='undefined')window.CaucasMessages?.refreshLanguage?.();
   if(typeof refreshDocumentNameLanguage==='function')refreshDocumentNameLanguage();
   refreshOpenCargoAddresses();
@@ -5743,6 +5818,7 @@ window.trapFocus = trapFocus;
 
 // ── MODALS ────────────────────────────────────────────
 function closeModal(id){ 
+  if(id==='transportRequestOverlay'&&typeof _transportRequestEpoch!=='undefined'){_transportRequestEpoch++;_transportRequestSubmitting=false;}
   if(id==='postOverlay'&&typeof invalidateLoadEditor==='function')invalidateLoadEditor();
   if(id==='postTransportOverlay'&&typeof resetTransportOfferEditor==='function')resetTransportOfferEditor();
   var el = document.getElementById(id);
@@ -5873,6 +5949,11 @@ function initializeDocumentNameSettings(){
   if(!owner||!token)return Promise.resolve();
   return fetch(API_BASE+'/api/users/me',{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(8000)}).then(response=>response.ok?response.json():null).then(profile=>{
     if(!current()||!profile?.id||Number(profile.id)!==Number(owner.userId??owner.id??currentUserId))return;
+    const roleState=openSettings.roleState,roleField=document.getElementById('sRole');
+    if(roleState?.owner===owner&&roleState.token===token&&roleState.revision===revision&&roleState.writeRevision===(globalThis._profileRoleWriteRevision||0)&&['carrier','shipper','both'].includes(profile.role)){
+      owner.role=profile.role;_lsSet('ch_user',JSON.stringify(owner));
+      if(!roleState.edited&&roleField?.value===roleState.baseline){roleField.value=profile.role;roleState.baseline=profile.role;const fields=document.getElementById('sCarrierFields');if(fields)fields.style.display=profile.role==='shipper'?'none':'block';}
+    }
     owner.legalNameKa=typeof profile.legal_name_ka==='string'?profile.legal_name_ka:'';owner.legalNameKaConfirmed=!!owner.legalNameKa&&profile.legal_name_ka_confirmed===true;
     state.loaded=true;state.baseline=owner.legalNameKa;state.baselineConfirmed=owner.legalNameKaConfirmed;
     if(!state.edited){input.value=owner.legalNameKa;checkbox.checked=owner.legalNameKaConfirmed;checkbox.disabled=!input.value.trim();}
@@ -5934,8 +6015,10 @@ function openSettings(){
   // Показываем поля перевозчика только для carrier/both
   const cf=document.getElementById('sCarrierFields');
   const role=document.getElementById('sRole');
+  const roleState={owner:user,token:getToken(),revision:openSettings.revision,baseline:role?.value,edited:false,writeRevision:globalThis._profileRoleWriteRevision||0};openSettings.roleState=roleState;
+  const roleHint=document.getElementById('sRoleHint');if(roleHint&&typeof roleActionText==='function')roleHint.textContent=roleActionText('role_both_save_hint');
   if(cf&&role) cf.style.display=(role.value==='shipper')?'none':'block';
-  if(role) role.onchange=()=>{ if(cf) cf.style.display=(role.value==='shipper')?'none':'block'; };
+  if(role) role.onchange=()=>{roleState.edited=true;if(cf)cf.style.display=(role.value==='shipper')?'none':'block';};
   _setupCityAutocomplete('sCityAll', {lang: 'ru'});
   var _so = document.getElementById('settingsOverlay');
   _so.classList.add('on'); var _soMdl = _so.querySelector('.modal'); if(_soMdl) trapFocus(_soMdl);
@@ -5979,6 +6062,7 @@ async function saveSettings(){
   const phone=document.getElementById('sPhone').value;
   const tg=(document.getElementById('sTelegram')?.value)||'';
   const role=document.getElementById('sRole').value;
+  if(!['carrier','shipper','both'].includes(role)){showToastWarn(lang==='ge'?'აირჩიეთ ანგარიშის როლი':'Выберите роль аккаунта');return;}
   const visibleValue=ids=>{
     const fields=ids.map(id=>document.getElementById(id)).filter(Boolean);
     return (fields.find(el=>el.getClientRects().length>0)||fields[0])?.value||'';
@@ -5992,7 +6076,7 @@ async function saveSettings(){
   const legalDraft=document.getElementById('sLegalNameKa')?readDocumentNameDraft():{};
   if(legalDraft===null)return;
   const profileOwner=user;
-  const profileOwnerId=profileOwner?.userId??currentUserId;
+  const profileOwnerId=profileOwner?.userId??profileOwner?.id??currentUserId;
 
   const revision=openSettings.revision||0;
   const draftIds=['sName','sPhone','sTelegram','sRole','sInnAll','sOrgTypeAll','sCityAll','sTruckType','sTonnage','sLegalNameKa'];
@@ -6002,13 +6086,15 @@ async function saveSettings(){
     document.getElementById('settingsOverlay')?.classList.contains('on') &&
     draftIds.every((id,i)=>(document.getElementById(id)?.value||'')===draft[i])&&document.getElementById('sLegalNameKaConfirmed')?.checked===legalChecked;
   saveSettings.pending=true;
+  const attempt={};saveSettings.attempt=attempt;
+  const saveButton=document.getElementById('saveSettingsBtn');if(saveButton)saveButton.disabled=true;
   try {
     const r=await fetch(API_BASE+'/api/users/me', {
       method:'PUT',
       headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
       body:JSON.stringify({
         company_name:name||null, phone:phone||null, inn:inn||null,
-        org_type:orgType||null, city:city||null, telegram:tg||null,
+        org_type:orgType||null, city:city||null, telegram:tg||null,role,
         truck_type:truckType||null, tonnage:tonnage||null,...legalDraft
       })
     });
@@ -6041,11 +6127,15 @@ async function saveSettings(){
     }
     if(getToken()!==token||!profileOwner||user!==profileOwner||
       (profileOwnerId!=null&&Number(data.id)!==Number(profileOwnerId))) return;
+    if(!['carrier','shipper','both'].includes(data.role)&&role!==profileOwner.role){if(sameDraft())showToastWarn(lang==='ge'?'სერვერმა როლის ცვლილება ვერ დაადასტურა':'Сервер не подтвердил изменение роли');return;}
     user.name=data.company_name||user.name||'Пользователь';
-    user.phone=data.phone; user.telegram=tg; user.role=role;
+    user.phone=data.phone; user.telegram=data.telegram??user.telegram;
+    if(['carrier','shipper','both'].includes(data.role))user.role=data.role;
+    globalThis._profileRoleWriteRevision=(globalThis._profileRoleWriteRevision||0)+1;
     user.inn=data.inn; user.orgType=data.org_type; user.city=data.city;
     applyCarrierProfileDefaults(data,user);
     _lsSet('ch_user',JSON.stringify(user));
+    if(typeof _showTransportTabs==='function')_showTransportTabs();
 
     // Обновляем UI
     const av=document.getElementById('userAvatar');
@@ -6065,7 +6155,7 @@ async function saveSettings(){
   } catch(e) {
     if(sameDraft()) showToastWarn(lang==='ge'?'კავშირის შეცდომა. სცადეთ ხელახლა':'Ошибка соединения. Попробуйте ещё раз');
   } finally {
-    saveSettings.pending=false;
+    if(saveSettings.attempt===attempt){saveSettings.pending=false;saveSettings.attempt=null;if(getToken()===token&&user===profileOwner&&saveButton)saveButton.disabled=false;}
   }
 }
 
@@ -6552,6 +6642,7 @@ try{
       const _tok = (typeof getToken!=='undefined'&&getToken()) || _savedUser.token || localStorage.getItem('ch_token');
       if(_tok){
         const _restoreOwner=user;
+        const _restoreRoleRevision=globalThis._profileRoleWriteRevision||0;
         const _sameRestoreSession=()=>getToken()===_tok&&user===_restoreOwner;
         // Проверяем токен через API — если 401 очищаем сессию
         fetch(API_BASE+'/api/users/me',{headers:{'Authorization':'Bearer '+_tok},signal:AbortSignal.timeout(5000)})
@@ -6575,7 +6666,7 @@ try{
             user.inn = d.inn || _savedUser.inn;
             user.plan = d.plan || _savedUser.plan;
             user.userId = d.id || _savedUser.userId;
-            applyCarrierProfileDefaults(d,user);
+            applyCarrierProfileDefaults(d,user,_restoreRoleRevision);
             currentUserId = Number(d.id || _savedUser.userId);
             _lsSet('ch_user',JSON.stringify(user));
             showUserState();
@@ -7792,21 +7883,38 @@ function transportAvailabilityLabel(offer) {
 var _currentTransportOfferId = null;
 var _currentTransportMaxKg = null;
 var _transportRequestSubmitting=false;
+var _transportRequestEpoch=0;
 var _transportOfferSubmitting=false;
+function clearTransportRequestError(){
+  const error=document.getElementById('trError');if(error){error.textContent='';error.style.display='none';}
+}
+function updateTransportWeightUnit(){
+  clearTransportRequestError();
+  const input=document.getElementById('trWeight');if(!input)return;
+  const factor=document.getElementById('trWeightUnit')?.value==='t'?1000:1;
+  if(_currentTransportMaxKg){input.max=String(_currentTransportMaxKg/factor);input.placeholder=input.max;}else input.removeAttribute('max');
+}
 window.openTransportRequest = function(offerId) {
   if(_transportRequestSubmitting) return;
   var tk = typeof getToken === 'function' ? getToken() : null;
   if(!tk) { openAuth('register'); return; }
+  if(typeof ensureActionRole==='function'&&!ensureActionRole('shipper'))return;
+  _transportRequestEpoch++;
   _currentTransportOfferId = offerId;
   // Найти оффер в массиве и запомнить максимальный вес
   var offer = (_transportOffers || []).find(function(o){ return o.id === offerId; });
   _currentTransportMaxKg = offer && offer.capacity_kg ? offer.capacity_kg : null;
+  for(const id of ['trDesc','trMsg']){const input=document.getElementById(id);if(input)input.value='';}
+  const unit=document.getElementById('trWeightUnit');if(unit)unit.value='kg';
+  if(unit)unit.onchange=updateTransportWeightUnit;
+  for(const id of ['trDesc','trWeight','trMsg']){const input=document.getElementById(id);if(input)input.oninput=clearTransportRequestError;}
+  const submit=document.querySelector('#transportRequestOverlay .btn-primary');if(submit)submit.disabled=false;
   // Обновить placeholder и max у поля веса
   var wInput = document.getElementById('trWeight');
   if(wInput) {
     if(_currentTransportMaxKg) {
       wInput.max = _currentTransportMaxKg;
-      wInput.placeholder = 'макс. ' + _currentTransportMaxKg.toLocaleString() + ' кг';
+      wInput.placeholder = String(_currentTransportMaxKg);
     } else {
       wInput.removeAttribute('max');
       wInput.placeholder = '5000';
@@ -7831,15 +7939,23 @@ window.submitTransportRequest = async function() {
   if(!_currentTransportOfferId) return;
   var tk = typeof getToken === 'function' ? getToken() : null;
   if(!tk) { openAuth('login'); return; }
-  var desc   = (document.getElementById('trDesc')   || {}).value || '';
-  var weight = parseFloat((document.getElementById('trWeight') || {}).value) || null;
-  var msg    = (document.getElementById('trMsg')    || {}).value || '';
+  if(typeof ensureActionRole==='function'&&!ensureActionRole('shipper'))return;
+  var owner=user,epoch=_transportRequestEpoch,offerId=_currentTransportOfferId;
+  var current=()=>user===owner&&getToken()===tk&&_transportRequestEpoch===epoch&&_currentTransportOfferId===offerId;
+  var desc   = String(document.getElementById('trDesc')?.value||'').trim();
+  var rawWeight=String(document.getElementById('trWeight')?.value||'').trim();
+  var weight = Number(rawWeight)*(document.getElementById('trWeightUnit')?.value==='t'?1000:1);
+  var msg    = String(document.getElementById('trMsg')?.value||'').trim();
   var errEl  = document.getElementById('trError');
+  var T=TRANSLATIONS[lang]||TRANSLATIONS.ru;
+  function error(key,fallback){if(errEl){errEl.textContent=T[key]||fallback;errEl.style.display='block';}}
+  if(!desc||[...desc].length>2000){error('transport_req_desc_required','Опишите груз');return;}
+  if(!rawWeight||!Number.isFinite(weight)||weight<=0){error('transport_req_weight_required','Укажите вес груза больше нуля');return;}
+  if([...msg].length>2000){error('transport_req_text_long','Сообщение слишком длинное');return;}
   // Валидация веса
   if(weight && _currentTransportMaxKg && weight > _currentTransportMaxKg) {
-    var T = (TRANSLATIONS[lang]||TRANSLATIONS['ru']);
     if(errEl){
-      errEl.textContent = (T.tr_weight_exceeded || 'Вес превышает грузоподъёмность машины') + ': макс. ' + _currentTransportMaxKg.toLocaleString() + ' кг';
+      errEl.textContent = (T.tr_weight_exceeded || 'Вес превышает грузоподъёмность машины') + ': ' + _currentTransportMaxKg.toLocaleString() + ' '+(T.weight_unit_kg||'кг');
       errEl.style.display='block';
     }
     return;
@@ -7849,24 +7965,25 @@ window.submitTransportRequest = async function() {
   _transportRequestSubmitting=true;
   if(submitButton) submitButton.disabled=true;
   try {
-    var r = await fetch(API_BASE + '/api/transport/' + _currentTransportOfferId + '/request', {
+    var r = await fetch(API_BASE + '/api/transport/' + offerId + '/request', {
       method: 'POST',
       headers: {'Authorization': 'Bearer ' + tk, 'Content-Type': 'application/json'},
       body: JSON.stringify({cargo_description: desc, weight_kg: weight, message: msg}),
     });
     var d = await r.json();
+    if(!current())return;
+    if(r.status===403&&d?.detail?.code==='shipper_role_required'){if(typeof ensureActionRole==='function')ensureActionRole('shipper',true);return;}
     if(r.ok && d.ok && d.request?.id) {
       closeModal('transportRequestOverlay');
       showToastWarn(lang==='ge'?'გამოხმაურება გაგზავნილია':'✅ Отклик отправлен');
       if(typeof refreshNotifications==='function')refreshNotifications();
     } else {
-      if(errEl){ errEl.textContent = typeof d.detail==='string'?d.detail:((TRANSLATIONS[lang]||TRANSLATIONS.ru).err_transport_request||'Не удалось отправить запрос'); errEl.style.display = 'block'; }
+      error('err_transport_request',lang==='ge'?'მოთხოვნა ვერ გაიგზავნა. შეამოწმეთ ველები.':'Не удалось отправить запрос. Проверьте поля.');
     }
   } catch(e) {
-    if(errEl){ errEl.textContent = 'Ошибка сети'; errEl.style.display = 'block'; }
+    if(current())error('transport_req_err_network',lang==='ge'?'ქსელის შეცდომა':'Ошибка сети');
   } finally {
-    _transportRequestSubmitting=false;
-    if(submitButton) submitButton.disabled=false;
+    if(current()){_transportRequestSubmitting=false;if(submitButton)submitButton.disabled=false;}
   }
 };
 
@@ -8060,6 +8177,7 @@ window.editMyTransportOffer=async function(offerId){
 
 window.openPostTransportOffer = function() {
   if(_transportOfferSubmitting) return;
+  if(user&&typeof ensureActionRole==='function'&&!ensureActionRole('carrier'))return;
   resetTransportOfferEditor();
   var submitButton=document.querySelector('#postTransportOverlay .btn-primary');
   if(submitButton) submitButton.disabled=false;
@@ -8076,6 +8194,7 @@ window.openPostTransportOffer = function() {
 window.submitTransportOffer = async function() {
   if(_transportOfferSubmitting) return;
   var editor=_editingTransportOffer,values=transportOfferFormValues();
+  if(!editor&&typeof ensureActionRole==='function'&&!ensureActionRole('carrier'))return;
   var submitButton=document.querySelector('#postTransportOverlay .btn-primary');
   if(submitButton?.disabled) return;
   var from     = (document.getElementById('ptFrom')      || {}).value || '';
@@ -8171,6 +8290,7 @@ window.submitTransportOffer = async function() {
       transportOfferError(transportOfferText('warn_login','Войдите в аккаунт'));
       return;
     }
+    if(r.status===403&&d?.detail?.code==='carrier_role_required'&&typeof ensureActionRole==='function'){ensureActionRole('carrier',true);return;}
     if(r.status === 422){
       var msg422 = typeof d.detail==='string'?d.detail:((d.detail && d.detail[0] && d.detail[0].msg) ? d.detail[0].msg : 'Проверьте поля формы');
       if(errEl){ errEl.textContent = msg422; errEl.style.display = 'block'; }
@@ -8204,13 +8324,13 @@ window.submitTransportOffer = async function() {
 
 function _showTransportTabs() {
   var role = (user && user.role) ? user.role : '';
-  var isCarrier = (role === 'carrier' || role === 'both');
-  var isShipper = (role === 'shipper' || role === 'both');
+  var isCarrier = !!user;
+  var isShipper = !!user;
   document.querySelectorAll('.cab-tab-carrier').forEach(function(el) {
     el.style.display = isCarrier ? '' : 'none';
   });
   document.querySelectorAll('.cab-tab-shipper').forEach(function(el) {
-    el.style.display = isShipper ? '' : 'none';
+    el.style.display = (el.getAttribute?.('onclick')?.includes("'transport-subs'")?!['shipper','both'].includes(role):!isShipper)?'none':'';
   });
 }
 

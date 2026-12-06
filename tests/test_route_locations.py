@@ -28,7 +28,7 @@ async def context():
         await connection.run_sync(Base.metadata.create_all)
     async with sessions() as db:
         db.add(User(id=9901,email='address-only@example.test',hashed_password='not-used',
-                    company_name='Disposable address test',plan=UserPlan.pro_plus))
+                    company_name='Disposable address test',plan=UserPlan.pro_plus,role='both'))
         await db.commit()
     async def db_override():
         async with sessions() as db:

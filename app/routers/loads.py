@@ -22,6 +22,7 @@ from app.services.route_locations import RouteLocationInput, location_filter_cla
 from app.services.public_ratings import public_ratings, public_rating_fields
 from app.services.public_text import redact_public_phones
 from app.services.public_location_text import redact_public_route_metadata
+from app.services.business_roles import lock_active_user, require_business_role
 
 router = APIRouter()
 
@@ -247,6 +248,12 @@ async def create_load(data: LoadCreate, request: Request,
     cached, replayed = await check_idempotency(request, db, scope="create_load", user_id=user_id)
     if replayed:
         return make_idempotent_response(cached)
+
+    current_user = await lock_active_user(db, user_id)
+    cached, replayed = await check_idempotency(request, db, scope="create_load", user_id=user_id)
+    if replayed:
+        return make_idempotent_response(cached)
+    require_business_role(current_user, "shipper")
 
     # Проверяем лимит активных грузов по тарифу
     active_count_res = await db.execute(

@@ -27,7 +27,7 @@ async def db():
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     async with async_sessionmaker(engine, expire_on_commit=False)() as session:
-        session.add(User(id=1, email='freshness@example.test', hashed_password='unused'))
+        session.add(User(id=1, email='freshness@example.test', hashed_password='unused', role='both'))
         await session.commit()
         yield session
     invalidate_counters_cache()

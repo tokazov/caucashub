@@ -36,6 +36,7 @@ from app.services.city_identity import (
 from app.services.public_text import redact_public_phones
 from app.services.public_location_text import redact_public_route_metadata
 from app.services import transport_offer_policy as offer_policy
+from app.services.business_roles import lock_active_user, require_business_role
 
 router = APIRouter(prefix="/api/transport", tags=["transport"])
 
@@ -252,7 +253,8 @@ async def create_transport_offer(
     current_user:     User = Depends(require_user),
 ):
     """Перевозчик публикует транспортное предложение."""
-    await offer_policy.lock_owner(db, current_user.id)
+    current_user = await lock_active_user(db, current_user.id)
+    require_business_role(current_user, "carrier")
     if data.available_to and offer_policy.utc(data.available_to) <= offer_policy.utc(data.available_from):
         raise HTTPException(422, "available_to должно быть позже available_from")
 
