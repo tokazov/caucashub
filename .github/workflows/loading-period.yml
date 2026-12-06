@@ -112,6 +112,7 @@ jobs:
           node --check frontend/api.js
           node --check main.js
           node --check frontend/main.js
+          node --check frontend/marketplace-intent.js
           node --check frontend/messages.js
           node --check frontend/locations.js
           node --check frontend/location-presentation.js
@@ -271,6 +272,7 @@ jobs:
           CARRIER_BROWSER_COMPLETION=1 CARRIER_PUBLICATION_ARTIFACTS=artifacts/notifications node tests/browser/publication_journey.cjs
           CARRIER_MESSAGE_ARTIFACTS=artifacts/notifications/messages node tests/browser/platform_messages_journey.cjs
           CARRIER_ROLE_ARTIFACTS=artifacts/notifications/roles node tests/browser/transport_roles_journey.cjs
+          CARRIER_DRIVER_ARTIFACTS=artifacts/notifications/driver node tests/browser/driver_journey.cjs
           python tests/browser/verify_completion_pdfs.py artifacts/notifications
       - name: Upload browser screenshots and diagnostics
         if: always()

@@ -2134,6 +2134,8 @@ function selectRegType(type){
 }
 
 function backToStep1(){
+  const shipperChoices=document.getElementById('regShipperChoices');if(shipperChoices)shipperChoices.hidden=true;
+  document.getElementById('rtCargoOwner')?.setAttribute('aria-expanded','false');
   document.getElementById('regStep1').style.display='block';
   document.getElementById('regStep2').style.display='none';
   ['rtCarrier','rtShipperCo','rtShipperPerson'].forEach(id=>{
@@ -2238,6 +2240,7 @@ async function doLogin(){
 }
 
 async function doRegister(){
+  const registrationNavigationRevision=typeof window!=='undefined'?(window.__marketplaceNavigationRevision||0):0;
   if(typeof CaucasAPI==='undefined'){
     showToastWarn((TRANSLATIONS[lang]||TRANSLATIONS.ru).warn_network||'Нет связи с сервером');return;
   }
@@ -2311,16 +2314,25 @@ async function doRegister(){
   _lsSet('ch_user',JSON.stringify(user));
   document.getElementById('regSuccess').style.display='block';
   setTimeout(()=>{
+    if(user!==userData||getToken()!==userData.token)return;
     closeModal('authOverlay');
     showUserState();
     if(typeof syncLoadsFromServer==='function') syncLoadsFromServer();
+    let claimedDraft=false;
     // 3.4: Если после регистрации есть сохранённый груз от Мари — открываем форму заполненной
     try{
       const _aiLoad = JSON.parse(localStorage.getItem('ch_ai_parsed_load')||'null');
       if(_aiLoad && (_aiLoad.from || _aiLoad.to)){
-        localStorage.removeItem('ch_ai_parsed_load');
+        claimedDraft=true;
+        if(userData.role==='shipper'||userData.role==='both'){
         setTimeout(()=>{
+          if(user!==userData||getToken()!==userData.token)return;
+          if(typeof window!=='undefined'&&(window.__marketplaceNavigationRevision||0)!==registrationNavigationRevision)return;
+          if(typeof window!=='undefined'&&(window.location.hash||/\/(admin|payment)(\/|$)/.test(window.location.pathname)))return;
+          if(document.querySelector('.overlay.on:not(#authOverlay)')||document.getElementById('sec-orders')?.classList.contains('active'))return;
           if(typeof openPostLoad==='function') openPostLoad();
+          if(!document.getElementById('postOverlay')?.classList.contains('on'))return;
+          localStorage.removeItem('ch_ai_parsed_load');
           // Заполняем поля формы если элементы есть
           const fill = (id, v) => { const el=document.getElementById(id); if(el&&v&&v!=='—') el.value=v; };
           fill('pFromAddr', _aiLoad.from);
@@ -2331,8 +2343,10 @@ async function doRegister(){
           const price = parseInt((_aiLoad.price||'').replace(/[^\d]/g,''));
           if(price>0) fill('pPrice', price);
         }, 500);
+        }
       }
     }catch(e){}
+    if(typeof window!=='undefined')window.CaucasMarketplace?.afterRegistration?.(userData,userData.token,{claimed:claimedDraft,navigationRevision:registrationNavigationRevision});
   },400);
   if(btn){btn.textContent=(TRANSLATIONS[lang]||TRANSLATIONS['ru']).btn_register_submit||'Создать аккаунт';btn.disabled=false;}
 }
@@ -2343,6 +2357,7 @@ function resetCabinetState(clearDraft=false){
   for(const id of ['trDesc','trWeight','trMsg']){const input=document.getElementById(id);if(input)input.value='';}
   if(typeof resetTransportBumpState==='function')resetTransportBumpState();
   if(typeof window!=='undefined')window.CaucasMessages?.reset?.();
+  if(typeof window!=='undefined')window.CaucasMarketplace?.reset?.();
   if(typeof resetTransportAcceptState==='function')resetTransportAcceptState();
   if(typeof invalidateLoadEditor==='function')invalidateLoadEditor();
   window._loadsSyncSequence=(window._loadsSyncSequence||0)+1;
@@ -2408,6 +2423,7 @@ function showUserState(){
   const nb=document.getElementById('notifBtn');if(nb)nb.style.display='inline-flex';
   if(typeof startNotificationPolling==='function')startNotificationPolling();
   if(typeof window!=='undefined')window.CaucasMessages?.start?.();
+  if(typeof window!=='undefined')window.CaucasMarketplace?.sync?.();
   const od=document.getElementById('onlineDot');if(od)od.style.display='inline-block';
 }
 function doLogout(){
@@ -2418,6 +2434,7 @@ function doLogout(){
   if(typeof setToken==='function') setToken(null);
   currentUserId=null;
   user=null;
+  if(typeof window!=='undefined')window.CaucasMarketplace?.sync?.();
   const nb=document.getElementById('notifBtn');if(nb)nb.style.display='none';
   _lsDel('ch_user');
   const od2=document.getElementById('onlineDot');
@@ -3678,6 +3695,7 @@ function renderCabDeals(){
  }).join('');
 }
 function showSection(name, el){
+  if(typeof window!=='undefined')window.__marketplaceNavigationRevision=(window.__marketplaceNavigationRevision||0)+1;
   if(name!=='trucks'&&typeof _cancelTransportRender==='function') _cancelTransportRender();
   _userClickedTab = true;
   window._tabRestored = true; // fix P1: предотвращаем повторный вызов из api.js finally
@@ -3715,6 +3733,7 @@ function showSection(name, el){
     if(typeof showCabinet === 'function') showCabinet();
     else setTimeout(function(){ if(typeof showCabinet==='function') showCabinet(); }, 100);
   }
+  if(typeof window!=='undefined')window.CaucasMarketplace?.sync?.();
 }
 
 // ── SCOPE ─────────────────────────────────────────────
@@ -3820,7 +3839,7 @@ const TRANSLATIONS = {
     load_search_empty: 'Грузов не найдено',
     tab_local: 'Локальные',
     tab_intl: 'Международные',
-    btn_respond: 'Откликнуться',
+    btn_respond: 'Предложить перевозку',
     btn_login: 'Войти',
     btn_register: 'Регистрация',
     btn_place: 'Разместить',
@@ -3867,7 +3886,7 @@ const TRANSLATIONS = {
     label_sum: 'Сумма',
     sig_shipper: 'Отправитель',
     sig_carrier: 'Перевозчик',
-    card_respond: 'Отклик',
+    card_respond: 'Предложить перевозку',
     card_register_to_respond: '🔒 Зарегистрируйтесь',
     card_sent: '✅ Отправлено',
     warn_already_responded: '⚠️ Вы уже откликались на этот груз',
@@ -3878,7 +3897,7 @@ const TRANSLATIONS = {
     deal_contacts_hint: 'Контакты перевозчика — в разделе «Сделки».',
     deal_created_notif: '✅ Сделка',
     bnav_loads: 'Грузы',
-    bnav_trucks: 'Машины',
+    bnav_trucks: 'Транспорт',
     bnav_rates: 'Ставки',
     bnav_cabinet: 'Кабинет',
     bnav_post: 'Груз',
@@ -3962,7 +3981,7 @@ const TRANSLATIONS = {
     empty_myloads_sub: 'Разместите груз и перевозчики сразу увидят его',
     btn_post_load: '+ Разместить груз',
     btn_post_new: '+ Разместить новый груз',
-    btn_respond_load: 'Откликнуться на груз',
+    btn_respond_load: 'Предложить перевозку',
     role_carrier: 'Перевозчик', role_shipper: 'Грузовладелец', role_both: 'Перевозчик и грузовладелец',
     role_shipper: 'Грузовладелец',
     role_both: 'Оба',
@@ -3975,7 +3994,15 @@ const TRANSLATIONS = {
     status_delivered: 'Доставлено',
     status_completed: 'Завершено',
     status_rated: 'Оценено',
-    reg_who: 'Кто вы?',
+    reg_who: 'Что вам нужно?',
+    reg_intent_driver: 'У меня машина — ищу груз',
+    reg_intent_driver_sub: 'Перевозчик: компания или ИП',
+    reg_intent_shipper: 'У меня груз — нужна машина',
+    reg_intent_shipper_sub: 'Отправка груза, переезд или перевозка автомобиля',
+    reg_shipper_choose: 'Кто отправляет груз?',
+    nav_market_loads: '📦 Грузы для перевозки',
+    nav_market_transport: '🚛 Транспорт для груза',
+    transport_details: 'Подробнее',
     reg_shipper_company: 'Грузовладелец — компания / ИП',
     reg_shipper_private: 'Грузовладелец — частное лицо',
     login_title: 'Войти в аккаунт',
@@ -4419,7 +4446,7 @@ const TRANSLATIONS = {
     any_short: 'Любое',
     // динамические строки (кнопки в процессе)
     lbl_sending: 'Отправляем...',
-    btn_respond_back: 'Откликнуться',
+    btn_respond_back: 'Предложить перевозку',
     btn_connecting: 'Подключить',
     err_enter_email: 'Введите email',
     err_enter_code: 'Введите 6-значный код',
@@ -4494,7 +4521,7 @@ const TRANSLATIONS = {
     load_search_empty: 'ტვირთები ვერ მოიძებნა',
     tab_local: 'ადგილობრივი',
     tab_intl: 'საერთაშორისო',
-    btn_respond: 'გამოხმაურება',
+    btn_respond: 'გადაზიდვის შეთავაზება',
     btn_login: 'შესვლა',
     btn_register: 'რეგისტრაცია',
     btn_place: 'განთავსება',
@@ -4531,7 +4558,7 @@ const TRANSLATIONS = {
     label_sum: 'თანხა',
     sig_shipper: 'გამგზავნი',
     sig_carrier: 'გადამზიდველი',
-    card_respond: 'გამოხმაურება',
+    card_respond: 'გადაზიდვის შეთავაზება',
     card_register_to_respond: '🔒 დარეგისტრირდით',
     card_sent: '✅ გაგზავნილია',
     warn_already_responded: '⚠️ ამ ტვირთზე უკვე გამოეხმაურეთ',
@@ -4542,7 +4569,7 @@ const TRANSLATIONS = {
     deal_contacts_hint: 'გადამზიდველის კონტაქტი — «გარიგებები» განყოფილებაში.',
     deal_created_notif: '✅ გარიგება',
     bnav_loads: 'ტვირთები',
-    bnav_trucks: 'მანქანები',
+    bnav_trucks: 'ტრანსპორტი',
     bnav_rates: 'ტარიფები',
     bnav_cabinet: 'კაბინეტი',
     bnav_post: 'ტვირთი',
@@ -4637,7 +4664,7 @@ const TRANSLATIONS = {
     empty_myloads_sub: 'განათავსეთ ტვირთი და გადამზიდველები დაუყოვნებლივ დაინახავენ',
     btn_post_load: '+ ტვირთის განთავსება',
     btn_post_new: '+ ახალი ტვირთის განთავსება',
-    btn_respond_load: 'ტვირთზე გამოხმაურება',
+    btn_respond_load: 'გადაზიდვის შეთავაზება',
     role_carrier: 'გადამზიდველი', role_shipper: 'ტვირთის მფლობელი', role_both: 'გადამზიდველი და ტვირთის მფლობელი',
     role_shipper: 'ტვირთის მფლობელი',
     role_both: 'ორივე',
@@ -4671,7 +4698,15 @@ const TRANSLATIONS = {
     deal_cancelled: 'გაუქმებულია',
     btn_download_act: 'PDF აქტის გადმოწერა',
     btn_confirm_delivery: 'მიტანის დადასტურება',
-    reg_who: 'ვინ ხართ?',
+    reg_who: 'რა გჭირდებათ?',
+    reg_intent_driver: 'მანქანა მყავს — ტვირთს ვეძებ',
+    reg_intent_driver_sub: 'გადამზიდავი: კომპანია ან ინდ. მეწარმე',
+    reg_intent_shipper: 'ტვირთი მაქვს — მანქანა მჭირდება',
+    reg_intent_shipper_sub: 'ტვირთის გაგზავნა, საცხოვრებლის შეცვლა ან ავტომობილის გადაზიდვა',
+    reg_shipper_choose: 'ვინ აგზავნის ტვირთს?',
+    nav_market_loads: '📦 ტვირთები გადასაზიდად',
+    nav_market_transport: '🚛 ტრანსპორტი ტვირთისთვის',
+    transport_details: 'დეტალები',
     reg_shipper_company: 'ტვირთის მფლობელი — კომპ./ინდ.მ.',
     reg_shipper_private: 'ტვირთის მფლობელი — კერძო პირი',
     login_title: 'ანგარიშში შესვლა',
@@ -4954,7 +4989,7 @@ const TRANSLATIONS = {
     any_short: 'ნებისმიერი',
     // динамические строки (кнопки в процессе)
     lbl_sending: 'გაგზავნა...',
-    btn_respond_back: 'გამოხმაურება',
+    btn_respond_back: 'გადაზიდვის შეთავაზება',
     btn_connecting: 'დაკავშირება',
     err_enter_email: 'შეიყვანეთ email',
     err_enter_code: 'შეიყვანეთ 6-ნიშნა კოდი',
@@ -5253,6 +5288,7 @@ function setLang(l, btn) {
   window.CaucasPublicProfile?.refreshLanguage?.();
   if(typeof renderRoleIntent==='function')renderRoleIntent();
   if(typeof window!=='undefined')window.CaucasMessages?.refreshLanguage?.();
+  if(typeof window!=='undefined')window.CaucasMarketplace?.refreshLanguage?.();
   if(typeof refreshDocumentNameLanguage==='function')refreshDocumentNameLanguage();
   refreshOpenCargoAddresses();
   console.log('[T] applyLang done:', (performance.now()-_t0).toFixed(0)+'ms');
@@ -6136,6 +6172,7 @@ async function saveSettings(){
     applyCarrierProfileDefaults(data,user);
     _lsSet('ch_user',JSON.stringify(user));
     if(typeof _showTransportTabs==='function')_showTransportTabs();
+    if(typeof window!=='undefined')window.CaucasMarketplace?.sync?.();
 
     // Обновляем UI
     const av=document.getElementById('userAvatar');
@@ -7744,9 +7781,7 @@ function renderTransportOffers() {
     var dateFrom = o.available_from ? formatDate(o.available_from) : '';
     var dateTo   = o.available_to   ? ' – ' + formatDate(o.available_to) : '';
     var availability = datesExpired ? esc(availabilityText) : dateFrom + dateTo;
-    var actionBtn = tk
-      ? '<button onclick="openTransportRequest(' + o.id + ')" class="card-btn-resp">' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).transport_interested||'Заинтересован') + '</button>'
-      : '<button onclick="openAuth(\'login\')" class="card-btn-resp">' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).btn_login_short||'Войти') + '</button>';
+    var actionBtn = '<button onclick="openTransportDetails(' + o.id + ',this)" class="card-btn-resp">' + esc((TRANSLATIONS[lang]||TRANSLATIONS.ru).transport_details||'Подробнее') + '</button>';
 
     // null-guard: from_city/to_city/truck_type могут быть null
     var fromCity = esc(typeof translateCity==='function'?translateCity(o.from_city||'',o.from_location):o.from_city||'—');
@@ -7766,8 +7801,8 @@ function renderTransportOffers() {
     var tc = typeColors[tt] || typeColors.other;
     var typeTag = '<span class="card-type-tag" style="background:' + tc.bg + ';color:' + tc.t + '">' + esc(getTypeLabel(o.truck_type || 'other')) + '</span>';
 
-    var cardClick = tk ? 'onclick="openTransportRequest(' + o.id + ')"' : 'onclick="openAuth(\'login\')"';
-    return '<div class="card-load transport-card transport-status-'+esc(status)+'" style="border-left:3px solid '+(status==='confirmed'&&!needsReview?'#2ecc71':'#d69c28')+';cursor:pointer" ' + cardClick + '>' +
+    var cardClick = 'onclick="openTransportDetails(' + o.id + ',this)" onkeydown="if(event.target===this&&(event.key===\'Enter\'||event.key===\' \')){event.preventDefault();openTransportDetails(' + o.id + ',this)}"';
+    return '<div class="card-load transport-card transport-status-'+esc(status)+'" data-offer-id="'+esc(o.id)+'" tabindex="0" aria-label="'+esc((TRANSLATIONS[lang]||TRANSLATIONS.ru).transport_details||'Подробнее')+'" style="border-left:3px solid '+(status==='confirmed'&&!needsReview?'#2ecc71':'#d69c28')+';cursor:pointer" ' + cardClick + '>' +
 
       // ── ДЕСКТОП: grid по колонкам заголовка ──
       '<div class="row-desktop" style="grid-template-columns:2fr 1.5fr 0.8fr 0.8fr 1fr 1fr 100px">' +
@@ -7842,6 +7877,7 @@ function publicRatingLabel(record) {
 }
 
 function publicListingEmpty(kind) {
+  if(kind!=='transport'&&typeof window!=='undefined'){var driverEmpty=window.CaucasMarketplace?.emptyLoadsHtml?.();if(driverEmpty)return driverEmpty;}
   var T=(TRANSLATIONS[lang]||TRANSLATIONS.ru)||{};
   var transport=kind==='transport';
   var title=transport?(T.transport_empty_title||'Нет предложений'):(T.load_search_empty||'Грузов не найдено');
@@ -7899,6 +7935,7 @@ window.openTransportRequest = function(offerId) {
   var tk = typeof getToken === 'function' ? getToken() : null;
   if(!tk) { openAuth('register'); return; }
   if(typeof ensureActionRole==='function'&&!ensureActionRole('shipper'))return;
+  if(typeof window!=='undefined'&&window.CaucasMarketplace&&!window.CaucasMarketplace.allowTransportRequest(offerId))return;
   _transportRequestEpoch++;
   _currentTransportOfferId = offerId;
   // Найти оффер в массиве и запомнить максимальный вес
@@ -7940,6 +7977,7 @@ window.submitTransportRequest = async function() {
   var tk = typeof getToken === 'function' ? getToken() : null;
   if(!tk) { openAuth('login'); return; }
   if(typeof ensureActionRole==='function'&&!ensureActionRole('shipper'))return;
+  if(typeof window!=='undefined'&&window.CaucasMarketplace&&!window.CaucasMarketplace.allowTransportRequest(_currentTransportOfferId))return;
   var owner=user,epoch=_transportRequestEpoch,offerId=_currentTransportOfferId;
   var current=()=>user===owner&&getToken()===tk&&_transportRequestEpoch===epoch&&_currentTransportOfferId===offerId;
   var desc   = String(document.getElementById('trDesc')?.value||'').trim();

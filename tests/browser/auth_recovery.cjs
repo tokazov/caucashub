@@ -166,6 +166,7 @@ async function register(page, configuration, index, suffix) {
   } else {
     await page.locator('#btnReg').click();
   }
+  await page.locator('#rtCargoOwner').click();
   await page.locator('#rtShipperCo').click();
   const account = {
     email: ('auth.' + configuration.name + '.' + suffix + '.' + Date.now() + '@example.test').toLowerCase(),

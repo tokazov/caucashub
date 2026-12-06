@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 for (const file of ['main.js', 'frontend/main.js']) {
-  test(`${file}: transport uses translated types, count and login action`, () => {
+  test(`${file}: transport uses translated types, count and safe catalogue action`, () => {
     const source = readFileSync(new URL('../../../' + file, import.meta.url), 'utf8');
     const start = source.indexOf('function renderTransportOffers() {');
     const end = source.indexOf('// Открыть модалку отклика на транспортное предложение', start);
@@ -25,7 +25,11 @@ for (const file of ['main.js', 'frontend/main.js']) {
     vm.runInContext('renderTransportOffers()', context);
     assert.equal(elements.transportCount.textContent, '1 ტრანსპორტის შეთავაზება');
     assert.ok(elements.transportList.innerHTML.includes('ტენტი'));
-    assert.ok(elements.transportList.innerHTML.includes("openAuth('login')"));
+    if(file==='frontend/main.js'){
+      assert.ok(elements.transportList.innerHTML.includes('openTransportDetails(1,this)'));
+      assert.ok(!elements.transportList.innerHTML.includes('openTransportRequest('));
+      assert.ok(!elements.transportList.innerHTML.includes("openAuth('login')"));
+    }else assert.ok(elements.transportList.innerHTML.includes("openAuth('login')"));
     assert.ok(!elements.transportList.innerHTML.includes("openAuth('register')"));
     context._transportTotal = 0;
     context._transportOffers = [];
