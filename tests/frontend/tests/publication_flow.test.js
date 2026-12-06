@@ -235,7 +235,7 @@ for(const path of ['main.js','frontend/main.js']) {
       const context={window:{},document:{getElementById:id=>fields[id],querySelector:()=>button},
         getToken:()=> 'test',TRANSLATIONS:{ru:{}},lang:'ru',API_BASE:'https://api.example.test',
         _currentTransportOfferId:17,_currentTransportMaxKg:10000,
-        _transportRequestSubmitting:false,_transportOfferSubmitting:false,user:{userId:7},AbortSignal,
+        _transportRequestSubmitting:false,_transportRequestEpoch:0,_transportOfferSubmitting:false,user:{userId:7},AbortSignal,
         fetch:(...args)=>{requests.push(args);return new Promise(r=>{resolve=r;});},
         closeModal:id=>closed.push(id),pushNotif:message=>notifications.push(message),showToastWarn:message=>notifications.push(message),
         setTimeout:callback=>timers.push(callback),loadTransportOffers:()=>{}};

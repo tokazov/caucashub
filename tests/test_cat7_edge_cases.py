@@ -497,7 +497,7 @@ async def test_7_6_concurrent_transport_accept(client):
     }, headers={"Authorization": f"Bearer {carrier_tok}"})
     offer_id = r_offer.json()["offer"]["id"]
 
-    r_req1 = await client.post(f"/api/transport/{offer_id}/request", json={},
+    r_req1 = await client.post(f"/api/transport/{offer_id}/request", json={"cargo_description": "Synthetic valid cargo", "weight_kg": 1000},
                                headers={"Authorization": f"Bearer {shipper1_tok}"})
     req1_id = r_req1.json()["request"]["id"]
 
@@ -507,7 +507,7 @@ async def test_7_6_concurrent_transport_accept(client):
     assert r_acc1.status_code == 200
 
     # Второй shipper пытается откликнуться на уже занятое предложение
-    r_req2 = await client.post(f"/api/transport/{offer_id}/request", json={},
+    r_req2 = await client.post(f"/api/transport/{offer_id}/request", json={"cargo_description": "Synthetic valid cargo", "weight_kg": 1000},
                                headers={"Authorization": f"Bearer {shipper2_tok}"})
     # Должна быть ошибка — offer занят
     assert r_req2.status_code in (400, 409), f"Занятый offer должен отклонять: {r_req2.text}"

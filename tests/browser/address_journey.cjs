@@ -77,7 +77,10 @@ async function register(page,configuration){
  await page.locator('#regInn').fill('404123456');await page.locator('#regOrgType').selectOption('ООО');await page.locator('#regCity').fill('Тбилиси');
  await page.locator('#regTruckType').selectOption('tent');await page.locator('#regTonnage').fill('10');await page.locator('#regPass').fill('AddressBrowser39!');await page.locator('#regAgree').check();
  const d=await clickRequest(page,'#formRegister button[onclick="doRegister()"]','/api/auth/register','POST',200);
- await page.locator('#authOverlay').waitFor({state:'hidden'});return d.user_id;
+ await page.locator('#authOverlay').waitFor({state:'hidden'});
+ // Address coverage publishes both cargo and transport; explicitly configure both business roles.
+ const configured=await api(page,'PUT','/api/users/me',{role:'both'});assert.equal(configured.status,200);assert.equal(configured.data.role,'both');
+ await page.reload({waitUntil:'domcontentloaded'});await page.locator('#userAvatar').waitFor({state:'visible'});return d.user_id;
 }
 async function openCargo(page,configuration){await page.locator((configuration.mobile?'.bitem':'.nav-tab')+'[onclick*="showSection(\'loads\'"]').first().click();await page.locator('#sec-loads.active').waitFor({state:'visible'});await page.locator(configuration.mobile?'.bitem-post':'.load-post-btn').click();await page.locator('#postOverlay').waitFor({state:'visible'});}
 async function fillCargo(page,label){await page.locator('#pToAddr').fill('Тбилиси');await page.locator('#pWeight').fill('1500');await page.locator('#pPrice').fill('350');await page.locator('#pTruck').selectOption('evacuator');await page.locator('#pDate').fill(day(1));await page.locator('#pDate2').fill(day(3));await page.locator('#pDesc').fill(label);}

@@ -32,7 +32,7 @@ async def fixture_db():
     async with Session() as db:
         await seed_cities(db)
         user = User(id=901, email="city-pilot@example.test", hashed_password="not-used",
-                    company_name="City pilot fixture", plan=UserPlan.pro_plus)
+                    company_name="City pilot fixture", plan=UserPlan.pro_plus, role="both")
         db.add(user)
         await db.flush()
         tbilisi = (await db.execute(select(City).where(City.name_ru == "Тбилиси"))).scalar_one()

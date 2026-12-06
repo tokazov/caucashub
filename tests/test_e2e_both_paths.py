@@ -310,7 +310,7 @@ async def test_path2_contacts_visible_after_accept(client):
                                 headers={"Authorization": f"Bearer {carrier_tok}"})
     offer_id = r_offer.json()["offer"]["id"]
 
-    r_req = await client.post(f"/api/transport/{offer_id}/request", json={},
+    r_req = await client.post(f"/api/transport/{offer_id}/request", json={"cargo_description": "Synthetic valid cargo", "weight_kg": 1000},
                               headers={"Authorization": f"Bearer {shipper_tok}"})
     req_id = r_req.json()["request"]["id"]
 
@@ -724,7 +724,7 @@ async def test_export_rs_ge_path2_transport_full(client):
     }, headers={"Authorization": f"Bearer {carrier_tok}"})
     offer_id = r_offer.json()["offer"]["id"]
 
-    r_req = await client.post(f"/api/transport/{offer_id}/request", json={"message": "Нужна"},
+    r_req = await client.post(f"/api/transport/{offer_id}/request", json={"cargo_description": "Synthetic valid cargo", "weight_kg": 1000, "message": "Нужна"},
                               headers={"Authorization": f"Bearer {shipper_tok}"})
     req_id = r_req.json()["request"]["id"]
 
@@ -818,7 +818,7 @@ async def test_export_both_sources_in_same_response(client):
         **_OFFER_DATA, "from_city": "Оба-от", "to_city": "Оба-до-2",
     }, headers={"Authorization": f"Bearer {carrier_tok}"})
     offer_id = r_offer.json()["offer"]["id"]
-    r_req = await client.post(f"/api/transport/{offer_id}/request", json={},
+    r_req = await client.post(f"/api/transport/{offer_id}/request", json={"cargo_description": "Synthetic valid cargo", "weight_kg": 1000},
                               headers={"Authorization": f"Bearer {shipper_tok}"})
     r_acc2 = await client.post(f"/api/transport-requests/{r_req.json()['request']['id']}/accept",
                                headers={"Authorization": f"Bearer {carrier_tok}"})

@@ -182,12 +182,15 @@ async function register(page, configuration, index, suffix) {
   // Acceptance applies only to this disposable localhost copy and synthetic account.
   await page.locator('#regAgree').check();
   const result = await clickResponse(page, '#formRegister button[onclick="doRegister()"]', '/api/auth/register', 200);
+  assert.equal(result.role, 'shipper', 'Registration response must confirm the canonical role');
   await page.locator('#authOverlay').waitFor({state: 'hidden'});
   await page.locator('#userAvatar').waitFor({state: 'visible'});
   const profile = await localApi(page, '/api/users/me');
   assert.equal(profile.status, 200);
   assert.equal(profile.data.id, result.user_id);
   assert.equal(profile.data.email, account.email);
+  assert.equal(profile.data.role, 'shipper', 'Cargo-isolation actor must have the intended server role');
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('ch_user') || '{}').role === 'shipper');
   return {...account, id: result.user_id};
 }
 

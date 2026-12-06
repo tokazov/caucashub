@@ -450,18 +450,25 @@ window.loadYmapsLazy = function(cb, onError) {
 <div class="overlay" id="transportRequestOverlay" onclick="closeOverlay('transportRequestOverlay',event)">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="transportRequestTitle">
     <button class="close-btn" onclick="closeModal('transportRequestOverlay')">✕</button>
-    <div class="modal-title" id="transportRequestTitle">📦 Отклик на транспорт</div>
-    <div class="modal-sub">Опишите свой груз — перевозчик рассмотрит запрос</div>
-    <div class="form-group"><label>Описание груза (опц.)</label>
-      <input class="form-input" id="trDesc" placeholder="Строительные материалы"></div>
-    <div class="form-group"><label>Вес груза, кг (опц.)</label>
-      <input class="form-input" type="number" id="trWeight" placeholder="5000" min="1"></div>
-    <div class="form-group"><label>Сообщение</label>
-      <input class="form-input" id="trMsg" placeholder="Нужна машина с 1 июня"></div>
-    <button class="btn-primary" onclick="submitTransportRequest()" style="width:100%;margin-top:8px">📤 Отправить запрос</button>
+    <div class="modal-title" id="transportRequestTitle" data-i18n="transport_req_modal_title">📦 Заявка на перевозку груза</div>
+    <div class="modal-sub" data-i18n="transport_req_modal_sub">Укажите груз, который нужно перевезти. Автомобиль для перевозки тоже может быть грузом.</div>
+    <div class="form-group"><label data-i18n="transport_req_description_label">Что нужно перевезти?</label>
+      <input class="form-input" id="trDesc" required maxlength="2000" data-i18n-ph="transport_req_cargo_ph" placeholder="Мебель или автомобиль для перевозки эвакуатором"></div>
+    <div class="form-group"><label id="trWeightLabel" data-i18n="transport_req_weight_label">Вес перевозимого груза</label>
+      <div style="display:flex;gap:8px"><input class="form-input" type="number" id="trWeight" placeholder="2000" min="0.001" step="any" required style="flex:1;min-width:0">
+      <select id="trWeightUnit" class="form-select" onchange="updateTransportWeightUnit()" aria-labelledby="trWeightLabel" style="width:80px"><option value="kg" data-i18n="weight_unit_kg">кг</option><option value="t" data-i18n="weight_unit_t">т</option></select></div>
+      <div style="font-size:11px;color:#888;margin-top:4px" data-i18n="transport_req_weight_hint">2 тонны = 2000 кг</div></div>
+    <div class="form-group"><label data-i18n="transport_req_message_label">Сообщение перевозчику</label>
+      <input class="form-input" id="trMsg" maxlength="2000" data-i18n-ph="transport_req_msg_ph" placeholder="Когда и откуда нужно забрать груз?"></div>
+    <button class="btn-primary" onclick="submitTransportRequest()" data-i18n="transport_req_btn_send" style="width:100%;margin-top:8px">📤 Отправить заявку перевозчику</button>
     <div id="trError" style="display:none;color:#e74c3c;font-size:12px;margin-top:8px"></div>
   </div>
 </div>
+
+<div class="overlay" id="roleIntentOverlay" onclick="closeOverlay('roleIntentOverlay',event)"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="roleIntentTitle">
+ <button class="close-btn" onclick="closeModal('roleIntentOverlay')">✕</button><div class="modal-title" id="roleIntentTitle">Что вы хотите сделать?</div>
+ <p class="modal-sub" id="roleIntentMessage"></p><div id="roleIntentActions" style="display:flex;flex-direction:column;gap:10px"></div>
+</div></div>
 
 <div class="overlay" id="postTruckOverlay" onclick="closeOverlay('postTruckOverlay',event)">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="postTruckTitle">
@@ -1328,6 +1335,7 @@ window.loadYmapsLazy = function(cb, onError) {
         <option value="shipper" data-i18n="role_shipper_opt">📦 Грузовладелец</option>
         <option value="both" data-i18n="role_both_opt">🔄 Перевозчик и грузовладелец</option>
       </select>
+      <div id="sRoleHint" style="font-size:12px;color:#666;margin-top:6px" data-i18n="role_both_save_hint">Для обеих задач выберите «Перевозчик и грузовладелец» и сохраните настройки.</div>
     </div>
     <div class="form-group">
       <label><span data-i18n="None"><span data-i18n="tg_label">🔔 Telegram-уведомления</span></span></label>
@@ -1423,7 +1431,7 @@ window.loadYmapsLazy = function(cb, onError) {
       <div id="changePasswordError" style="color:#e74c3c;font-size:13px;display:none" role="alert"></div>
       <button type="button" id="btnChangePassword" class="btn-secondary" onclick="changePassword()" data-i18n="auth_change_submit">Сменить пароль и войти заново</button>
     </details>
-    <button class="btn-primary" onclick="saveSettings()"><span data-i18n="None"><span data-i18n="btn_save">💾 Сохранить</span></span></button>
+    <button id="saveSettingsBtn" class="btn-primary" onclick="saveSettings()"><span data-i18n="None"><span data-i18n="btn_save">💾 Сохранить</span></span></button>
     <button class="btn-secondary" onclick="closeModal('settingsOverlay')" data-i18n="btn_cancel_form">Отмена</button>
   </div>
 

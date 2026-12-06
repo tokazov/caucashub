@@ -149,7 +149,7 @@ async def test_new_request_event_write_failure_rolls_back_request(journey, sourc
             "from_city": "Тбилиси", "to_city": "Батуми", "truck_type": "tent",
             "capacity_kg": 10000, "available_from": cargo()["load_date"]})
         item_id = response.json()["offer"]["id"]
-        path, headers, body = f"/api/transport/{item_id}/request", roles["shipper"], {"weight_kg": 3000}
+        path, headers, body = f"/api/transport/{item_id}/request", roles["shipper"], {"cargo_description": "Synthetic cargo", "weight_kg": 3000}
     remove = block_event_inserts(journey)
     try:
         failed = await client.post(path, headers=headers, json=body)
@@ -344,7 +344,7 @@ async def test_parallel_postgresql_new_requests_create_one_request_and_one_event
             "capacity_kg": 10000, "available_from": cargo()["load_date"]})
         assert published.status_code == 201, published.text
         path = f"/api/transport/{published.json()['offer']['id']}/request"
-        headers, body = roles["shipper"], {"weight_kg": 3000, "price": 500}
+        headers, body = roles["shipper"], {"cargo_description": "Synthetic cargo", "weight_kg": 3000, "price": 500}
         expected_success, model = 201, TransportRequest
     replies = await asyncio.wait_for(asyncio.gather(
         client.post(path, headers=headers, json=body),

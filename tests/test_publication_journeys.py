@@ -127,6 +127,12 @@ async def test_old_client_without_key_still_publishes(journey):
 
 @pytest.mark.asyncio
 async def test_idempotency_cache_is_scoped_to_user(journey):
+    # This scenario publishes as both participants; capabilities are not its subject.
+    from app.models.user import User, UserRole
+    async with journey["sessions"]() as db:
+        carrier = (await db.execute(select(User).where(User.email == "carrier@example.test"))).scalar_one()
+        carrier.role = UserRole.both
+        await db.commit()
     ids = []
     for role in ("shipper", "carrier"):
         response = await journey["client"].post("/api/loads/", json=cargo(),

@@ -6,8 +6,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.database import get_db
-from app.models.user import User, UserPlan
-from app.routers.loads import require_user         # возвращает int (user_id)
+from app.models.user import User, UserPlan, UserRole
+from app.routers.loads import require_user         # same User dependency as auth
 from app.routers.auth import require_user as require_user_obj  # возвращает User object
 from pydantic import BaseModel, Field, StrictBool, field_validator
 from typing import Optional
@@ -17,11 +17,13 @@ from app.carrier_profile import CarrierProfileFields
 from app.services.transport_capacity import validate_transport_capacity
 from app.services.public_ratings import public_ratings, public_rating_fields
 from app.services.document_names import apply_name_update, normalize_legal_name, private_name_fields
+from app.services.business_roles import lock_active_user
 
 router = APIRouter()
 
 
 class UpdateProfileRequest(CarrierProfileFields):
+    role: Optional[UserRole] = None
     company_name: Optional[str] = None
     legal_name_ka: Optional[str] = Field(None, max_length=255)
     legal_name_ka_confirmed: StrictBool = False
@@ -32,6 +34,13 @@ class UpdateProfileRequest(CarrierProfileFields):
     lang:         Optional[str] = None
     # Compatibility input only; linking/unlinking uses the verified Telegram flow.
     telegram_id:  Optional[str] = None
+
+    @field_validator("role", mode="before")
+    @classmethod
+    def validate_role(cls, value):
+        if value is None:
+            raise ValueError("Выберите роль: carrier, shipper или both")
+        return value
 
     @field_validator('legal_name_ka', mode='before')
     @classmethod
@@ -116,10 +125,7 @@ async def update_me(
     current_user: User = Depends(require_user),
 ):
     user_id = current_user.id
-    result = await db.execute(select(User).where(User.id == user_id))
-    user = result.scalar_one_or_none()
-    if not user:
-        raise HTTPException(404, "User not found")
+    user = await lock_active_user(db, user_id)
 
     # Profile edits can supply body or capacity separately; validate their merged
     # state before mutating even unrelated fields in this request.
@@ -150,6 +156,8 @@ async def update_me(
         user.city = data.city
     if data.lang is not None:
         user.lang = data.lang
+    if "role" in data.model_fields_set:
+        user.role = data.role
 
     # Absent defaults preserve prior values; explicit null clears them.
     if "truck_type" in data.model_fields_set:
@@ -164,6 +172,7 @@ async def update_me(
         "ok": True,
         "id":           user.id,
         "company_name": user.company_name,
+        "role":         user.role,
         **private_name_fields(user),
         "phone":        user.phone,
         "inn":          user.inn,
