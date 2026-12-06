@@ -348,6 +348,38 @@ body:not(:has(#sec-loads.active)) #mapWrap {
 .cab-btn.del { background: #fff0f0; color: #e74c3c; border: 1px solid #fcc; }
 .cab-btn.primary { background: #f7b731; color: #1a1a2e; border: none; }
 .cab-btn.pdf { background: #1a1a2e; color: #fff; border: none; }
+.platform-chat-open { margin-top: 6px; }
+.platform-context-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.platform-messages { display: grid; grid-template-columns: minmax(180px,30%) minmax(0,1fr); border: 1px solid #e5e7eb; border-radius: 10px; overflow: hidden; background: #fff; min-height: 380px; }
+.platform-conversation-sidebar { border-right: 1px solid #e5e7eb; padding: 12px; min-width: 0; }
+.platform-conversation-sidebar h3 { margin: 0 0 10px; font-size: 14px; }
+.platform-conversation { display: flex; flex-direction: column; gap: 4px; position: relative; width: 100%; text-align: left; padding: 10px; border: 0; border-bottom: 1px solid #eee; background: #fff; color: #1a1a2e; cursor: pointer; overflow-wrap: anywhere; }
+.platform-conversation.active { background: #fff8e1; }
+.platform-conversation-route,.platform-conversation-preview { font-size: 12px; color: #666; }
+.platform-conversation-preview { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.platform-message-thread { padding: 12px; min-width: 0; }
+.platform-message-heading { display: flex; flex-direction: column; gap: 5px; font-size: 13px; overflow-wrap: anywhere; }
+.platform-message-back { align-self: flex-start; background: #f5f6f8; border: 1px solid #ddd; }
+.platform-message-log { height: min(45vh,400px); min-height: 180px; overflow-y: auto; overscroll-behavior: contain; padding: 12px 0; display: flex; flex-direction: column; gap: 8px; }
+.platform-message { max-width: 88%; align-self: flex-start; padding: 8px 11px; border-radius: 9px; background: #f2f4f7; overflow-wrap: anywhere; }
+.platform-message.own { align-self: flex-end; background: #fff3cd; }
+.platform-message p { margin: 0; white-space: pre-wrap; font-size: 13px; line-height: 1.45; }
+.platform-message time { display: block; margin-top: 4px; text-align: right; font-size: 10px; color: #777; }
+.platform-message-status,.platform-message-hint { font-size: 12px; color: #666; }
+.platform-message-status { min-height: 18px; margin-top: 7px; }
+.platform-message-error { color: #b42318; font-size: 12px; overflow-wrap: anywhere; }
+.platform-message-composer textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 64px; max-height: 180px; border: 1px solid #d8dce3; border-radius: 8px; padding: 10px; font: inherit; font-size: 14px; }
+.platform-message-controls { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }
+.platform-message-older { align-self: center; background: #f5f6f8; border: 1px solid #ddd; }
+.platform-messages button:disabled { opacity: .6; cursor: wait; }
+@media(max-width:600px) {
+ .platform-messages { display: block; min-height: 300px; }
+ .platform-conversation-sidebar { border-right: 0; }
+ .platform-messages.has-thread .platform-conversation-sidebar { display: none; }
+ .platform-messages:not(.has-thread) .platform-message-thread { display: none; }
+ .platform-message-log { height: min(43dvh,340px); }
+ .platform-message-composer textarea { font-size: 16px; }
+}
 .cab-resp-item { padding: 12px 20px; border-bottom: 1px solid #f5f5f5; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .cab-resp-route { font-size: 14px; font-weight: 700; color: #1a1a2e; }
 .cab-resp-meta { font-size: 12px; color: #999; margin-top: 3px; }

@@ -9,7 +9,7 @@ from app.services.public_text import redact_public_phones
 
 KINDS = frozenset({"new_response", "new_transport_request", "deal_created",
                    "delivery_waiting", "delivery_confirmation_required", "deal_completed",
-                   "response_rejected", "transport_request_rejected"})
+                   "response_rejected", "transport_request_rejected", "new_message"})
 _ID_FIELDS = {"load_id", "transport_offer_id", "transport_request_id", "response_id", "deal_id"}
 _TEXT_FIELDS = {"source", "deal_number", "from_city", "to_city", "currency"}
 
@@ -40,9 +40,25 @@ def public_data(data):
                        for key, value in (data or {}).items()})
 
 
-async def enqueue_event(db, *, event_key, kind, recipient_ids, actor_id=None, data=None):
+def notification_data(kind, data):
+    """Chat notices contain an opaque target only, including older stored events."""
+    if kind == "new_message":
+        value = (data or {}).get("conversation_id")
+        return {"conversation_id": value} if (isinstance(value, int)
+            and not isinstance(value, bool) and value > 0) else {}
+    return public_data(data)
+
+
+async def enqueue_event(db, *, event_key, kind, recipient_ids, actor_id=None, data=None, in_app_only=False):
     if kind not in KINDS or not isinstance(event_key, str) or not 1 <= len(event_key) <= 160:
         raise ValueError("Unsupported notification event")
+    if not isinstance(in_app_only, bool):
+        raise ValueError("Invalid notification delivery mode")
+    if kind == "new_message":
+        data = notification_data(kind, data)
+        if not data:
+            raise ValueError("Chat notification requires a conversation")
+        in_app_only = True
     recipients = sorted(set(recipient_ids))
     if any(not isinstance(uid, int) or isinstance(uid, bool) or uid <= 0 for uid in recipients):
         raise ValueError("Invalid notification recipient")
@@ -57,7 +73,7 @@ async def enqueue_event(db, *, event_key, kind, recipient_ids, actor_id=None, da
     for recipient in recipients:
         statement = insert(Notification).values(
             event_key=event_key, kind=kind, recipient_id=recipient,
-            actor_id=actor_id, data=clean_data(data),
+            actor_id=actor_id, data=data if kind == "new_message" else clean_data(data),
         ).on_conflict_do_nothing(index_elements=["event_key", "recipient_id"]).returning(Notification.id)
         identifier = (await db.execute(statement)).scalar_one_or_none()
         if identifier is None:
@@ -65,7 +81,7 @@ async def enqueue_event(db, *, event_key, kind, recipient_ids, actor_id=None, da
                 Notification.event_key == event_key, Notification.recipient_id == recipient))).scalar_one()
         else:
             row = await db.get(Notification, identifier)
-            if kind != "delivery_waiting":
+            if kind != "delivery_waiting" and not in_app_only:
                 db.add_all([NotificationDelivery(notification_id=identifier, channel=channel)
                             for channel in ("email", "telegram")])
         rows.append(row)
@@ -84,6 +100,7 @@ _TITLES = {
     "deal_completed": ("Сделка завершена", "გარიგება დასრულებულია"),
     "response_rejected": ("Отклик отклонён", "გამოხმაურება უარყოფილია"),
     "transport_request_rejected": ("Запрос отклонён", "მოთხოვნა უარყოფილია"),
+    "new_message": ("Новое сообщение", "ახალი შეტყობინება"),
 }
 _BODIES = {
     "new_response": ("На ваш груз поступил новый отклик. Посмотрите его в кабинете.",
@@ -102,17 +119,19 @@ _BODIES = {
                           "ტვირთზე თქვენი გამოხმაურება უარყოფილია. სტატუსი პირად კაბინეტში განახლდა."),
     "transport_request_rejected": ("Ваш запрос на транспорт отклонён. Статус обновлён в кабинете.",
                                    "ტრანსპორტზე თქვენი მოთხოვნა უარყოფილია. სტატუსი პირად კაბინეტში განახლდა."),
+    "new_message": ("Откройте переписку в кабинете.", "გახსენით მიმოწერა პირად კაბინეტში."),
 }
 
 def render_message(notification, language, actor_name=""):
     index = 1 if normalize_language(language) == "ge" else 0
     title = _TITLES[notification.kind][index]
     body = _BODIES[notification.kind][index]
-    data = public_data(notification.data)
+    data = notification_data(notification.kind, notification.data)
     route = " → ".join(str(data.get(key, "—")) for key in ("from_city", "to_city"))
     reference = str(data.get("deal_number") or "")
     amount = (f"{data['price']:,.2f} {data.get('currency', 'GEL')}" if 'price' in data else '')
-    details = [value for value in (reference, route if route != "— → —" else "", redact_public_phones(actor_name), amount) if value]
+    details = [] if notification.kind == "new_message" else [value for value in (
+        reference, route if route != "— → —" else "", redact_public_phones(actor_name), amount) if value]
     plain = title + "\n\n" + body
     if details:
         plain += "\n\n" + "\n".join(details)

@@ -54,7 +54,8 @@ async def fixture_db():
             common = dict(id=number, user_id=901, from_city=origin, to_city=destination,
                           from_city_id=origin_id, truck_type="tent",
                           created_at=future + timedelta(minutes=number), is_demo=False)
-            db.add(TransportOffer(**common, capacity_kg=1000,
+            # Distinct real offers preserve alias/scope coverage without forming duplicates.
+            db.add(TransportOffer(**common, capacity_kg=1000 + number,
                                   available_from=future, status="active"))
             # Deliberately incorrect declared local scope proves country-derived separation.
             db.add(Load(**common, scope=LoadScope.local, weight_kg=1000,
