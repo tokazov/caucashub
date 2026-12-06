@@ -42,12 +42,13 @@ function harness(t,options={}){
  };
  w.respond=options.respond||defaultRespond;
  w.fetch=async(url,opts={})=>{calls.push({url,options:opts});return w.respond(url,opts,defaultRespond);};
+ options.beforeEval?.(w);
  w.eval(script);
  return {w,calls,state,intervals,timeouts,defaultRespond,
   requests:()=>calls.filter(c=>c.url),sends:()=>calls.filter(c=>c.options?.method==='POST'&&new URL(c.url).pathname.endsWith('/messages')),
   reads:()=>calls.filter(c=>c.url&&new URL(c.url).pathname.endsWith('/read')),
   text:()=>w.document.getElementById('platformMessageText'),
-  type:value=>{const el=w.document.getElementById('platformMessageText');assert.ok(el,'Composer must be visible');el.value=value;el.dispatchEvent(new w.Event('input'));},
+  type:value=>{const el=w.document.getElementById('platformMessageText');assert.ok(el,'Composer must exist; browser tests verify its viewport geometry');el.value=value;el.dispatchEvent(new w.Event('input'));},
   submit:()=>w.document.getElementById('platformMessageSend').click(),
   open:async(context={transport_request_id:11})=>{await settle();await w.openPlatformChat(context);await settle();},
   tick:async(ms)=>{for(const timer of [...intervals.values()])if(timer.ms===ms)timer.fn();await settle();},
@@ -55,6 +56,70 @@ function harness(t,options={}){
   reveal:async()=>{visibility='visible';w.document.dispatchEvent(new w.Event('visibilitychange'));await settle();}
  };
 }
+
+// JSDOM does not lay out CSS. Supply only viewport/obstruction geometry here to
+// check resize behavior; the browser journey checks real controls and hit areas.
+function mobileLayout(t,{width=390,lang='ru'}={}){
+ const geometry={width,height:844,visualHeight:844,offsetTop:0,scrollY:0,rootPageTop:310,scrolls:[]};
+ const h=harness(t,{lang,messages:[message(1)],beforeEval:w=>{
+  Object.defineProperties(w,{innerWidth:{configurable:true,get:()=>geometry.width},innerHeight:{configurable:true,get:()=>geometry.height},scrollY:{configurable:true,get:()=>geometry.scrollY},scrollX:{configurable:true,get:()=>0}});
+  const viewport=new w.EventTarget();Object.defineProperties(viewport,{height:{get:()=>geometry.visualHeight},offsetTop:{get:()=>geometry.offsetTop}});
+  Object.defineProperty(w,'visualViewport',{configurable:true,value:viewport});
+  w.scrollTo=options=>{geometry.scrollY=options.top;geometry.scrolls.push(options.top);};
+  w.document.body.insertAdjacentHTML('afterbegin','<div class="header" style="position:sticky"></div><div class="scope-fixture" style="position:sticky"><div class="scope-bar"></div></div><div class="bnav" style="display:flex;position:fixed"></div>');
+  const rect=(top,height)=>({left:0,right:geometry.width,width:geometry.width,top,bottom:top+height,height});
+  w.document.querySelector('.header').getBoundingClientRect=()=>rect(0,60);
+  w.document.querySelector('.scope-fixture').getBoundingClientRect=()=>rect(60,50);
+  w.document.querySelector('.bnav').getBoundingClientRect=()=>rect(geometry.height-64,64);
+  w.document.getElementById('platformMessages').getBoundingClientRect=()=>rect(geometry.rootPageTop-geometry.scrollY,400);
+ }});
+ return {...h,geometry,height:()=>parseFloat(h.w.document.getElementById('platformMessages').style.getPropertyValue('--platform-chat-height'))};
+}
+
+for(const [width,locale] of [[390,'ru'],[394,'ge']])
+test('mobile '+width+'px '+locale+' fits the open thread above navigation and preserves a draft during viewport shrink',async t=>{
+ const h=mobileLayout(t,{width,lang:locale});await h.open();
+ assert.equal(h.w.document.body.classList.contains('platform-chat-mobile-active'),true);
+ const initial=h.height();assert.ok(initial>0&&initial<844-64-310,'Thread height must use the space above the fixed navigation');
+ h.type('Unsent multiline\nმონახაზი');const text=h.text();text.focus();text.setSelectionRange(3,10);
+ const log=h.w.document.getElementById('platformMessageLog');Object.defineProperties(log,{scrollHeight:{value:2000},clientHeight:{value:100}});log.scrollTop=140;
+ const requests=h.requests().length,reads=h.reads().length;
+ h.geometry.height=h.geometry.visualHeight=430;h.w.dispatchEvent(new h.w.Event('resize'));await settle();
+ assert.ok(h.height()>0&&h.height()<initial,'Short viewport must reduce the thread instead of leaving the composer below it');
+ assert.equal(h.text(),text,'Resize must not replace the editor');assert.equal(text.value,'Unsent multiline\nმონახაზი');assert.equal(text.disabled,false);
+ assert.equal(h.w.document.activeElement,text);assert.equal(text.selectionStart,3);assert.equal(text.selectionEnd,10);assert.equal(log.scrollTop,140);
+ assert.equal(h.requests().length,requests,'Layout changes must not fetch, send or mark messages read');assert.equal(h.reads().length,reads);
+ assert.ok(h.geometry.scrolls.length>=1,'A short viewport may reveal the thread below sticky headers');
+ h.geometry.height=h.geometry.visualHeight=844;h.w.dispatchEvent(new h.w.Event('resize'));await settle();assert.ok(h.height()>initial);
+ assert.equal(text.value,'Unsent multiline\nმონახაზი');assert.equal(h.w.document.activeElement,text);
+});
+
+test('visual viewport resize and offset preserve history intent and cleanup mobile layout outside chat',async t=>{
+ const h=mobileLayout(t,{width:394});await h.open();h.type('Keep private draft');const text=h.text();text.focus();
+ const log=h.w.document.getElementById('platformMessageLog');Object.defineProperties(log,{scrollHeight:{value:1800},clientHeight:{value:100}});log.scrollTop=75;
+ const requests=h.requests().length,reads=h.reads().length,initial=h.height();
+ h.geometry.visualHeight=400;h.geometry.offsetTop=35;h.w.visualViewport.dispatchEvent(new h.w.Event('resize'));await settle();
+ assert.ok(h.height()>0&&h.height()<initial);const afterKeyboard=h.height(),scrolls=h.geometry.scrolls.length;
+ h.geometry.offsetTop=65;h.w.visualViewport.dispatchEvent(new h.w.Event('scroll'));await settle();
+ assert.notEqual(h.height(),afterKeyboard,'Viewport panning must update usable visual height');assert.equal(h.geometry.scrolls.length,scrolls,'Visual viewport scroll must not force another page scroll');
+ assert.equal(h.text(),text);assert.equal(text.value,'Keep private draft');assert.equal(h.w.document.activeElement,text);assert.equal(log.scrollTop,75);
+ assert.equal(h.requests().length,requests);assert.equal(h.reads().length,reads);
+ h.geometry.width=1024;h.w.dispatchEvent(new h.w.Event('resize'));await settle();
+ assert.equal(h.w.document.body.classList.contains('platform-chat-mobile-active'),false);assert.equal(h.w.document.getElementById('platformMessages').style.getPropertyValue('--platform-chat-height'),'');
+ h.geometry.width=394;h.w.dispatchEvent(new h.w.Event('resize'));assert.equal(h.w.document.body.classList.contains('platform-chat-mobile-active'),true);
+ h.w.CaucasMessages.reset();assert.equal(h.w.document.body.classList.contains('platform-chat-mobile-active'),false);assert.equal(h.w.document.getElementById('platformMessages').style.getPropertyValue('--platform-chat-height'),'');
+});
+
+test('returning to the same mobile thread reveals its composer again without creating another conversation',async t=>{
+ const h=mobileLayout(t,{width:394});h.geometry.height=h.geometry.visualHeight=430;await h.open();h.type('Draft survives leaving chat');
+ const initialScrolls=h.geometry.scrolls.length,opens=h.requests().filter(c=>c.options.method==='POST'&&new URL(c.url).pathname==='/api/conversations').length;
+ h.w.document.getElementById('sec-orders').classList.remove('active');h.w.CaucasMessages.visibilityChanged();
+ assert.equal(h.w.document.body.classList.contains('platform-chat-mobile-active'),false);
+ h.geometry.scrollY=0;await h.w.openPlatformConversation(41);await settle();
+ assert.equal(h.w.document.getElementById('platformMessageThread').dataset.conversationId,'41');assert.equal(h.text().value,'Draft survives leaving chat');
+ assert.ok(h.geometry.scrolls.length>initialScrolls,'Returning from another section must reveal a short thread again');assert.ok(h.height()>0);
+ assert.equal(h.requests().filter(c=>c.options.method==='POST'&&new URL(c.url).pathname==='/api/conversations').length,opens);
+});
 
 test('cabinet boot polls unread only and never creates conversations from list viewing',async t=>{
  const h=harness(t,{rows:[conversation({unread_count:3})]});await settle();
