@@ -241,7 +241,9 @@ app.add_middleware(
 async def local_fixture_headers(request, call_next):
     response = await call_next(request)
     response.headers["X-Carrier-Test-Only"] = "1"
-    response.headers["Cache-Control"] = "no-store"
+    cache_control = response.headers.get("Cache-Control", "")
+    if "no-store" not in [item.strip().lower() for item in cache_control.split(",")]:
+        response.headers["Cache-Control"] = (cache_control + ", " if cache_control else "") + "no-store"
     if MOCK_MAPS_ENABLED or LEGAL_ENABLED:
         response.headers["Content-Security-Policy"] = ("default-src 'self' data: blob:; "
             "script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; "
