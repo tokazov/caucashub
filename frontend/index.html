@@ -188,7 +188,7 @@ window.loadYmapsLazy = function(cb, onError) {
 <title data-i18n-title-ru="CaucasHub.ge — Биржа грузов Кавказа" data-i18n-title-ge="CaucasHub.ge — კავკასიის სატვირთო ბირჟა">CaucasHub.ge — Биржа грузов Кавказа</title>
 
 
-<link rel="stylesheet" href="styles.css?v=20261206-driver-journey">
+<link rel="stylesheet" href="styles.css?v=20261207-legal-workflow">
 </head>
 <body>
 
@@ -1010,9 +1010,10 @@ window.loadYmapsLazy = function(cb, onError) {
           <input type="checkbox" id="regAgree" style="margin-top:3px;min-width:16px;accent-color:#f7b731">
           <label for="regAgree" style="font-size:12px;color:#888;cursor:pointer">
             <span data-i18n="reg_agree">Регистрируясь, я соглашаюсь с</span>
-            <a href="#" onclick="document.getElementById('rulesOverlay').classList.add('on');return false" style="color:#f7b731;text-decoration:none" data-i18n="reg_agree_link">правилами использования</a>
+            <a id="regTermsLink" href="#" onclick="document.getElementById('rulesOverlay').classList.add('on');return false" data-i18n="reg_agree_link">правилами использования</a><small id="regLegalVersion" class="reg-legal-version"></small>
           </label>
         </div>
+        <div id="regPrivacyAckRow" class="legal-workflow-check" hidden><input type="checkbox" id="regPrivacyAck"><label id="regPrivacyAckLabel" for="regPrivacyAck">Ознакомление с уведомлением о данных</label></div>
         <button class="btn-primary" onclick="doRegister()"><span data-i18n="None"><span data-i18n="btn_create_account">Создать аккаунт</span></span></button>
       </div>
 
@@ -1584,14 +1585,14 @@ window.loadYmapsLazy = function(cb, onError) {
     <div id="rulesContent" style="font-size:13px;line-height:1.7;color:#333">
 
       <div style="background:#fff8e6;border-left:3px solid #f7b731;padding:10px 14px;border-radius:6px;margin-bottom:16px;font-size:12px;color:#888">
-        <span data-i18n="rules_updated">Последнее обновление: апрель 2026</span>
+        <span data-i18n="rules_updated">Информационная редакция: декабрь 2026</span>
       </div>
 
       <h4 style="color:#1a1a2e;margin:16px 0 6px" data-i18n="rules_h1">1. Общие положения</h4>
-      <p data-i18n="rules_p1">CaucasHub.ge — информационная платформа (биржа), которая соединяет грузовладельцев и перевозчиков. Платформа не является стороной договора перевозки — договор заключается напрямую между пользователями. Регистрация означает согласие с настоящими правилами.</p>
+      <p data-i18n="rules_p1">CaucasHub.ge — информационная платформа для поиска грузов и перевозчиков. Условия конкретной перевозки согласуются между заказчиком и перевозчиком. Принятие правил платформы отдельно от согласования заказа и не подтверждает выполнение перевозки.</p>
 
       <h4 style="color:#1a1a2e;margin:16px 0 6px" data-i18n="rules_h2">2. Ответственность платформы</h4>
-      <p data-i18n="rules_p2">CaucasHub не несёт ответственности за сохранность груза, сроки доставки и качество перевозки. Платформа не гарантирует достоверность данных, указанных пользователями. CaucasHub не является экспедитором, перевозчиком или страховщиком.</p>
+      <p data-i18n="rules_p2">Каждая сторона отвечает за собственные действия и обязательства. Платформа отвечает за свою работу в объёме, предусмотренном применимым законодательством. Размещение предложения пользователя само по себе не означает гарантию платформы. Эти правила не исключают обязательные права пользователей и потребителей или ответственность, которую закон не позволяет ограничить.</p>
 
       <h4 style="color:#1a1a2e;margin:16px 0 6px" data-i18n="rules_h3">3. Обязанности грузовладельца</h4>
       <ul style="margin:0;padding-left:18px">
@@ -1603,7 +1604,7 @@ window.loadYmapsLazy = function(cb, onError) {
 
       <h4 style="color:#1a1a2e;margin:16px 0 6px" data-i18n="rules_h4">4. Обязанности перевозчика</h4>
       <ul style="margin:0;padding-left:18px">
-        <li data-i18n="rules_p4_1">Иметь действующие документы (лицензия, техосмотр, страховка)</li>
+        <li data-i18n="rules_p4_1">Иметь документы и разрешения, необходимые для соответствующего вида перевозки</li>
         <li data-i18n="rules_p4_2">Принимать груз только при наличии надлежащих документов</li>
         <li data-i18n="rules_p4_3">Соблюдать сроки доставки и условия договора</li>
         <li data-i18n="rules_p4_4">Немедленно уведомлять грузовладельца о форс-мажоре</li>
@@ -1613,13 +1614,13 @@ window.loadYmapsLazy = function(cb, onError) {
       <p data-i18n="rules_p5">Запрещено размещать: наркотики, оружие, взрывчатые вещества, незадекларированные товары, а также любые грузы, перевозка которых нарушает законодательство Грузии или страны назначения.</p>
 
       <h4 style="color:#1a1a2e;margin:16px 0 6px" data-i18n="rules_h6">6. Разрешение споров</h4>
-      <p data-i18n="rules_p6">Споры между пользователями решаются самостоятельно путём переговоров. При невозможности урегулирования — в суде по законодательству Грузии. CaucasHub вправе заблокировать пользователя при нарушении правил без предупреждения.</p>
+      <p data-i18n="rules_p6">Стороны могут обсуждать разногласия напрямую и сообщать поддержке о нарушениях на платформе. Обращение в поддержку не ограничивает право обратиться в компетентный орган или суд. Платформа рассматривает сообщения о нарушениях в пределах своей роли и не заменяет суд или государственный орган.</p>
 
       <h4 style="color:#1a1a2e;margin:16px 0 6px" data-i18n="rules_h7">7. Конфиденциальность</h4>
       <p data-i18n="rules_p7">Публичный профиль не содержит контактов и реквизитов для актов. Выданные акты с реквизитами доступны только участникам соответствующей сделки и сохраняются после изменения или удаления профиля.</p>
 
       <h4 style="color:#1a1a2e;margin:16px 0 6px" data-i18n="rules_h8">8. Изменение правил</h4>
-      <p data-i18n="rules_p8">CaucasHub оставляет за собой право изменять правила. Продолжение использования платформы после изменений означает согласие с новой редакцией.</p>
+      <p data-i18n="rules_p8">Изменения условий предназначены для будущих действий. О существенных изменениях пользователям сообщается до их применения; отдельное явное подтверждение запрашивается, когда оно необходимо. Новая редакция не переписывает уже сохранённые условия заказа и подтверждения сторон.</p>
 
       <div style="background:#f8f9fa;border-radius:8px;padding:12px 16px;margin-top:20px;font-size:12px;color:#888">
         <span data-i18n="rules_contact">По вопросам: caucashub.ge · @caucashub_bot</span>
@@ -1637,7 +1638,12 @@ window.loadYmapsLazy = function(cb, onError) {
     <span data-i18n="footer_slogan">Биржа грузов и транспорта</span>
   </div>
   <div>
-    <a href="#" onclick="document.getElementById('rulesOverlay').classList.add('on');return false" style="color:#888;text-decoration:none;margin:0 8px" data-i18n="footer_rules">📋 Правила и ответственность</a>
+    <a href="#" data-legal-legacy onclick="document.getElementById('rulesOverlay').classList.add('on');return false" class="footer-legal-link" data-i18n="footer_rules">📋 Правила и ответственность</a>
+    <a href="/legal/terms.html?lang=ru" data-legal-page="terms" data-legal-published hidden class="footer-legal-link">Условия платформы</a>
+    <a href="/legal/privacy.html?lang=ru" data-legal-page="privacy" data-legal-published hidden class="footer-legal-link">Конфиденциальность</a>
+    <a href="/legal/operator.html?lang=ru" data-legal-page="operator" data-legal-published hidden class="footer-legal-link">Оператор и контакты</a>
+    <a href="/legal/order-conditions.html?lang=ru" data-legal-page="order_terms" data-legal-published hidden class="footer-legal-link">Условия заказа перевозки</a>
+    <a href="/legal/documents-help.html?lang=ru" data-legal-page="documents_help" data-legal-published hidden class="footer-legal-link">Документы и акты</a>
     <span style="color:#444">·</span>
     <a href="https://t.me/caucashub_bot" target="_blank" style="color:#888;text-decoration:none;margin:0 8px">💬 <span data-i18n="footer_support">Поддержка</span></a>
     <span style="color:#444">·</span>
@@ -1662,12 +1668,13 @@ window.loadYmapsLazy = function(cb, onError) {
   </div>
 </div>
 
-<script src="api.js?v=20261029-exact-locations"></script>
+<script src="api.js?v=20261207-legal-workflow"></script>
 <script src="route-distance.js?v=20261030-road-distance"></script>
 <script src="location-presentation.js?v=20261030-address-language"></script>
 <script src="public-profile.js?v=20261030-public-profile"></script>
-<script src="main.js?v=20261206-driver-journey"></script>
+<script src="main.js?v=20261207-legal-workflow"></script>
 <script src="marketplace-intent.js?v=20261206-driver-journey"></script>
+<script src="legal-workflow.js?v=20261207-legal-workflow"></script>
 <script src="messages.js?v=20261206-platform-messages"></script>
 <script src="locations.js?v=20261030-address-language"></script>
 <script src="ai-dispatcher.js?v=20261029-mari-avatar"></script>

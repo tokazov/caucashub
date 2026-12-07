@@ -3,7 +3,7 @@
 Хранит полную историю: статусы, даты, документы.
 """
 from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, Enum, ForeignKey, Text, Numeric
-from sqlalchemy.sql import func
+from sqlalchemy.sql import func, false
 from sqlalchemy.orm import relationship
 import enum
 from app.database import Base
@@ -39,6 +39,8 @@ class Deal(Base):
 
     # Статус
     status       = Column(Enum(DealStatus), default=DealStatus.confirmed, index=True)
+    # Only new counterpart selections under published terms enter this workflow.
+    legal_workflow_required = Column(Boolean, nullable=False, default=False, server_default=false())
 
     # Финансы (фиксируем на момент сделки)
     agreed_price          = Column(Numeric(12, 2), nullable=True)   # согласованная цена (в currency)

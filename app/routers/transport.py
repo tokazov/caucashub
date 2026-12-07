@@ -255,6 +255,8 @@ async def create_transport_offer(
     """Перевозчик публикует транспортное предложение."""
     current_user = await lock_active_user(db, current_user.id)
     require_business_role(current_user, "carrier")
+    from app.services.legal_workflow import require_platform_acceptance
+    await require_platform_acceptance(db, current_user.id)
     if data.available_to and offer_policy.utc(data.available_to) <= offer_policy.utc(data.available_from):
         raise HTTPException(422, "available_to должно быть позже available_from")
 

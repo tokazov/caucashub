@@ -7,6 +7,7 @@ No production database, customer accounts, or external notifications are used.
 import atexit
 from contextlib import asynccontextmanager
 from hashlib import sha256
+import json
 import os
 import re
 from pathlib import Path
@@ -16,6 +17,7 @@ from tempfile import TemporaryDirectory
 
 REPOSITORY = Path(os.environ.get("CARRIER_PROFILE_REPO_ROOT", Path(__file__).resolve().parents[2])).resolve()
 sys.path.insert(0, str(REPOSITORY))
+sys.path.insert(0, str(REPOSITORY / "tests/browser"))
 fixture_parent = os.environ.get("CARRIER_BROWSER_TEMP_ROOT")
 if fixture_parent:
     fixture_parent = Path(fixture_parent).resolve()
@@ -36,6 +38,9 @@ PILOT_ENABLED = os.environ.get("CARRIER_BROWSER_PILOT") == "1"
 ADDRESS_ENABLED = os.environ.get("CARRIER_BROWSER_ADDRESS") == "1"
 PUBLIC_PROFILES_ENABLED = os.environ.get("CARRIER_BROWSER_PUBLIC_PROFILES") == "1"
 DOCUMENTS_ENABLED = os.environ.get("CARRIER_BROWSER_DOCUMENTS") == "1"
+LEGAL_ENABLED = os.environ.get("CARRIER_BROWSER_LEGAL") == "1"
+if LEGAL_ENABLED and os.environ.get("CARRIER_BROWSER_PUBLICATION") != "1":
+    raise RuntimeError("Legal browser tests require actual trade routes")
 if DOCUMENTS_ENABLED and os.environ.get("CARRIER_BROWSER_PUBLICATION") != "1":
     raise RuntimeError("Document tests require actual trade routes")
 if PUBLIC_PROFILES_ENABLED and os.environ.get("CARRIER_BROWSER_PUBLICATION") != "1":
@@ -64,6 +69,7 @@ os.environ["CAUCASHUB_TG_BOT_TOKEN"] = ""
 os.environ["NOTIFICATIONS_WORKER_ENABLED"] = "0"
 os.environ["LOCATION_PRESENTATION_ENABLED"] = "0"
 os.environ["LOCATIONIQ_KEY"] = ""
+os.environ["GEMINI_API_KEY"] = ""
 if NOTIFICATIONS_ENABLED:
     # These are intentionally unusable provider credentials, intercepted below.
     os.environ["CAUCASHUB_TG_BOT_TOKEN"] = "123456:isolated-browser-test"
@@ -75,6 +81,33 @@ frontend = REPOSITORY / "frontend"
 if not (frontend / "index.html").is_file():
     raise RuntimeError("Run this test fixture in the actual repository checkout")
 shutil.copytree(frontend, SITE)
+if LEGAL_ENABLED:
+    # Synthetic facts exist only in this disposable copy, never in the tracked
+    # bundle. A production draft must not activate commercial consent gates.
+    legal_path = SITE / "legal/bundle.json"
+    legal_bundle = json.loads(legal_path.read_text(encoding="utf-8"))
+    legal_bundle.update(status="published", effective_at="2026-12-07")
+    legal_bundle["operator"] = {
+        "legal_name_ka": "სატესტო ოპერატორი", "legal_name_ru": "Тестовый оператор",
+        "identification_code": "000000001", "address_ka": "სატესტო მისამართი",
+        "address_ru": "Синтетический адрес", "contact_email": "legal@fixture.invalid",
+        "contact_phone": "+995555700000",
+    }
+    legal_bundle["payment_model"] = {
+        "shipment_payment": "direct_between_parties",
+        "platform_fee_mode": "free_pilot",
+        "description": {"ru": "Синтетический тест: оплата напрямую перевозчику",
+                        "ge": "სატესტო რეჟიმი: გადახდა უშუალოდ გადამზიდავთან"},
+    }
+    legal_bundle["international_processing"] = {
+        "review_status": "confirmed",
+        "legal_basis_and_safeguards": "Synthetic isolated fixture only; no production approval",
+    }
+    legal_bundle["documents"]["privacy"]["body"] = {
+        "ru": "Синтетическое уведомление для изолированной проверки. Данные клиентов не используются.",
+        "ge": "სატესტო შეტყობინება იზოლირებული შემოწმებისთვის. კლიენტების მონაცემები არ გამოიყენება.",
+    }
+    legal_path.write_text(json.dumps(legal_bundle, ensure_ascii=False), encoding="utf-8")
 for asset in SITE.rglob("*"):
     if asset.is_file() and asset.suffix in {".js", ".html"}:
         contents = asset.read_text(encoding="utf-8")
@@ -105,6 +138,12 @@ SOURCE_DIGESTS = {name: sha256((SITE / name).read_bytes()).hexdigest()
 
 ORIGINAL_SOURCE_DIGESTS = {name: sha256((frontend / name).read_bytes()).hexdigest()
                            for name in SOURCE_DIGESTS if (frontend / name).is_file()}
+if LEGAL_ENABLED:
+    for item in sorted((frontend / "legal").rglob("*")):
+        if item.is_file() and item.suffix in {".json", ".html"}:
+            name = item.relative_to(frontend).as_posix()
+            SOURCE_DIGESTS[name] = sha256((SITE / name).read_bytes()).hexdigest()
+            ORIGINAL_SOURCE_DIGESTS[name] = sha256(item.read_bytes()).hexdigest()
 
 APPLICATION_DIGESTS = {}
 if ADDRESS_ENABLED:
@@ -134,6 +173,11 @@ if ADDRESS_ENABLED:
                               for item in (REPOSITORY / 'app/fonts').glob('*') if item.is_file()]
     APPLICATION_DIGESTS = {name: sha256((REPOSITORY / name).read_bytes()).hexdigest()
                            for name in application_paths if (REPOSITORY / name).is_file()}
+if LEGAL_ENABLED:
+    for name in ["app/models/legal.py", "app/models/deal.py", "app/routers/legal.py",
+                 "app/services/legal_catalog.py", "app/services/legal_workflow.py",
+                 "app/services/order_pdf.py", "app/routers/auth.py", "app/routers/deals.py"]:
+        APPLICATION_DIGESTS[name] = sha256((REPOSITORY / name).read_bytes()).hexdigest()
 
 from fastapi import FastAPI, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
@@ -142,8 +186,11 @@ import uvicorn
 
 from app.database import Base, engine
 from app.models.user import User
-from app.routers import auth, users
+from app.routers import auth, users, legal
 from app.services import telegram_notify
+if LEGAL_ENABLED:
+    from app.services import legal_catalog
+    legal_catalog.BUNDLE_PATH = SITE / "legal/bundle.json"
 
 
 async def no_owner_notification(**kwargs):
@@ -194,8 +241,10 @@ app.add_middleware(
 async def local_fixture_headers(request, call_next):
     response = await call_next(request)
     response.headers["X-Carrier-Test-Only"] = "1"
-    response.headers["Cache-Control"] = "no-store"
-    if MOCK_MAPS_ENABLED:
+    cache_control = response.headers.get("Cache-Control", "")
+    if "no-store" not in [item.strip().lower() for item in cache_control.split(",")]:
+        response.headers["Cache-Control"] = (cache_control + ", " if cache_control else "") + "no-store"
+    if MOCK_MAPS_ENABLED or LEGAL_ENABLED:
         response.headers["Content-Security-Policy"] = ("default-src 'self' data: blob:; "
             "script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; "
             "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'")
@@ -206,6 +255,33 @@ async def local_fixture_headers(request, call_next):
 # They use app.database.engine, which was forced to disposable SQLite above.
 app.include_router(auth.router, prefix="/api/auth")
 app.include_router(users.router, prefix="/api/users")
+app.include_router(legal.router)
+if LEGAL_ENABLED:
+    from typing import Literal
+    from pydantic import BaseModel, ConfigDict, Field
+    from app.database import AsyncSessionLocal
+
+    class LegacyLegalFixtureUser(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        email: str = Field(max_length=200)
+        role: Literal["shipper", "carrier"] = "carrier"
+
+    @app.post("/__test__/legal/legacy-user", status_code=201)
+    async def legacy_legal_user(data: LegacyLegalFixtureUser):
+        # This helper models a pre-existing account with NO inferred consent.
+        # Every business action afterwards uses the actual application routes.
+        if not re.fullmatch(r"[a-zA-Z0-9_.+-]+@example\.test", data.email):
+            raise HTTPException(422, "Disposable fixture email required")
+        async with AsyncSessionLocal() as session:
+            person = User(email=data.email, company_name="Isolated existing carrier",
+                          hashed_password=auth.hash_password("Synthetic-Legal-Journey-2030!"),
+                          role=data.role, phone="+995555700001", inn="000000002",
+                          org_type="ИП", city="Тбилиси", truck_type="gazel", tonnage=3.5)
+            session.add(person)
+            await session.commit()
+            await session.refresh(person)
+            return {"test_only": True, "id": person.id, "user_id": person.id,
+                    "email": person.email, "role": data.role, "token": auth.create_token(person.id)}
 
 # Opt in before the generic boot-data catchall. These are the actual search
 # dictionary and dated counter endpoints, backed by the same isolated database.
@@ -396,6 +472,8 @@ async def ready():
         "actual_location_routers": ADDRESS_ENABLED,
         "public_profile_test": PUBLIC_PROFILES_ENABLED,
         "document_test": DOCUMENTS_ENABLED,
+        "legal_test": LEGAL_ENABLED,
+        "actual_legal_routers": True,
         "mock_maps": MOCK_MAPS_ENABLED,
         "source_sha256": SOURCE_DIGESTS,
         "original_source_sha256": ORIGINAL_SOURCE_DIGESTS,

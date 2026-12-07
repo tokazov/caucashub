@@ -19,3 +19,7 @@
 
 /*.css
   Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+
+# Current legal text and its version must refresh together.
+/legal/*
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0

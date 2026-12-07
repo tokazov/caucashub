@@ -64,6 +64,7 @@ def deal_to_dict(d: Deal) -> dict:
         "shipper_id":            d.shipper_id,
         "carrier_id":            d.carrier_id,
         "status":                d.status.value if hasattr(d.status, "value") else str(d.status),
+        "legal_workflow_required": bool(d.legal_workflow_required),
         "agreed_price":          d.agreed_price,
         "currency":              d.currency,
         "created_at":            _iso_utc(d.created_at),
@@ -180,6 +181,8 @@ async def _confirm_deal(db: AsyncSession, deal: Deal, user_id: int) -> bool:
     previous = _status_value(deal)
     if previous in ("completed", "rated"):
         return False
+    from app.services.legal_workflow import require_confirmed_order
+    await require_confirmed_order(db, deal)
     if previous not in ("confirmed", "loading", "in_transit", "delivered"):
         raise HTTPException(400, "Нельзя подтвердить доставку из статуса " + previous)
     already_confirmed = deal.shipper_confirmed if user_id == deal.shipper_id else deal.carrier_confirmed
@@ -274,6 +277,8 @@ async def create_deal(
         raise HTTPException(400, "Выберите существующий отклик этого перевозчика на ваш груз")
     if resp.status != ResponseStatus.pending:
         raise HTTPException(400, "Отклик уже обработан")
+    from app.services.legal_workflow import selected_counterparty_requires_legal
+    legal_required = await selected_counterparty_requires_legal(db, user_id)
     resp.status = ResponseStatus.accepted
     others = (await db.execute(select(LoadResponse).where(
         LoadResponse.load_id == load.id, LoadResponse.status == ResponseStatus.pending)
@@ -285,6 +290,7 @@ async def create_deal(
         await _enqueue_response_rejected(db, other, load, user_id)
     load.status = LoadStatus.taken
     deal = Deal(load_id=load.id, shipper_id=user_id, carrier_id=carrier.id,
+                legal_workflow_required=legal_required,
                 response_id=resp.id,
                 agreed_price=data.agreed_price or (load.price_gel or load.price_usd),
                 currency=data.currency, notes=data.notes, status=DealStatus.confirmed)
@@ -329,6 +335,8 @@ async def update_status(
         if target in ("loading", "in_transit"):
             if user_id != deal.carrier_id:
                 raise HTTPException(403, "Только перевозчик может изменить статус")
+            from app.services.legal_workflow import require_confirmed_order
+            await require_confirmed_order(db, deal)
             deal.status = DealStatus(target)
             if target == "loading":
                 deal.loading_at = datetime.now(timezone.utc)
@@ -407,6 +415,10 @@ async def get_my_deals(
         ca_r = await db.execute(select(User).where(User.id == d.carrier_id))
         ca = ca_r.scalar_one_or_none()
         base.update(_document_state(archives.get(d.id), sh, ca, user_id))
+        from app.services.legal_workflow import order_metadata
+        base['order_agreement'] = await order_metadata(db, d)
+        if base['order_agreement']['status'] == 'confirmed':
+            base['document_readiness'] = {'ready': True, 'missing_parties': []}
         base["deal_number"] = d.act_number or _act_number(d.id)
         offer = await db.get(TransportOffer, d.transport_offer_id) if not load and d.transport_offer_id else None
         transport_request = await db.get(TransportRequest, d.transport_request_id) if offer and d.transport_request_id else None
@@ -474,7 +486,7 @@ def _act_truck_label(value, language: str) -> str:
     return labels.get(code, code or "—")
 
 
-def _act_payload(deal, shipper, carrier, load, offer, request, names, issued_at):
+def _act_payload(deal, shipper, carrier, load, offer, request, names, issued_at, agreement=None):
     """Capture every rendered/accounting value once; do not archive email."""
     from app.services.user_display import display_phone
     route = load or offer
@@ -491,22 +503,31 @@ def _act_payload(deal, shipper, carrier, load, offer, request, names, issued_at)
         'currency': deal.currency or 'GEL', 'loading_at': deal.loading_at,
         'delivered_at': deal.delivered_at, 'generated_at': issued_at,
     }
+    if agreement is not None:
+        for role in ('shipper', 'carrier'):
+            party = agreement['parties'][role]
+            document.update({role + '_name': party['legal_name_ka'],
+                             role + '_inn': party['inn'] or '—', role + '_phone': party['phone'] or '—'})
+        document.update({
+            'from_city': agreement['route']['from_city'], 'to_city': agreement['route']['to_city'],
+            'cargo_desc': agreement['cargo']['description'], 'weight_kg': agreement['cargo']['weight_kg'],
+            'agreed_price': agreement['financial']['agreed_price'], 'currency': agreement['financial']['currency']})
     def date(value):
         return value.strftime('%d.%m.%Y') if value else ''
     accounting = {
         'act_number': document['act_number'], 'date': date(deal.completed_at or deal.created_at),
-        'shipper': names['shipper'], 'shipper_inn': document['shipper_inn'],
-        'carrier': names['carrier'], 'carrier_inn': document['carrier_inn'],
+        'shipper': document['shipper_name'], 'shipper_inn': document['shipper_inn'],
+        'carrier': document['carrier_name'], 'carrier_inn': document['carrier_inn'],
         'from_city': document['from_city'], 'to_city': document['to_city'],
         'cargo_desc': document['cargo_desc'], 'weight_kg': document['weight_kg'],
         'amount': document['agreed_price'], 'currency': document['currency'],
-        'payment_type': (load.payment_type or '') if load else '', 'deal_id': deal.id,
+        'payment_type': agreement['financial']['payment_conditions'] if agreement else ((load.payment_type or '') if load else ''), 'deal_id': deal.id,
         'deal_source': deal.deal_source, 'load_id': deal.load_id,
         'transport_offer_id': deal.transport_offer_id,
         'loading_date': date(deal.loading_at), 'delivery_date': date(deal.delivered_at),
     }
     return {'document': document, 'accounting': accounting,
-            'truck_labels': {language: _act_truck_label(route.truck_type if route else None, language)
+            'truck_labels': {language: _act_truck_label(agreement['cargo']['truck_type'] if agreement else (route.truck_type if route else None), language)
                              for language in ('ru', 'ge')}}
 
 
@@ -541,15 +562,24 @@ async def download_act(
             viewer = participants.get(viewer_id)
             if viewer is None or viewer.is_deleted or not viewer.is_active:
                 raise HTTPException(403, 'Нет доступа')
-            names = require_document_names(shipper, carrier, viewer_id)
+            from app.services.legal_workflow import require_confirmed_order
+            agreement = await require_confirmed_order(db, deal)
+            names = ({role: agreement['parties'][role]['legal_name_ka'] for role in ('shipper', 'carrier')}
+                     if agreement else require_document_names(shipper, carrier, viewer_id))
             load = await db.get(Load, deal.load_id, populate_existing=True) if deal.load_id else None
             offer = await db.get(TransportOffer, deal.transport_offer_id, populate_existing=True) if deal.transport_offer_id else None
             request = await db.get(TransportRequest, deal.transport_request_id, populate_existing=True) if deal.transport_request_id else None
             issued_at = datetime.now(timezone.utc)
-            payload = _act_payload(deal, shipper, carrier, load, offer, request, names, issued_at)
+            payload = _act_payload(deal, shipper, carrier, load, offer, request, names, issued_at, agreement)
             from app.services.city_identity import city_registry
             from app.services.document_routes import act_route_renderer
             render = act_route_renderer(load or offer, await city_registry(db), generate_act_pdf)
+            if agreement is not None:
+                # Issued archives still use the existing v1 bundle. Only first
+                # rendering substitutes this already agreed route, never live data.
+                def render(data):
+                    labels = agreement['route']['labels'][data['lang']]
+                    return generate_act_pdf({**data, 'from_city': labels['from'], 'to_city': labels['to']})
             archive = create_bundle(deal_id, payload, issued_at, render)
             db.add(archive)
             await db.commit()
@@ -678,10 +708,15 @@ async def export_deals(
         for u in ur.scalars().all():
             user_map[u.id] = u
 
+    agreed_orders = {}
     if format != 'json':
+        from app.services.legal_workflow import require_confirmed_order
+        for deal in all_deals:
+            if deal.legal_workflow_required and deal.id not in archived_payloads:
+                agreed_orders[deal.id] = await require_confirmed_order(db, deal)
         missing = []
         for deal in all_deals:
-            if deal.id in archived_payloads:
+            if deal.id in archived_payloads or deal.id in agreed_orders:
                 continue
             for item in document_readiness(user_map.get(deal.shipper_id), user_map.get(deal.carrier_id), user_id)['missing_parties']:
                 if item not in missing:
@@ -712,7 +747,10 @@ async def export_deals(
         price = d.agreed_price or 0
         cur = d.currency or "GEL"
         document_state = _document_state(archives.get(d.id), user_map.get(d.shipper_id), user_map.get(d.carrier_id), user_id)
-        names = require_document_names(user_map.get(d.shipper_id), user_map.get(d.carrier_id), user_id) if format != 'json' and d.id not in archived_payloads else None
+        agreement = agreed_orders.get(d.id)
+        names = ({role: agreement['parties'][role]['legal_name_ka'] for role in ('shipper', 'carrier')}
+                 if agreement else (require_document_names(user_map.get(d.shipper_id), user_map.get(d.carrier_id), user_id)
+                 if format != 'json' and d.id not in archived_payloads else None))
         row = {
             "act_number":    d.act_number or _act_number(d.id),
             "date":          _fmt(d.completed_at or d.created_at),
@@ -738,6 +776,9 @@ async def export_deals(
         }
         if d.id in archived_payloads:
             row.update(archived_payloads[d.id]['accounting'])
+        elif agreement:
+            row.update(_act_payload(d, user_map.get(d.shipper_id), user_map.get(d.carrier_id),
+                load, offer, accepted_request, names, datetime.now(timezone.utc), agreement)['accounting'])
         price, cur = _D(str(row['amount'])), row['currency']
         rows.append(row)
         if cur == "GEL":

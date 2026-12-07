@@ -106,12 +106,18 @@ jobs:
         run: python -m pytest tests/test_document_requisites.py tests/test_document_requisites_schema.py -q
       - name: Issued act archive and guarded schema regressions
         run: python -m pytest tests/test_deal_act_archive.py tests/test_deal_act_archive_concurrency.py tests/test_act_archive_schema.py tests/test_document_routes.py -q
+      - name: Versioned agreements and guarded additive schema
+        run: |
+          python scripts/verify_legal_bundle.py
+          python -m pytest tests/test_legal_bundle_release.py tests/test_legal_workflow.py tests/test_legal_workflow_schema.py -q
       - name: JavaScript syntax
         run: |
           node --check api.js
           node --check frontend/api.js
           node --check main.js
           node --check frontend/main.js
+          node --check frontend/legal-workflow.js
+          node --check frontend/legal-pages.js
           node --check frontend/marketplace-intent.js
           node --check frontend/messages.js
           node --check frontend/locations.js
@@ -240,7 +246,7 @@ jobs:
 
   notification-browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 15
     env:
       CARRIER_BROWSER_NOTIFICATIONS: "1"
       CARRIER_BROWSER_PUBLICATION: "1"
@@ -274,6 +280,13 @@ jobs:
           CARRIER_ROLE_ARTIFACTS=artifacts/notifications/roles node tests/browser/transport_roles_journey.cjs
           CARRIER_DRIVER_ARTIFACTS=artifacts/notifications/driver node tests/browser/driver_journey.cjs
           python tests/browser/verify_completion_pdfs.py artifacts/notifications
+      - name: Verify bilateral legal order journey on a separate disposable fixture
+        run: |
+          mkdir -p artifacts/notifications/legal
+          CARRIER_BROWSER_LEGAL=1 CARRIER_BROWSER_PORT=8766 python tests/browser/carrier_profile_server.py > artifacts/notifications/legal/server.log 2>&1 &
+          legal_server_pid=$!
+          trap 'kill "$legal_server_pid" 2>/dev/null || true' EXIT
+          CARRIER_BROWSER_PORT=8766 CARRIER_LEGAL_ARTIFACTS=artifacts/notifications/legal node tests/browser/legal_workflow_journey.cjs
       - name: Upload browser screenshots and diagnostics
         if: always()
         uses: actions/upload-artifact@v4

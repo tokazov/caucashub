@@ -359,7 +359,7 @@ test('incoming/outgoing cargo responses and old completed deals expose only thei
   _deals:[{id:16,status:'completed',shipper_id:7,carrier_id:8,shipper:{id:7,name:'Owner'},carrier:{id:8,name:'Carrier'}}],
   renderDealCounterpartyContacts:()=>'',renderDealReviews:()=>'',renderDealDocumentState:()=>'',dealCanRate:()=>false});
  h.w.document.body.insertAdjacentHTML('beforeend','<div id="myLoadsList"></div><div id="myResponsesList"></div><div id="myDealsList"></div>');
- h.w.eval(slice('function platformChatButton(','function dealPhoneHref('));h.w.eval(slice('function dealViewerRole(','function renderDealDocumentState('));h.w.eval(slice('function renderCabDeals(','function showSection('));
+ h.w.eval(slice('function platformChatButton(','function dealPhoneHref('));h.w.eval(slice('function dealViewerRole(','function renderDealDocumentState('));h.w.eval(slice('function dealOrderPending(','function showSection('));
  h.w.renderCabLoads();h.w.renderCabResponses();h.w.renderCabDeals();
  assert.ok(h.w.document.querySelector('#myLoadsList [data-platform-chat-source="response_id"][data-platform-chat-id="12"]'));
  assert.ok(h.w.document.querySelector('#myResponsesList [data-platform-chat-source="response_id"][data-platform-chat-id="14"]'));
