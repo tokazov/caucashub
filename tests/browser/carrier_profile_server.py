@@ -186,7 +186,7 @@ import uvicorn
 
 from app.database import Base, engine
 from app.models.user import User
-from app.routers import auth, users
+from app.routers import auth, users, legal
 from app.services import telegram_notify
 if LEGAL_ENABLED:
     from app.services import legal_catalog
@@ -253,10 +253,8 @@ async def local_fixture_headers(request, call_next):
 # They use app.database.engine, which was forced to disposable SQLite above.
 app.include_router(auth.router, prefix="/api/auth")
 app.include_router(users.router, prefix="/api/users")
+app.include_router(legal.router)
 if LEGAL_ENABLED:
-    from app.routers import legal
-    app.include_router(legal.router)
-
     from typing import Literal
     from pydantic import BaseModel, ConfigDict, Field
     from app.database import AsyncSessionLocal
@@ -473,7 +471,7 @@ async def ready():
         "public_profile_test": PUBLIC_PROFILES_ENABLED,
         "document_test": DOCUMENTS_ENABLED,
         "legal_test": LEGAL_ENABLED,
-        "actual_legal_routers": LEGAL_ENABLED,
+        "actual_legal_routers": True,
         "mock_maps": MOCK_MAPS_ENABLED,
         "source_sha256": SOURCE_DIGESTS,
         "original_source_sha256": ORIGINAL_SOURCE_DIGESTS,
