@@ -97,6 +97,8 @@ async def create_transport_request(
 
     current_user = await lock_active_user(db, current_user.id, related_user_id=offer.user_id)
     require_business_role(current_user, "shipper")
+    from app.services.legal_workflow import require_platform_acceptance
+    await require_platform_acceptance(db, current_user.id)
     # Refresh after the SQLite writer lock too: source capacity/status may have
     # changed between the first read and acquiring that lock.
     await db.refresh(offer)
@@ -233,10 +235,13 @@ async def accept_transport_request(
     shipper = await db.get(User, req.user_id)
     if shipper is None or shipper.is_deleted or not shipper.is_active:
         raise HTTPException(400, "Грузовладелец недоступен")
+    from app.services.legal_workflow import selected_counterparty_requires_legal
+    legal_required = await selected_counterparty_requires_legal(db, current_user.id)
     req.status = "accepted"
     offer.status = "taken"
     from app.routers.deals import _act_number, _enqueue_deal_created
     deal = Deal(load_id=None, transport_offer_id=offer.id, transport_request_id=req.id,
+                legal_workflow_required=legal_required,
                 shipper_id=req.user_id, carrier_id=current_user.id, response_id=None,
                 status=DealStatus.confirmed, agreed_price=req.price or offer.price, currency="GEL")
     db.add(deal)

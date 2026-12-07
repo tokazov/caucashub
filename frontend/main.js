@@ -1492,6 +1492,7 @@ function doRespond(){
   const _tk = getToken ? getToken() : localStorage.getItem('ch_token');
   if(!user || !user.email || !_tk){ closeModal('cargoOverlay'); openAuth('login'); return; }
   if(typeof ensureActionRole==='function'&&!ensureActionRole('carrier'))return;
+  if(typeof window!=='undefined'&&window.CaucasLegal&&!window.CaucasLegal.allowAction())return;
   const _respondOwner=user,_respondToken=_tk;
   const _responseCurrent=()=>user===_respondOwner&&getToken()===_respondToken;
 
@@ -1528,6 +1529,7 @@ function doRespond(){
       body:JSON.stringify({price: _priceVal})
     }).then(async r=>{
       const data=await r.json().catch(()=>null);
+      if(_responseCurrent()&&!r.ok&&typeof window!=='undefined'&&window.CaucasLegal?.handleError?.(data?.detail)){btn.disabled=false;btn.textContent=(TRANSLATIONS[lang]||TRANSLATIONS.ru).btn_respond_back||'Предложить перевозку';return;}
       if(!_responseCurrent())return;
       if(r.status===403){
         btn.textContent=(TRANSLATIONS[lang]||TRANSLATIONS.ru).btn_respond_back||'Откликнуться';btn.disabled=false;
@@ -1648,6 +1650,8 @@ function addToOrders(serverResponseId,cargoData=null){
 }
 
 async function acceptResponse(loadId, respId){
+  var legalResponseOwner=typeof user==='undefined'?null:user;
+  if(typeof window!=='undefined'&&window.CaucasLegal&&!window.CaucasLegal.allowAction())return;
   var tk = getToken ? getToken() : localStorage.getItem('ch_token');
   if(!tk){ showToastWarn((TRANSLATIONS[lang]||TRANSLATIONS['ru']).warn_login||'⚠️ Войдите в аккаунт'); return; }
   try {
@@ -1660,6 +1664,8 @@ async function acceptResponse(loadId, respId){
     // carrier_name/carrier_phone are NOT in this response (ADR-013)
     // They are visible to shipper via GET /api/deals/my after deal created
     let _ad = null; try { _ad = await _accR.json(); } catch(e){}
+    if((typeof user==='undefined'?null:user)!==legalResponseOwner||getToken()!==tk)return;
+    if(!_accR.ok&&typeof window!=='undefined'&&window.CaucasLegal?.handleError?.(_ad?.detail))return;
 
     // CONTRACT-3 б): navigate ONLY on success (2xx). On 4xx/5xx — stay, show error.
     if (!_accR.ok) {
@@ -2266,18 +2272,25 @@ async function doRegister(){
   if(tonnage===undefined) return;
 
   const btn=document.querySelector('#formRegister .btn-primary');
+  if(btn)btn.disabled=true;
+  const legalRegistrationOwner=user,legalRegistrationToken=getToken();
+  let legalAcceptance;
+  try{if(typeof window!=='undefined'&&window.CaucasLegal)legalAcceptance=await window.CaucasLegal.registrationAcceptance();}
+  catch(error){if(btn)btn.disabled=false;showToastWarn(error.message);return;}
+  if(user!==legalRegistrationOwner||getToken()!==legalRegistrationToken){if(btn)btn.disabled=false;return;}
   if(btn){btn.textContent=(TRANSLATIONS[lang]||TRANSLATIONS['ru']).lbl_creating||'Создаём...';btn.disabled=true;}
 
   let userData={name,email,phone,role,inn,orgType,city,truckType,tonnage};
 
   if(typeof CaucasAPI!=='undefined'){
-    const r=await CaucasAPI.register({email,password:pass,name,phone,role,inn,orgType,city,truckType,tonnage});
+    const r=await CaucasAPI.register({email,password:pass,name,phone,role,inn,orgType,city,truckType,tonnage,legalAcceptance});
     if(r.ok){
       userData={...userData,userId:r.user_id,token:r.token};
       applyCarrierProfileDefaults(r,userData);
       currentUserId=r.user_id; // обновляем сразу
     } else {
       if(btn){btn.textContent=(TRANSLATIONS[lang]||TRANSLATIONS['ru']).btn_register_submit||'Создать аккаунт';btn.disabled=false;}
+      if(typeof window!=='undefined'&&window.CaucasLegal?.handleError?.(r.error)){return;}
       if(r.status===0){
         // Нет связи с сервером — показываем понятную ошибку
         const errEl=document.getElementById('regErrorMsg');
@@ -2358,6 +2371,7 @@ function resetCabinetState(clearDraft=false){
   if(typeof resetTransportBumpState==='function')resetTransportBumpState();
   if(typeof window!=='undefined')window.CaucasMessages?.reset?.();
   if(typeof window!=='undefined')window.CaucasMarketplace?.reset?.();
+  if(typeof window!=='undefined')window.CaucasLegal?.reset?.();
   if(typeof resetTransportAcceptState==='function')resetTransportAcceptState();
   if(typeof invalidateLoadEditor==='function')invalidateLoadEditor();
   window._loadsSyncSequence=(window._loadsSyncSequence||0)+1;
@@ -2424,6 +2438,7 @@ function showUserState(){
   if(typeof startNotificationPolling==='function')startNotificationPolling();
   if(typeof window!=='undefined')window.CaucasMessages?.start?.();
   if(typeof window!=='undefined')window.CaucasMarketplace?.sync?.();
+  if(typeof window!=='undefined')window.CaucasLegal?.start?.();
   const od=document.getElementById('onlineDot');if(od)od.style.display='inline-block';
 }
 function doLogout(){
@@ -2541,6 +2556,7 @@ async function doPostLoad(){
     showToastWarn(T.warn_login||'Войдите в аккаунт');openAuth('login');return;
   }
   if(typeof ensureActionRole==='function'&&!ensureActionRole('shipper'))return;
+  if(typeof window!=='undefined'&&window.CaucasLegal&&!window.CaucasLegal.allowAction())return;
   if(typeof CaucasAPI==='undefined'){
     showToastWarn(T.warn_network||'Нет связи с сервером');return;
   }
@@ -2612,6 +2628,7 @@ async function doPostLoad(){
     const r=await CaucasAPI.createLoad(newLoad,_postLoadIdempotencyKey);
     if(!current())return;
     if(!r?.ok || !r.load?.serverId){
+      if(typeof window!=='undefined'&&window.CaucasLegal?.handleError?.(r?.detail))return;
       if(r?.error==='session_expired'){
         if(typeof setToken==='function') setToken(null);
         showToastWarn(T.warn_login||'Войдите в аккаунт');openAuth('login');
@@ -2672,10 +2689,12 @@ function getDealStatus() {
 const DEAL_STATUS = new Proxy({}, { get: (_, key) => getDealStatus()[key] });
 
 function renderDealCard(d){
-  const st = DEAL_STATUS[d.status] || DEAL_STATUS.confirmed;
+  const pendingOrder=dealOrderPending(d);
+  const st = pendingOrder&&d.status==='confirmed'?{label:dealCounterpartySelectedLabel(),color:'#946415',border:'#d69c28'}:DEAL_STATUS[d.status] || DEAL_STATUS.confirmed;
   const isShipper = user && d.shipper_id === user.userId;
   const isCarrier = user && d.carrier_id === user.userId;
-  const price = d.agreed_price ? `${d.currency==='GEL'?'₾':'$'}${Number(d.agreed_price).toLocaleString()}` : '—';
+  const basePrice = d.agreed_price ? `${d.currency==='GEL'?'₾':'$'}${Number(d.agreed_price).toLocaleString()}` : '—';
+  const price=(pendingOrder?dealProposalLabel()+': ':'')+basePrice;
 
   // Кнопки действий в зависимости от статуса и роли
   let actions = '';
@@ -2824,15 +2843,19 @@ async function loadDeals(){
 }
 
 async function dealAction(dealId, status){
-  if(!getToken()) return;
+  var legalStatusOwner=typeof user==='undefined'?null:user,legalStatusToken=getToken();
+  if(!legalStatusToken) return;
   try{
     const r = await fetch(`https://api-production-f3ea.up.railway.app/api/deals/${dealId}/status`, {
       method:'POST',
       headers:{'Authorization':'Bearer '+getToken(),'Content-Type':'application/json'},
       body: JSON.stringify({status})
     });
+    if((typeof user==='undefined'?null:user)!==legalStatusOwner||getToken()!==legalStatusToken)return;
+    if(!r.ok){var failure=await r.json().catch(()=>null);if((typeof user==='undefined'?null:user)!==legalStatusOwner||getToken()!==legalStatusToken)return;if(typeof window!=='undefined'&&window.CaucasLegal?.handleError?.(failure?.detail,dealId))return;}
     if(r.ok){
       const d = await r.json();
+      if((typeof user==='undefined'?null:user)!==legalStatusOwner||getToken()!==legalStatusToken)return;
       const idx = _deals.findIndex(x=>x.id===dealId);
       if(idx>-1) Object.assign(_deals[idx], d);
       _renderOrders();
@@ -2857,6 +2880,7 @@ async function confirmDelivery(dealId){
     });
     let d = null; try{ d = await r.json(); }catch(e){}
     if(!current()) return;
+    if(!r.ok&&typeof window!=='undefined'&&window.CaucasLegal?.handleError?.(d?.detail,dealId))return;
     if(r.ok && d){
       const idx = _deals.findIndex(x=>x.id===dealId);
       if(idx>-1) _deals[idx] = Object.assign({}, _deals[idx], d);
@@ -3625,6 +3649,13 @@ function renderDealCounterpartyContacts(deal){
   return links.length?'<span class="cab-deal-contact">'+esc(label)+': '+links.join(' · ')+'</span>':'';
 }
 
+function dealOrderPending(deal){
+  const agreement=deal&&deal.order_agreement;
+  return !!deal&&(agreement?.required===true||deal.legal_workflow_required===true)&&agreement?.status!=='confirmed';
+}
+function dealCounterpartySelectedLabel(){return lang==='ge'?'კონტრაგენტი არჩეულია':'Контрагент выбран';}
+function dealProposalLabel(){return lang==='ge'?'შეთავაზება':'Предложение';}
+
 function renderCabDeals(){
  var el = document.getElementById('myDealsList');
  if(!el) return;
@@ -3651,14 +3682,15 @@ function renderCabDeals(){
  };
  var tk = getToken ? getToken() : localStorage.getItem('ch_token');
  el.innerHTML = _deals.map(function(d){
- var st = ST[d.status] || {l:d.status,cls:'pending'};
+ var pendingOrder=dealOrderPending(d);
+ var st = pendingOrder&&d.status==='confirmed'?{l:dealCounterpartySelectedLabel(),cls:'pending'}:ST[d.status] || {l:d.status,cls:'pending'};
  var carrier = d.carrier_name || (d.carrier && d.carrier.name) || '';
  var shipper = d.shipper_name || (d.shipper && d.shipper.name) || '';
  return '<div class="cab-deal-card">'
  + '<div class="cab-deal-header">'
  + '<div><div class="cab-deal-num">' + esc(d.deal_number||'#'+d.id) + '</div>'
  + '<div class="cab-deal-route">' + esc(typeof translateCity==='function'?translateCity(d.load_from||'?'):d.load_from||'?') + ' → ' + esc(typeof translateCity==='function'?translateCity(d.load_to||'?'):d.load_to||'?') + '</div></div>'
- + '<div style="text-align:right"><div class="cab-deal-price">₾' + (d.price||d.agreed_price||0).toLocaleString() + '</div>'
+ + '<div style="text-align:right"><div class="cab-deal-price">' + (pendingOrder?dealProposalLabel()+': ':'')+'₾' + (d.price||d.agreed_price||0).toLocaleString() + '</div>'
  + '<span class="cab-status-badge ' + st.cls + '">' + st.l + '</span></div>'
  + '</div>'
  + '<div class="cab-deal-meta">'
@@ -3670,6 +3702,7 @@ function renderCabDeals(){
  + '</div>'
  + '<div class="cab-deal-actions">'
  + (dealViewerRole(d)&&typeof platformChatButton==='function'?platformChatButton('deal_id',d.id):'')
+ + (dealViewerRole(d)&&typeof window!=='undefined'&&window.CaucasLegal?window.CaucasLegal.orderButton(d.id,d.order_agreement):'')
  + (dealViewerRole(d) ? ((d.status==='completed'||d.status==='rated') ? '<button type="button" onclick="downloadDealAct(' + Number(d.id) + ',null,this)" class="cab-btn pdf" style="display:inline-block;padding:7px 14px;font-size:12px">📄 ' + (_tr.btn_download_act||'Скачать акт PDF') + '</button>' : '<span style="font-size:12px;color:#888">'+(lang==='ge'?'აქტი ხელმისაწვდომი იქნება ორივე მხარის დადასტურების შემდეგ':'Акт доступен после подтверждения обеих сторон')+'</span>') : '')
  + ((d.status === 'confirmed' || d.status === 'loading' || d.status === 'in_transit' || d.status === 'delivered') && dealViewerRole(d)
  ? (function(){
@@ -4078,7 +4111,7 @@ const TRANSLATIONS = {
     contacts_locked: 'Контакты доступны от',
     details_link: 'Подробнее →',
     rules_title: '📋 Правила использования',
-    rules_updated: 'Последнее обновление: апрель 2026',
+    rules_updated: 'Информационная редакция: декабрь 2026',
     rules_close: 'Понятно',
     rules_h1: '1. Общие положения',
     rules_h2: '2. Ответственность платформы',
@@ -4088,22 +4121,22 @@ const TRANSLATIONS = {
     rules_h6: '6. Разрешение споров',
     rules_h7: '7. Конфиденциальность',
     rules_h8: '8. Изменение правил',
-    rules_p1: 'CaucasHub.ge — информационная платформа (биржа), которая соединяет грузовладельцев и перевозчиков. Платформа не является стороной договора перевозки — договор заключается напрямую между пользователями. Регистрация означает согласие с настоящими правилами.',
-    rules_p2: 'CaucasHub не несёт ответственности за сохранность груза, сроки доставки и качество перевозки. Платформа не гарантирует достоверность данных, указанных пользователями. CaucasHub не является экспедитором, перевозчиком или страховщиком.',
+    rules_p1: 'CaucasHub.ge — информационная платформа для поиска грузов и перевозчиков. Условия конкретной перевозки согласуются между заказчиком и перевозчиком. Принятие правил платформы отдельно от согласования заказа и не подтверждает выполнение перевозки.',
+    rules_p2: 'Каждая сторона отвечает за собственные действия и обязательства. Платформа отвечает за свою работу в объёме, предусмотренном применимым законодательством. Размещение предложения пользователя само по себе не означает гарантию платформы. Эти правила не исключают обязательные права пользователей и потребителей или ответственность, которую закон не позволяет ограничить.',
     rules_p3_1: 'Предоставлять достоверную информацию о грузе (вес, габариты, характер)',
     rules_p3_2: 'Своевременно оплачивать услуги перевозчика согласно договорённости',
     rules_p3_3: 'Обеспечить надлежащую упаковку груза',
     rules_p3_4: 'Не размещать заведомо ложные объявления',
-    rules_p4_1: 'Иметь действующие документы (лицензия, техосмотр, страховка)',
+    rules_p4_1: 'Иметь документы и разрешения, необходимые для соответствующего вида перевозки',
     rules_p4_2: 'Принимать груз только при наличии надлежащих документов',
     rules_p4_3: 'Соблюдать сроки доставки и условия договора',
     rules_p4_4: 'Немедленно уведомлять грузовладельца о форс-мажоре',
     rules_p5: 'Запрещено размещать: наркотики, оружие, взрывчатые вещества, незадекларированные товары, а также любые грузы, перевозка которых нарушает законодательство Грузии или страны назначения.',
-    rules_p6: 'Споры между пользователями решаются самостоятельно путём переговоров. При невозможности урегулирования — в суде по законодательству Грузии. CaucasHub вправе заблокировать пользователя при нарушении правил без предупреждения.',
+    rules_p6: 'Стороны могут обсуждать разногласия напрямую и сообщать поддержке о нарушениях на платформе. Обращение в поддержку не ограничивает право обратиться в компетентный орган или суд. Платформа рассматривает сообщения о нарушениях в пределах своей роли и не заменяет суд или государственный орган.',
     rules_p7: 'Публичный профиль не содержит контактов и реквизитов для актов. Выданные акты с реквизитами доступны только участникам соответствующей сделки и сохраняются после изменения или удаления профиля.',
     delete_retention_hint: 'Удаление необратимо. Активные грузы будут отменены. Профиль будет обезличен; выданные акты с реквизитами сохранятся у участников сделок.',
     delete_retention_history: 'Профиль будет обезличен. Выданные акты с реквизитами останутся в истории у участников сделок',
-    rules_p8: 'CaucasHub оставляет за собой право изменять правила. Продолжение использования платформы после изменений означает согласие с новой редакцией.',
+    rules_p8: 'Изменения условий предназначены для будущих действий. О существенных изменениях пользователям сообщается до их применения; отдельное явное подтверждение запрашивается, когда оно необходимо. Новая редакция не переписывает уже сохранённые условия заказа и подтверждения сторон.',
     rules_contact: 'По вопросам: caucashub.ge · @caucashub_bot',
     footer_slogan: 'Биржа грузов и транспорта',
     footer_rules: '📋 Правила и ответственность',
@@ -4782,7 +4815,7 @@ const TRANSLATIONS = {
     contacts_locked: 'კონტაქტები ხელმისაწვდომია',
     details_link: 'დეტალურად →',
     rules_title: '📋 გამოყენების წესები',
-    rules_updated: 'ბოლო განახლება: აპრილი 2026',
+    rules_updated: 'საინფორმაციო რედაქცია: დეკემბერი 2026',
     rules_close: 'გასაგებია',
     rules_h1: '1. ზოგადი დებულებები',
     rules_h2: '2. პლატფორმის პასუხისმგებლობა',
@@ -4792,22 +4825,22 @@ const TRANSLATIONS = {
     rules_h6: '6. დავების გადაწყვეტა',
     rules_h7: '7. კონფიდენციალობა',
     rules_h8: '8. წესების ცვლილება',
-    rules_p1: 'CaucasHub.ge — საინფორმაციო პლატფორმა (ბირჟა), რომელიც აერთიანებს ტვირთის მფლობელებს და გადამზიდველებს. პლატფორმა არ არის სატრანსპორტო ხელშეკრულების მხარე — ხელშეკრულება იდება პირდაპირ მომხმარებლებს შორის. რეგისტრაცია ნიშნავს ამ წესებზე თანხმობას.',
-    rules_p2: 'CaucasHub არ აგებს პასუხს ტვირთის უსაფრთხოებაზე, მიწოდების ვადებზე და გადაზიდვის ხარისხზე. პლატფორმა არ იძლევა გარანტიას მომხმარებლების მიერ მითითებული მონაცემების სიზუსტეზე. CaucasHub არ არის ექსპედიტორი, გადამზიდველი ან დამზღვეველი.',
+    rules_p1: 'CaucasHub.ge არის ტვირთებისა და გადამზიდავების საძიებო საინფორმაციო პლატფორმა. კონკრეტული გადაზიდვის პირობებს დამკვეთი და გადამზიდავი ათანხმებენ. პლატფორმის წესების მიღება შეკვეთის შეთანხმებისგან ცალკე მოქმედებაა და არ ადასტურებს გადაზიდვის შესრულებას.',
+    rules_p2: 'თითოეული მხარე პასუხისმგებელია საკუთარ მოქმედებებსა და ვალდებულებებზე. პლატფორმა საკუთარ საქმიანობაზე პასუხს აგებს მოქმედი კანონმდებლობით განსაზღვრულ ფარგლებში. მომხმარებლის შეთავაზების განთავსება თავისთავად პლატფორმის გარანტიას არ ნიშნავს. ეს წესები არ გამორიცხავს მომხმარებელთა სავალდებულო უფლებებს ან პასუხისმგებლობას, რომლის შეზღუდვაც კანონით დაუშვებელია.',
     rules_p3_1: 'ტვირთის შესახებ სარწმუნო ინფორმაციის მიწოდება (წონა, გაბარიტები, ხასიათი)',
     rules_p3_2: 'გადამზიდველის მომსახურების დროული გადახდა შეთანხმების შესაბამისად',
     rules_p3_3: 'ტვირთის სათანადო შეფუთვის უზრუნველყოფა',
     rules_p3_4: 'შეგნებულად მცდარი განცხადებების განთავსების აკრძალვა',
-    rules_p4_1: 'მოქმედი დოკუმენტების ქონა (ლიცენზია, ტექდათვალიერება, დაზღვევა)',
+    rules_p4_1: 'გქონდეთ შესაბამისი გადაზიდვისთვის საჭირო დოკუმენტები და ნებართვები',
     rules_p4_2: 'ტვირთის მიღება მხოლოდ სათანადო დოკუმენტების არსებობის შემთხვევაში',
     rules_p4_3: 'მიწოდების ვადების და ხელშეკრულების პირობების დაცვა',
     rules_p4_4: 'ტვირთის მფლობელის დაუყოვნებელი შეტყობინება ფორს-მაჟორის შემთხვევაში',
     rules_p5: 'აკრძალულია განთავსება: ნარკოტიკები, იარაღი, ფეთქებადი ნივთიერებები, გაუფორმებელი საქონელი, ასევე ნებისმიერი ტვირთი, რომლის გადაზიდვა არღვევს საქართველოს ან დანიშნულების ქვეყნის კანონმდებლობას.',
-    rules_p6: 'მომხმარებლებს შორის დავები წყდება დამოუკიდებლად მოლაპარაკების გზით. მოგვარების შეუძლებლობის შემთხვევაში — საქართველოს კანონმდებლობის შესაბამის სასამართლოში. CaucasHub უფლებამოსილია წინასწარ გაფრთხილების გარეშე დაბლოკოს მომხმარებელი წესების დარღვევის შემთხვევაში.',
+    rules_p6: 'მხარეებს შეუძლიათ უთანხმოების პირდაპირ განხილვა და პლატფორმაზე დარღვევის შესახებ მხარდაჭერისთვის შეტყობინება. მხარდაჭერისთვის მიმართვა არ ზღუდავს კომპეტენტური ორგანოსთვის ან სასამართლოსთვის მიმართვის უფლებას. პლატფორმა დარღვევის შეტყობინებებს საკუთარი როლის ფარგლებში განიხილავს და არ ცვლის სასამართლოს ან სახელმწიფო ორგანოს.',
     rules_p7: 'საჯარო პროფილში არ ჩანს კონტაქტები ან აქტისთვის საჭირო რეკვიზიტები. გაცემული აქტები რეკვიზიტებით ხელმისაწვდომია მხოლოდ შესაბამისი გარიგების მონაწილეებისთვის და პროფილის შეცვლის ან წაშლის შემდეგაც ინახება.',
     delete_retention_hint: 'წაშლა შეუქცევადია. აქტიური ტვირთები გაუქმდება. პროფილი ანონიმური გახდება; გაცემული აქტები რეკვიზიტებით გარიგების მონაწილეებს შეუნარჩუნდებათ.',
     delete_retention_history: 'პროფილი ანონიმური გახდება. უკვე გაცემული აქტები რეკვიზიტებით გარიგების მონაწილეების ისტორიაში დარჩება',
-    rules_p8: 'CaucasHub იტოვებს წესების შეცვლის უფლებას. პლატფორმის გამოყენების გაგრძელება ცვლილებების შემდეგ ნიშნავს ახალ რედაქციაზე თანხმობას.',
+    rules_p8: 'პირობების ცვლილებები მომავალ მოქმედებებს ეხება. მნიშვნელოვანი ცვლილებების შესახებ მომხმარებელს ეცნობება მათ გამოყენებამდე; საჭიროების შემთხვევაში მოითხოვება ცალკე მკაფიო დადასტურება. ახალი რედაქცია არ ცვლის უკვე შენახულ შეკვეთის პირობებსა და მხარეთა დადასტურებებს.',
     rules_contact: 'კითხვებისთვის: caucashub.ge · @caucashub_bot',
     footer_slogan: 'ტვირთებისა და ტრანსპორტის ბირჟა',
     footer_rules: '📋 წესები და პასუხისმგებლობა',
@@ -5289,6 +5322,7 @@ function setLang(l, btn) {
   if(typeof renderRoleIntent==='function')renderRoleIntent();
   if(typeof window!=='undefined')window.CaucasMessages?.refreshLanguage?.();
   if(typeof window!=='undefined')window.CaucasMarketplace?.refreshLanguage?.();
+  if(typeof window!=='undefined')window.CaucasLegal?.refreshLanguage?.();
   if(typeof refreshDocumentNameLanguage==='function')refreshDocumentNameLanguage();
   refreshOpenCargoAddresses();
   console.log('[T] applyLang done:', (performance.now()-_t0).toFixed(0)+'ms');
@@ -6801,7 +6835,8 @@ function renderDeals(){
   }
   el.innerHTML='';
   dealsData.forEach(function(deal){
-    const st=DEAL_STATUS_MAP[deal.status]||{label:deal.status,color:'#555',bg:'#f0f2f5'};
+    const pendingOrder=dealOrderPending(deal);
+    const st=pendingOrder&&deal.status==='confirmed'?{label:dealCounterpartySelectedLabel(),color:'#946415',bg:'#fff5d9'}:DEAL_STATUS_MAP[deal.status]||{label:deal.status,color:'#555',bg:'#f0f2f5'};
     const next=DEAL_NEXT_MAP[deal.status];
     const uid=currentUserId;
     const iS=uid&&deal.shipper&&deal.shipper.id==uid;
@@ -6815,13 +6850,14 @@ function renderDeals(){
       +'<span style="background:'+st.bg+';color:'+st.color+';padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700">'+st.label+'</span></div>'
       +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;font-size:13px">'
       +'<div><span style="color:#aaa">'+((TRANSLATIONS[lang]||TRANSLATIONS['ru']).cargo_label||'Груз')+': </span>'+((deal.load_kg||0)).toLocaleString()+' '+((TRANSLATIONS[lang]||TRANSLATIONS['ru']).unit_kg||'кг')+'</div>'
-      +'<div><span style="color:#aaa">'+((TRANSLATIONS[lang]||TRANSLATIONS['ru']).label_sum||'Сумма')+': </span><strong>'+(deal.currency||"₾")+((deal.price||0)).toLocaleString()+'</strong></div>'
+      +'<div><span style="color:#aaa">'+(pendingOrder?dealProposalLabel():((TRANSLATIONS[lang]||TRANSLATIONS['ru']).label_sum||'Сумма'))+': </span><strong>'+(deal.currency||"₾")+((deal.price||0)).toLocaleString()+'</strong></div>'
       +'<div><span style="color:#aaa">'+((TRANSLATIONS[lang]||TRANSLATIONS['ru']).sig_shipper||'Отправитель')+': </span>'+publicUserName(deal.shipper&&deal.shipper.name||'—',deal.shipper_id??deal.shipper?.id)+'</div>'
       +'<div><span style="color:#aaa">'+((TRANSLATIONS[lang]||TRANSLATIONS['ru']).sig_carrier||'Перевозчик')+': </span>'+publicUserName(deal.carrier&&deal.carrier.name||'—',deal.carrier_id??deal.carrier?.id)+'</div></div>'
       +'<div id="deal-btns-'+deal.id+'" style="display:flex;gap:8px;flex-wrap:wrap"></div>'+renderDealDocumentState(deal);
     el.appendChild(card);
     const btns=document.getElementById('deal-btns-'+deal.id);
     if(dealViewerRole(deal)&&typeof platformChatButton==='function')btns.insertAdjacentHTML('beforeend',platformChatButton('deal_id',deal.id));
+    if(dealViewerRole(deal)&&typeof window!=='undefined'&&window.CaucasLegal)btns.insertAdjacentHTML('beforeend',window.CaucasLegal.orderButton(deal.id,deal.order_agreement));
     if(next && deal.status !== 'in_transit'){const b=document.createElement('button');b.textContent='→ '+(DEAL_STATUS_MAP[next]&&DEAL_STATUS_MAP[next].label||next);b.style.cssText='background:#1a1a2e;color:#fff;border:none;padding:8px 14px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer';b.onclick=function(){updateDealStatus(deal.id,next);};btns.appendChild(b);} if(deal.status==='in_transit'){const isCa=currentUserId&&deal.carrier&&deal.carrier.id==currentUserId;if(isCa){const b=document.createElement('button');b.textContent='🏁 Груз доставлен';b.style.cssText='background:#f7b731;color:#1a1a2e;border:none;padding:8px 14px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer';b.onclick=function(){updateDealStatus(deal.id,'delivered');};btns.appendChild(b);}}
     if(deal.status==='delivered'&&!myConf){const b=document.createElement('button');b.textContent='✅ Подтвердить получение';b.style.cssText='background:#2ecc71;color:#fff;border:none;padding:8px 14px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer';b.onclick=function(){confirmDeal(deal.id);};btns.appendChild(b);}
     if(deal.status==='completed'){const b=document.createElement('button');b.textContent=(TRANSLATIONS[lang]||TRANSLATIONS['ru']).btn_rate||'⭐ Оценить';b.style.cssText='background:#f7b731;color:#1a1a2e;border:none;padding:8px 14px;border-radius:8px;font-size:13px;cursor:pointer';b.onclick=function(){rateDealDialog(deal.id,deal.deal_number||'');};btns.appendChild(b);}
@@ -6857,6 +6893,7 @@ async function _downloadDealDocument(path,filename,mime,trigger){
     if(!current())return false;
     if(!response.ok){
       const data=await response.json().catch(()=>null);if(!current())return false;
+      if(typeof window!=='undefined'&&window.CaucasLegal?.handleError?.(data?.detail))return false;
       if(response.status===409&&data?.detail?.code==='document_requisites_required'){showDocumentRequisitesRequired(data.detail);return false;}
       if(data?.detail?.code==='document_archive_unavailable'){showToastWarn(lang==='ge'?'შენახული აქტი მიუწვდომელია. დაუკავშირდით მხარდაჭერას.':'Сохранённый акт недоступен. Обратитесь в поддержку.');return false;}
       showToastWarn(response.status===401?(lang==='ge'?'სესია დასრულდა. ხელახლა შედით ანგარიშში':'Сессия истекла. Войдите повторно'):response.status===403?(lang==='ge'?'ამ დოკუმენტზე წვდომა არ გაქვთ':'Нет доступа к этому документу'):(lang==='ge'?'დოკუმენტი ვერ ჩამოიტვირთა. სცადეთ ხელახლა':'Не удалось скачать документ. Попробуйте ещё раз'));return false;
@@ -7978,6 +8015,7 @@ window.submitTransportRequest = async function() {
   if(!tk) { openAuth('login'); return; }
   if(typeof ensureActionRole==='function'&&!ensureActionRole('shipper'))return;
   if(typeof window!=='undefined'&&window.CaucasMarketplace&&!window.CaucasMarketplace.allowTransportRequest(_currentTransportOfferId))return;
+  if(typeof window!=='undefined'&&window.CaucasLegal&&!window.CaucasLegal.allowAction())return;
   var owner=user,epoch=_transportRequestEpoch,offerId=_currentTransportOfferId;
   var current=()=>user===owner&&getToken()===tk&&_transportRequestEpoch===epoch&&_currentTransportOfferId===offerId;
   var desc   = String(document.getElementById('trDesc')?.value||'').trim();
@@ -8010,6 +8048,7 @@ window.submitTransportRequest = async function() {
     });
     var d = await r.json();
     if(!current())return;
+    if(!r.ok&&typeof window!=='undefined'&&window.CaucasLegal?.handleError?.(d?.detail))return;
     if(r.status===403&&d?.detail?.code==='shipper_role_required'){if(typeof ensureActionRole==='function')ensureActionRole('shipper',true);return;}
     if(r.ok && d.ok && d.request?.id) {
       closeModal('transportRequestOverlay');
@@ -8233,6 +8272,7 @@ window.submitTransportOffer = async function() {
   if(_transportOfferSubmitting) return;
   var editor=_editingTransportOffer,values=transportOfferFormValues();
   if(!editor&&typeof ensureActionRole==='function'&&!ensureActionRole('carrier'))return;
+  if(!editor&&typeof window!=='undefined'&&window.CaucasLegal&&!window.CaucasLegal.allowAction())return;
   var submitButton=document.querySelector('#postTransportOverlay .btn-primary');
   if(submitButton?.disabled) return;
   var from     = (document.getElementById('ptFrom')      || {}).value || '';
@@ -8322,6 +8362,7 @@ window.submitTransportOffer = async function() {
     });
     var d = await r.json().catch(function(){ return {}; });
     if(!current())return;
+    if(!r.ok&&typeof window!=='undefined'&&window.CaucasLegal?.handleError?.(d?.detail))return;
     // SILENT-2: handle specific error codes
     if(r.status === 401){
       showToastWarn('⚠️ ' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).warn_login||'Войдите в аккаунт'));
@@ -8514,6 +8555,7 @@ function renderIncomingTransportRequests(requests) {
 }
 
 window.acceptTransportReq = async function(reqId) {
+  if(typeof window!=='undefined'&&window.CaucasLegal&&!window.CaucasLegal.allowAction())return;
   var tk = typeof getToken === 'function' ? getToken() : null;
   var id=Number(reqId),owner=user,epoch=_transportAcceptEpoch;
   if(!Number.isSafeInteger(id)||id<=0)return;
@@ -8540,6 +8582,7 @@ window.acceptTransportReq = async function(reqId) {
     var r=result.response,d=result.data;
     if(!current()) return;
     if(!r.ok){
+      if(typeof window!=='undefined'&&window.CaucasLegal?.handleError?.(d?.detail))return;
       var key=r.status===401?'transport_req_accept_auth':r.status===403?'transport_req_accept_forbidden':r.status===404?'transport_req_accept_missing':r.status===400||r.status===409?'transport_req_accept_conflict':r.status===429?'transport_req_accept_rate':'transport_req_accept_error';
       transportAcceptFeedback(id,key);return;
     }
@@ -8951,6 +8994,8 @@ window.openPromoteModal = function(loadId) {
           body: JSON.stringify({type: payType, payload: {load_id: parseInt(loadId)}})
         });
         var d = await r.json();
+        if(getToken()!==tk)return;
+        if(!r.ok&&typeof window!=='undefined'&&window.CaucasLegal?.handleError?.(d?.detail))return;
         if(d.enabled === false) { _showPaymentsDisabledToast(); return; }
         paymentId = d.payment_id;
         if(paymentId) localStorage.setItem('pending_payment_' + paymentId, JSON.stringify({type:payType, load_id:loadId, created:Date.now()}));
@@ -8984,6 +9029,8 @@ window.openPlanPayment = async function(planType) {
       body: JSON.stringify({type: planType, payload: {}})
     });
     var d = await r.json();
+    if(getToken()!==tk)return;
+    if(!r.ok&&typeof window!=='undefined'&&window.CaucasLegal?.handleError?.(d?.detail))return;
     if(d.enabled === false) { _showPaymentsDisabledToast(); return; }
     paymentId = d.payment_id;
     if(paymentId) localStorage.setItem('pending_payment_' + paymentId, JSON.stringify({type:planType, created:Date.now()}));

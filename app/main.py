@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.routers import (loads, trucks, auth, ai, users, deals, responses,
                          tg_bot, cities, dictionaries, stats, subscriptions,
                          transport, transport_requests, transport_subscriptions,
-                         payments, ads, admin, locations, conversations)
+                         payments, ads, admin, locations, conversations, legal)
 from app.database import engine
 from app.models import user, load, truck, response, deal, city, status_change, payment, ad  # noqa — регистрируем модели
 from contextlib import asynccontextmanager
@@ -166,6 +166,7 @@ app.include_router(subscriptions.router, tags=["subscriptions"])
 app.include_router(transport.router)
 app.include_router(transport_requests.router)
 app.include_router(conversations.router)
+app.include_router(legal.router)
 app.include_router(transport_subscriptions.router)
 app.include_router(payments.router)
 app.include_router(ads.router)

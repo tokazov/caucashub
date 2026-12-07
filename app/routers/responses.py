@@ -61,6 +61,8 @@ async def _respond_to_load_impl(load_id, data, request, db, current_user):
         raise HTTPException(status_code=404, detail="Load not found")
     current_user = await lock_active_user(db, current_user.id, related_user_id=load.user_id)
     require_business_role(current_user, "carrier")
+    from app.services.legal_workflow import require_platform_acceptance
+    await require_platform_acceptance(db, current_user.id)
     await db.refresh(load)
     # ADR-012: демо-грузы не принимают реальные отклики
     if getattr(load, 'is_demo', False):
@@ -264,6 +266,9 @@ async def accept_response(
     if carrier is None or carrier.is_deleted or not carrier.is_active:
         raise HTTPException(400, "Перевозчик недоступен")
 
+    from app.services.legal_workflow import selected_counterparty_requires_legal
+    legal_required = await selected_counterparty_requires_legal(db, current_user.id)
+
     deal_rate = await get_usd_gel_rate()
     agreed_gel = resp.price_gel or load.price_gel
     agreed_usd = resp.price_usd or load.price_usd
@@ -285,6 +290,7 @@ async def accept_response(
         await _enqueue_response_rejected(db, other, load, current_user.id)
 
     deal = Deal(load_id=load.id, response_id=resp.id, shipper_id=current_user.id,
+                legal_workflow_required=legal_required,
                 carrier_id=resp.user_id, status=DealStatus.confirmed,
                 agreed_price=agreed_gel or 0, currency="GEL",
                 exchange_rate_snapshot=deal_rate, final_price_gel=agreed_gel,

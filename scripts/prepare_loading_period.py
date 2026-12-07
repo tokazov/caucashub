@@ -259,9 +259,19 @@ async def prepare_schema(engine, *, verify_application=False, bootstrap_empty=Fa
             source_result = await connection.run_sync(prepare_transport_deal_source)
             await connection.run_sync(prepare_platform_messages)
             await connection.run_sync(prepare_transport_bump)
+            await connection.run_sync(prepare_legal_workflow)
             from app.services.schema_readiness import verify_connection
             await connection.run_sync(verify_connection)
     return source_result
+
+
+def prepare_legal_workflow(connection):
+    path = Path(__file__).resolve().parents[1] / 'alembic/versions/033_legal_workflow.py'
+    spec = importlib.util.spec_from_file_location('legal_workflow_release_migration', path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    migration.op = Operations(MigrationContext.configure(connection))
+    return migration.upgrade()
 
 
 def prepare_transport_bump(connection):

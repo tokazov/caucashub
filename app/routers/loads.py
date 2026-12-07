@@ -254,6 +254,8 @@ async def create_load(data: LoadCreate, request: Request,
     if replayed:
         return make_idempotent_response(cached)
     require_business_role(current_user, "shipper")
+    from app.services.legal_workflow import require_platform_acceptance
+    await require_platform_acceptance(db, user_id)
 
     # Проверяем лимит активных грузов по тарифу
     active_count_res = await db.execute(

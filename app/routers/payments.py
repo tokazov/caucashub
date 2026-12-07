@@ -259,6 +259,9 @@ async def create_payment(
     if data.type not in PRICES:
         raise HTTPException(400, detail=f"Unknown payment type. Valid: {list(PRICES)}")
 
+    from app.services.legal_workflow import require_platform_acceptance
+    await require_platform_acceptance(db, current_user.id)
+
     amount = PRICES[data.type]
 
     # Валидация payload для promote

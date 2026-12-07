@@ -88,7 +88,7 @@ function carrierCapacityError(error){
 // ── AUTH ──────────────────────────────────────────────
 const CaucasAPI = {
 
-  async register({ email, password, name, phone, role, inn, orgType, city, truckType, tonnage }){
+  async register({ email, password, name, phone, role, inn, orgType, city, truckType, tonnage, legalAcceptance }){
     let capacity;
     try{capacity=carrierTonnageValue(tonnage);}catch(error){return carrierCapacityError(error);}
     const r = await apiRequest('POST', '/api/auth/register', {
@@ -101,6 +101,7 @@ const CaucasAPI = {
       city:     city     || null,
       truck_type: truckType || null,
       tonnage: capacity,
+      ...(legalAcceptance?{legal_acceptance:legalAcceptance}:{}),
     });
     if(r.ok && r.data?.token){
       setToken(r.data.token);
@@ -199,7 +200,7 @@ const CaucasAPI = {
     if(r.status===403 && r.data?.detail?.error==='limit_exceeded'){
       return {ok:false,status:r.status,error:'limit_exceeded',limitData:r.data.detail};
     }
-    return {ok:false,status:r.status,error:loadingRequestError(r.data?.detail)};
+    return {ok:false,status:r.status,error:loadingRequestError(r.data?.detail),detail:r.data?.detail};
   },
 
   async updateLoad(serverId, updates){

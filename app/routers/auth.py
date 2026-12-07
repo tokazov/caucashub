@@ -97,9 +97,11 @@ def _reset_brute_force(ip: str) -> None:
         _login_attempts.pop(ip, None)
 
 from app.carrier_profile import CarrierProfileFields
+from app.services.legal_catalog import LegalAcceptanceInput, load_catalog, validate_acceptance
 
 
 class RegisterRequest(CarrierProfileFields):
+    legal_acceptance: Optional[LegalAcceptanceInput] = None
     email: str
     password: str
     company_name: str
@@ -262,6 +264,8 @@ async def register(data: RegisterRequest, request: Request, db: AsyncSession = D
     _check_brute_force_generic(client_ip, "register", max_attempts=10, window=60, block=300)
     # Фикс 4: Валидация пароля
     validate_password(data.password)
+    legal_catalog = load_catalog()
+    validate_acceptance(legal_catalog, data.legal_acceptance)
     data.email = data.email.strip().lower()
     existing = await db.execute(select(User.id).where(func.lower(func.trim(User.email)) == data.email))
     if existing.first():
@@ -310,6 +314,9 @@ async def register(data: RegisterRequest, request: Request, db: AsyncSession = D
         tonnage=data.tonnage,
     )
     db.add(user)
+    await db.flush()
+    from app.services.legal_workflow import record_acceptance
+    await record_acceptance(db, user.id, data.legal_acceptance, legal_catalog)
     await db.commit()
     await db.refresh(user)
     # Инвалидируем кеш счётчиков (новый пользователь — Трек 11.2)
