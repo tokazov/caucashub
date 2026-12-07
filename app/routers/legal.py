@@ -43,7 +43,8 @@ async def _mutate(db, operation):
 async def catalog():
     current = load_catalog()
     if not current['enabled']:
-        return {key: current[key] for key in ('enabled', 'status', 'bundle_version', 'effective_at')} | {'documents': []}
+        return {key: current[key] for key in ('enabled', 'status', 'bundle_version', 'effective_at',
+                                             'operator_information_published')} | {'documents': []}
     return current
 
 

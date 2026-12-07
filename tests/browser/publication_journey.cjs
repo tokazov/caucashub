@@ -143,7 +143,7 @@ async function searchLoadAndRespond(page,configuration,load,label){
  await page.locator('#fType').selectOption('tent');
  await page.locator('#loadSearchBtn').click();
  const card=page.locator('#cargoList .card-load').first();
- await card.waitFor({state:'visible'});await card.click();
+ await card.waitFor({state:'visible'});await card.locator(configuration.mobile?'.card-route-new':'.route').click();
  await page.locator('#cargoOverlay').waitFor({state:'visible'});
  await page.locator('#mDesc').filter({hasText:label}).waitFor({state:'visible'});
  assert.equal(await page.locator('#mDesc').textContent(),label);

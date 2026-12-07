@@ -109,6 +109,7 @@ async def ready(context, source='cargo'):
 async def test_draft_is_inert_and_never_manufactures_legacy_consent(context):
     catalog = (await context['client'].get('/api/legal/catalog')).json()
     assert catalog['documents'] == [] and 'operator' not in catalog and 'payment_model' not in catalog
+    assert catalog['operator_information_published'] is False
     status = await context['client'].get('/api/legal/status', headers=context['headers']['shipper'])
     assert status.json()['enabled'] is False and status.json()['required'] is False
     assert await count(context, PlatformLegalAcceptance) == 0
@@ -121,6 +122,56 @@ async def test_draft_is_inert_and_never_manufactures_legacy_consent(context):
     denied = await context['client'].post(f'/api/deals/{deal_id}/order', headers=context['headers']['shipper'],
         json={'agreed_price': 500, 'currency': 'GEL', 'payment_conditions': 'Тест'})
     assert denied.status_code == 409 and denied.json()['detail']['code'] == 'order_not_required'
+
+
+async def test_draft_operator_information_does_not_publish_contracts_or_enable_consent_gates(context):
+    bundle = synthetic_bundle()
+    bundle.update(public_operator_information=True, effective_at=None)
+    bundle['international_processing'] = {'review_status': 'pending_operator_confirmation',
+                                          'legal_basis_and_safeguards': ''}
+    context['bundle_file'].write_text(json.dumps(bundle, ensure_ascii=False), encoding='utf-8')
+    client, headers = context['client'], context['headers']
+    result = await client.get('/api/legal/catalog')
+    assert result.status_code == 200, result.text
+    public = result.json()
+    assert public['operator_information_published'] is True
+    assert public['enabled'] is False and public['status'] == 'draft' and public['documents'] == []
+    assert not {'operator', 'payment_model', 'international_processing'} & set(public)
+    assert 'Синтетические условия' not in result.text and '000000000' not in result.text
+    status = (await client.get('/api/legal/status', headers=headers['shipper'])).json()
+    assert status['required'] is False and status['enabled'] is False
+    # Even an explicit request must not manufacture acceptance of draft terms.
+    posted = await client.post('/api/legal/accept', headers=headers['shipper'],
+                               json=acceptance(legal_catalog.load_catalog()))
+    assert posted.status_code == 200 and posted.json()['enabled'] is False
+    assert await count(context, PlatformLegalAcceptance) == 0
+    deal_id = await accepted_deal(context, 'cargo')
+    async with context['sessions']() as db:
+        assert (await db.get(Deal, deal_id)).legal_workflow_required is False
+    assert await count(context, PlatformLegalAcceptance) == 0
+
+
+async def test_malformed_public_operator_information_fails_closed_without_publishing_draft(context):
+    valid = synthetic_bundle()
+    valid['public_operator_information'] = True
+    mutations = [('operator', key) for key in valid['operator']]
+    mutations.extend([('description', 'ru'), ('description', 'ge')])
+    for category, key in mutations:
+        bundle = copy.deepcopy(valid)
+        if category == 'operator':
+            bundle['operator'][key] = ''
+        else:
+            bundle['payment_model']['description'][key] = ''
+        context['bundle_file'].write_text(json.dumps(bundle, ensure_ascii=False), encoding='utf-8')
+        response = await context['client'].get('/api/legal/catalog')
+        assert response.status_code == 503, (category, key, response.text)
+        assert response.json()['detail']['code'] == 'legal_configuration_unavailable'
+    for invalid in ('true', 1, None):
+        bundle = copy.deepcopy(valid)
+        bundle['public_operator_information'] = invalid
+        context['bundle_file'].write_text(json.dumps(bundle, ensure_ascii=False), encoding='utf-8')
+        assert (await context['client'].get('/api/legal/catalog')).status_code == 503
+    assert await count(context, PlatformLegalAcceptance) == 0
 
 
 async def test_server_requires_exact_explicit_terms_and_separate_privacy_ack(context):

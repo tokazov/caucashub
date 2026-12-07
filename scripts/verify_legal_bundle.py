@@ -29,7 +29,10 @@ def verify(bundle):
                     raise ValueError('Missing localized legal text: ' + kind)
                 if '\x00' in value or '<script' in value.lower():
                     raise ValueError('Legal documents must be plain text')
-    if bundle['status'] == 'draft':
+    public_info = bundle.get('public_operator_information', False)
+    if not isinstance(public_info, bool):
+        raise ValueError('Operator information publication must be an explicit boolean')
+    if bundle['status'] == 'draft' and not public_info:
         return {'status': 'draft', 'active': False, 'documents': len(KINDS)}
     operator = bundle.get('operator', {})
     for key in ('legal_name_ka', 'legal_name_ru', 'identification_code', 'address_ka',
@@ -41,10 +44,11 @@ def verify(bundle):
             raise ValueError('Test or placeholder operator information cannot be published')
     if not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+', operator['contact_email']):
         raise ValueError('Invalid operator contact email')
-    effective = bundle.get('effective_at')
-    if not isinstance(effective, str) or re.fullmatch(r'\d{4}-\d{2}-\d{2}', effective) is None:
-        raise ValueError('A publication effective date is required')
-    date.fromisoformat(effective)
+    if bundle['status'] == 'published':
+        effective = bundle.get('effective_at')
+        if not isinstance(effective, str) or re.fullmatch(r'\d{4}-\d{2}-\d{2}', effective) is None:
+            raise ValueError('A publication effective date is required')
+        date.fromisoformat(effective)
     payment = bundle.get('payment_model', {})
     if payment.get('shipment_payment') != 'direct_between_parties':
         raise ValueError('Freight collection/payout requires a separately implemented model')
@@ -53,6 +57,9 @@ def verify(bundle):
     if any(not isinstance(payment.get('description', {}).get(lang), str)
            or not payment['description'][lang].strip() for lang in ('ru', 'ge')):
         raise ValueError('Describe the actual payment model in both languages')
+    if bundle['status'] == 'draft':
+        return {'status': 'draft', 'active': False, 'documents': len(KINDS),
+                'operator_information_published': True}
     processing = bundle.get('international_processing', {})
     if (processing.get('review_status') != 'confirmed'
             or not isinstance(processing.get('legal_basis_and_safeguards'), str)

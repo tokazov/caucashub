@@ -30,7 +30,9 @@ def sample():
 def test_real_draft_has_all_text_but_no_active_contract():
     value = json.loads((ROOT / 'frontend/legal/bundle.json').read_text(encoding='utf-8'))
     if value['status'] == 'draft':
-        assert module.verify(value) == {'status': 'draft', 'active': False, 'documents': 5}
+        result = module.verify(value)
+        assert result['status'] == 'draft' and result['active'] is False and result['documents'] == 5
+        assert result.get('operator_information_published', False) == value.get('public_operator_information', False)
     else:
         assert module.verify(value)['active'] is True
 
@@ -78,3 +80,27 @@ def test_complete_synthetic_bundle_passes_without_mutation():
     before = copy.deepcopy(value)
     assert module.verify(value)['active'] is True
     assert value == before
+
+
+def test_operator_information_can_be_public_without_activating_unfinished_agreements():
+    value = sample()
+    value.update(status='draft', effective_at=None, public_operator_information=True)
+    value['international_processing'] = {'review_status': 'unconfirmed', 'legal_basis_and_safeguards': ''}
+    result = module.verify(value)
+    assert result['operator_information_published'] is True and result['active'] is False
+
+
+@pytest.mark.parametrize('missing', ['legal_name_ka', 'identification_code', 'address_ru', 'contact_phone'])
+def test_public_operator_information_requires_complete_facts_even_when_terms_are_draft(missing):
+    value = sample()
+    value.update(status='draft', public_operator_information=True)
+    value['operator'][missing] = ''
+    with pytest.raises(ValueError):
+        module.verify(value)
+
+
+def test_operator_information_flag_is_not_inferred_from_a_truthy_string():
+    value = sample()
+    value.update(status='draft', public_operator_information='true')
+    with pytest.raises(ValueError):
+        module.verify(value)

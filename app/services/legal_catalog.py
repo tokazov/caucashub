@@ -41,7 +41,9 @@ def load_catalog():
         if len(raw) > 2_000_000:
             raise ValueError()
         bundle = json.loads(raw)
+        public_operator = bundle.get('public_operator_information', False)
         if (bundle.get('schema_version') != 1 or bundle.get('status') not in ('draft', 'published')
+                or not isinstance(public_operator, bool)
                 or not _text(bundle.get('bundle_version'), 80)
                 or not isinstance(bundle.get('operator'), dict)
                 or not isinstance(bundle.get('payment_model'), dict)
@@ -64,15 +66,20 @@ def load_catalog():
             documents.append({**snapshot, 'sha256': sha256(canonical_payload(snapshot)).hexdigest()})
         if not set(REQUIRED_DOCUMENTS).issubset(bundle['documents']):
             raise ValueError()
+        if public_operator or bundle['status'] == 'published':
+            if any(not _text(bundle['operator'].get(key), 1000) for key in (
+                    'legal_name_ka', 'legal_name_ru', 'identification_code', 'address_ka',
+                    'address_ru', 'contact_email', 'contact_phone')):
+                raise ValueError()
+            description = bundle['payment_model'].get('description')
+            if (not isinstance(description, dict)
+                    or any(not _text(description.get(lang), 5000) for lang in ('ru', 'ge'))):
+                raise ValueError()
         if bundle['status'] == 'published':
             effective = bundle.get('effective_at')
             if not isinstance(effective, str) or re.fullmatch(r'\d{4}-\d{2}-\d{2}', effective) is None:
                 raise ValueError()
             date.fromisoformat(effective)
-            if any(not _text(bundle['operator'].get(key), 1000) for key in (
-                    'legal_name_ka', 'legal_name_ru', 'identification_code', 'address_ka',
-                    'address_ru', 'contact_email', 'contact_phone')):
-                raise ValueError()
             payment = bundle['payment_model']
             if (payment.get('shipment_payment') != 'direct_between_parties'
                     or payment.get('platform_fee_mode') not in ('free_pilot', 'price_shown_before_order')
@@ -89,6 +96,7 @@ def load_catalog():
                    for text in document['body'].values() for marker in unfinished):
                 raise ValueError()
         return {'enabled': bundle['status'] == 'published', 'status': bundle['status'],
+                'operator_information_published': public_operator or bundle['status'] == 'published',
                 'bundle_version': bundle['bundle_version'], 'effective_at': bundle.get('effective_at'),
                 'international_processing': bundle.get('international_processing'), 'operator': bundle['operator'],
                 'payment_model': bundle['payment_model'], 'documents': documents}

@@ -6,6 +6,14 @@ confirmations. Its public API returns draft metadata, not unpublished legal text
 or incomplete operator particulars. Publication is a separate owner decision.
 Invalid catalogue configuration fails closed for new commercial actions.
 
+The optional `public_operator_information=true` publishes only the independently
+validated operator information page, including the current fee description.
+The draft catalogue API exposes an `operator_information_published` flag, while
+keeping documents empty and withholding the draft legal text. Terms, privacy
+acknowledgements and bilateral signing remain disabled until the complete legal
+bundle is published. Public operator information is not a transfer permit or an
+assertion that the draft agreements have entered into force.
+
 ## Platform documents
 
 `GET /api/legal/catalog` provides the published documents and server-computed
