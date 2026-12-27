@@ -3,22 +3,73 @@
 
 const API_BASE = 'https://api-production-f3ea.up.railway.app';
 
-// Токен из localStorage
-function getToken(){ return localStorage.getItem('ch_token') || null; }
-function setToken(t){ if(t) localStorage.setItem('ch_token',t); else localStorage.removeItem('ch_token'); }
+// Each application document owns one session. A different tab may replace
+// it while this document is hidden, frozen or waiting for an API response.
+const appSession = (()=>{
+  if(typeof window==='undefined'||typeof document==='undefined'||
+     document.body?.dataset?.document!=='application') return null;
+  function readStoredToken(){
+    try{return localStorage.getItem('ch_token') || null;}catch{return null;}
+  }
+  let owner = readStoredToken();
+  let retired = false, revision = 0;
+  function current(){
+    if(retired) return false;
+    if(readStoredToken()===owner) return true;
+    // Clear private DOM synchronously, even if navigation is slow or offline.
+    // Never wipe shared storage here — it may already belong to another user.
+    retired=true;
+    document.body.replaceChildren('CaucasHub');
+    window.location.reload();
+    return false;
+  }
+  window.addEventListener('storage',event=>{
+    if(event.storageArea!==localStorage) return;
+    if(event.key===null||event.key==='ch_token'||event.key==='ch_user') current();
+  });
+  // Evict private content before the browser freezes this page for Back.
+  window.addEventListener('pagehide',event=>{
+    if(event.persisted)document.body.replaceChildren('CaucasHub');
+  });
+  window.addEventListener('pageshow',event=>{
+    if(current() && event.persisted)window.location.reload();
+  });
+  window.addEventListener('focus',current);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden) current();});
+  return {
+    current,
+    read(){return current()?owner:null;},
+    changed(token){owner=token||null;revision++;},
+    stamp(){return revision;}
+  };
+})();
 
+function getToken(){
+  return appSession ? appSession.read() : localStorage.getItem('ch_token') || null;
+}
+function setToken(t){
+  if(appSession && !appSession.current()) return false;
+  if(t) localStorage.setItem('ch_token',t);
+  else localStorage.removeItem('ch_token');
+  appSession?.changed(t);
+  return true;
+}
 
 async function apiRequest(method, path, body=null, extraHeaders={}){
   const headers = { 'Content-Type': 'application/json', ...extraHeaders };
   const token = getToken();
+  const revision = appSession?.stamp();
+  const stale = {ok:false,status:0,data:null,error:'session_changed'};
+  if(appSession && !appSession.current()) return stale;
   if(token) headers['Authorization'] = 'Bearer ' + token;
 
-  const opts = { method, headers, signal: AbortSignal.timeout(10000) };
+  const opts = { method, headers, cache:'no-store', signal: AbortSignal.timeout(10000) };
   if(body) opts.body = JSON.stringify(body);
 
   try {
     const resp = await fetch(API_BASE + path, opts);
     const data = await resp.json().catch(()=>null);
+    if(appSession && (!appSession.current()||appSession.stamp()!==revision)) return stale;
     return { ok: resp.ok, status: resp.status, data };
   } catch(e) {
     console.warn('[API]', method, path, e.message);
@@ -104,7 +155,7 @@ const CaucasAPI = {
       ...(legalAcceptance?{legal_acceptance:legalAcceptance}:{}),
     });
     if(r.ok && r.data?.token){
-      setToken(r.data.token);
+      if(setToken(r.data.token)===false) return {ok:false,status:0,error:'session_changed'};
       return { ok: true, token: r.data.token, user_id: r.data.user_id,
         ...(['carrier','shipper','both'].includes(r.data.role)?{role:r.data.role}:{}),
         ...(Object.prototype.hasOwnProperty.call(r.data,'truck_type')?{truck_type:r.data.truck_type}:{}),
@@ -116,14 +167,15 @@ const CaucasAPI = {
   async login({ email, password }){
     const r = await apiRequest('POST', '/api/auth/login', { email, password });
     if(r.ok && r.data?.token){
-      setToken(r.data.token);
+      if(setToken(r.data.token)===false) return {ok:false,status:0,error:'session_changed'};
       return { ok: true, token: r.data.token, user_id: r.data.user_id, role: r.data.role };
     }
     return { ok: false, status:r.status, error: r.data?.detail || 'Неверный email или пароль' };
   },
 
   logout(){
-    setToken(null);
+    if(typeof doLogout==='function') return doLogout();
+    if(setToken(null)!==false) localStorage.removeItem('ch_user');
   },
 
   // ── LOADS ───────────────────────────────────────────
