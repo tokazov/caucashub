@@ -18,6 +18,7 @@ from app.services.transport_capacity import validate_transport_capacity
 from app.services.public_ratings import public_ratings, public_rating_fields
 from app.services.document_names import apply_name_update, normalize_legal_name, private_name_fields
 from app.services.business_roles import lock_active_user
+from app.services.plan_check import FREE_PILOT, plan_terms, platform_fee_mode
 
 router = APIRouter()
 
@@ -70,15 +71,6 @@ class SetPlanRequest(BaseModel):
     secret: str
 
 
-PLAN_LIMITS = {
-    "free":     10,
-    "standard": 50,
-    "pro":      100,
-    "pro_plus": 0,    # 0 = безлимит
-    "business": 0,
-}
-
-
 @router.get("/me")
 async def get_me(
     db: AsyncSession = Depends(get_db),
@@ -92,6 +84,7 @@ async def get_me(
     user.last_seen = _dt.utcnow()
     await db.commit()
     plan_val = user.plan.value if hasattr(user.plan, "value") else str(user.plan)
+    fee_mode, limits = plan_terms(user)
     ratings = public_rating_fields((await public_ratings(db, [user.id])).get(user.id))
     return {
         "id":                    user.id,
@@ -102,7 +95,8 @@ async def get_me(
         "role":                  user.role,
         "plan":                  plan_val,
         "responses_this_month":  user.responses_this_month or 0,
-        "responses_limit":       PLAN_LIMITS.get(plan_val, 0),
+        "responses_limit":       limits["responses"],
+        "platform_fee_mode":     fee_mode,
         **ratings,
         "trips_count":           user.trips_count or 0,
         "completed_deals_count": getattr(user, 'completed_deals_count', 0) or 0,   # 3.1
@@ -312,6 +306,9 @@ async def set_my_plan(
     user_id = current_user.id
     if not admin_secret_matches(data.secret):
         raise HTTPException(status_code=403, detail="Forbidden")
+
+    if platform_fee_mode() == FREE_PILOT:
+        raise HTTPException(403, detail={"code": FREE_PILOT})
 
     try:
         new_plan = UserPlan(data.plan)

@@ -13,7 +13,7 @@ from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from pydantic import ValidationError
 
-from tests.test_listing_freshness import db  # isolated in-memory DB fixture
+from tests.test_listing_freshness import db, enable_metering, pilot_catalog  # noqa: F401
 from app.database import get_db
 from app.models.load import Load
 from app.models.user import User
@@ -142,7 +142,8 @@ async def test_ongoing_period_visible_and_counts_toward_quota(client, db):
 
 
 @pytest.mark.asyncio
-async def test_expired_period_hidden_and_renewal_cannot_bypass_tariff(client, db):
+@pytest.mark.parametrize("metered", [False, True], ids=["free_pilot", "metered"])
+async def test_expired_period_hidden_and_renewal_cannot_bypass_tariff(client, db, pilot_catalog, monkeypatch, metered):
     old = Load(user_id=1, from_city="Tbilisi", to_city="Batumi",
                weight_kg=1000, truck_type="tent",
                load_date=parse_loading_day(day(-3)),
@@ -154,12 +155,21 @@ async def test_expired_period_hidden_and_renewal_cannot_bypass_tariff(client, db
     for _ in range(5):
         r = await client.post("/api/loads/", json=payload(end=day(5)))
         assert r.status_code == 200, r.text
+    # Switch only the synthetic catalog after seeding the same five active listings.
+    if metered:
+        enable_metering(monkeypatch)
     r = await client.put(f"/api/loads/{ident}", json={"load_date": day(2), "load_date_end": None})
-    assert r.status_code == 403
-    assert r.json()["detail"]["current"] == 5
+    if metered:
+        assert r.status_code == 403
+        assert r.json()["detail"]["current"] == 5
+    else:
+        assert r.status_code == 200
     mine = (await client.get("/api/loads/my/loads")).json()["loads"]
-    assert len(mine) == 6  # expired history is preserved
-    assert len((await client.get("/api/loads/")).json()["loads"]) == 5
+    assert len(mine) == 6  # renewal keeps the original ID and never adds a seventh row
+    assert sum(row["id"] == ident for row in mine) == 1
+    public = (await client.get("/api/loads/")).json()["loads"]
+    assert len(public) == (5 if metered else 6)
+    assert sum(row["id"] == ident for row in public) == (0 if metered else 1)
 
 
 def migration():

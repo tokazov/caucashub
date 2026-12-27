@@ -286,3 +286,119 @@ async def test_malformed_or_unresolved_legacy_locations_stay_individually_visibl
     assert policy.identity(rows[0], registry) is None
     result, hints = policy.collapse(rows, registry)
     assert result == rows and all(hint["duplicate_count"] == 0 for hint in hints.values())
+
+
+
+async def confirm_today(context, offer_id, role="carrier", **extra):
+    return await context["client"].patch(f"/api/transport/{offer_id}",
+        json={"confirm_today": True, **extra}, headers=context["headers"][role])
+
+
+async def test_confirm_today_uses_tbilisi_day_and_keeps_bump_cooldown(directory):
+    # It is 00:05 in Georgia, the previous day in UTC.
+    now = directory["clock"][0] = datetime(2026, 12, 6, 20, 5, tzinfo=timezone.utc)
+    bumped = now - timedelta(minutes=10)
+    identifier = await seed(directory, available_from=NOW-4*DAY, available_to=NOW, bumped_at=bumped)
+    client = directory["client"]
+    public = "/api/transport/?available_only=true"
+    assert (await client.get(public)).json()["total"] == 0
+    assert (await client.get("/api/transport/?available_only=false")).json()["total"] == 1
+    response = await confirm_today(directory, identifier)
+    assert response.status_code == 200, response.text
+    offer = response.json()["offer"]
+    assert offer["id"] == identifier and offer["status"] == "active"
+    assert offer["available_from"].startswith("2026-12-07") and offer["available_to"] is None
+    assert offer["availability_status"] == "confirmed" and not offer["dates_expired"]
+    assert offer["last_confirmed_at"] == now.isoformat()
+    assert offer["bumped_at"] == bumped.isoformat() and not offer["can_bump"]
+    assert offer["created_at"].startswith("2026-12-05") and offer["price"] == 500
+    assert (await client.get(public)).json()["total"] == 1
+    unchanged = await rows(directory)
+    assert (await confirm_today(directory, identifier)).status_code == 409
+    assert (await client.post(f"/api/transport/{identifier}/bump", headers=directory["headers"]["carrier"])).status_code == 429
+    assert await rows(directory) == unchanged and len(unchanged) == 1
+    assert directory["notifications"].await_count == 0
+    directory["clock"][0] = now + DAY
+    assert (await client.get(public)).json()["total"] == 0
+
+
+async def test_confirm_today_never_overwrites_future_or_ineligible_offers(directory):
+    foreign = await seed(directory, available_from=NOW-DAY)
+    shipper = await seed(directory, available_from=NOW-DAY, user_id=directory["profiles"]["shipper"]["id"])
+    blocked = [await seed(directory, **changes) for changes in (
+        {"available_from": NOW+DAY}, {"available_from": NOW-DAY, "available_to": NOW+DAY},
+        {"available_from": NOW-DAY, "is_demo": True}, {"available_from": NOW-DAY, "status": "canceled"},
+        {"available_from": NOW-DAY, "status": "taken"}, {"available_from": NOW-DAY, "status": "completed"},
+        {"available_from": NOW-DAY, "capacity_kg": 100000, "truck_type": "gazel"})]
+    before = await rows(directory)
+    assert (await confirm_today(directory, foreign, "outsider")).status_code == 403
+    assert (await confirm_today(directory, shipper, "shipper")).status_code == 403
+    assert (await confirm_today(directory, foreign, price=123)).status_code == 422
+    for identifier in blocked:
+        assert (await confirm_today(directory, identifier)).status_code in (400, 409, 422)
+    assert await rows(directory) == before
+
+
+async def test_confirm_today_concurrent_legacy_offers_cannot_duplicate(directory):
+    ids = [await seed(directory, available_from=NOW-DAY),
+           await seed(directory, available_from=NOW-2*DAY, from_city="Tbilisi", to_city="ბათუმი")]
+    results = await asyncio.wait_for(asyncio.gather(*(confirm_today(directory, i) for i in ids)), timeout=15)
+    assert sorted(r.status_code for r in results) == [200, 409]
+    active = next(r.json()["offer"]["id"] for r in results if r.status_code == 200)
+    conflict = next(r.json()["detail"] for r in results if r.status_code == 409)
+    assert conflict == {"code": "duplicate_transport_offer", "offer_id": active}
+    assert len(await rows(directory)) == 2
+    assert (await directory["client"].get("/api/transport/?available_only=true")).json()["total"] == 1
+
+
+async def test_recheck_availability_keeps_dates_and_moderation(directory):
+    identifier = await seed(directory, available_from=NOW-3*DAY, available_to=NOW+2*DAY, bumped_at=NOW-DAY)
+    path = f"/api/transport/{identifier}"
+    client = directory["client"]
+    body = {"confirm_availability": True}
+    assert (await client.patch(path, json=body, headers=directory["headers"]["outsider"])).status_code == 403
+    before = (await rows(directory))[0]
+    r = await client.patch(path, json=body, headers=directory["headers"]["carrier"])
+    assert r.status_code == 200
+    assert r.json()["offer"]["availability_status"] == "confirmed"
+    after = (await rows(directory))[0]
+    for key in ("id", "user_id", "price", "available_from", "available_to", "created_at", "bumped_at"):
+        assert getattr(after, key) == getattr(before, key)
+    assert after.last_confirmed_at != before.last_confirmed_at
+    owner = directory["headers"]["carrier"]
+    for changes in ({"status": "canceled"}, {"is_demo": True}):
+        blocked = await seed(directory, **changes)
+        assert (await client.patch(f"/api/transport/{blocked}", json=body, headers=owner)).status_code == 409
+
+
+@pytest.mark.parametrize("renewal", [{"confirm_today": True}, {"available_from": (NOW+DAY).isoformat()}])
+async def test_renewal_rechecks_role_and_consent_but_allows_withdrawal(directory, monkeypatch, renewal):
+    from app.models.user import User, UserRole
+    from app.services import legal_workflow
+
+    identifier = await seed(directory, available_from=NOW-2*DAY)
+    path = f"/api/transport/{identifier}"
+    headers = directory["headers"]["carrier"]
+    client = directory["client"]
+    owner = directory["profiles"]["carrier"]["id"]
+    before = await rows(directory)
+    legal_status = AsyncMock(return_value={"required": True})
+    monkeypatch.setattr(legal_workflow, "legal_status", legal_status)
+
+    denied = await client.patch(path, json=renewal, headers=headers)
+    assert denied.status_code == 409 and denied.json()["detail"]["code"] == "platform_legal_acceptance_required"
+    assert await rows(directory) == before
+    legal_status.return_value = {"required": False}
+    async with directory["sessions"]() as db:
+        user = await db.get(User, owner)
+        user.role = UserRole.shipper
+        await db.commit()
+    denied = await client.patch(path, json=renewal, headers=headers)
+    assert denied.status_code == 403 and denied.json()["detail"]["code"] == "carrier_role_required"
+    assert await rows(directory) == before
+    legal_status.return_value = {"required": True}
+    withdrawn = await client.patch(path, json={"status": "canceled"}, headers=headers)
+    assert withdrawn.status_code == 200
+    row, = await rows(directory)
+    assert row.status == "canceled" and row.last_confirmed_at == before[0].last_confirmed_at
+    directory["notifications"].assert_not_awaited()

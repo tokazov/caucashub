@@ -18,9 +18,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, or_, case
 from pydantic import BaseModel, Field, field_validator, model_validator
 from typing import Optional, Literal, Annotated
-from datetime import datetime, timezone
+from datetime import datetime, time, timezone
 
-from app.services.listing_freshness import current_transport_conditions, date_is_current, listing_day_start, transport_availability_metadata
+from app.services.listing_freshness import current_transport_conditions, date_is_current, listing_day_start, loading_day, transport_availability_metadata
 from app.services.transport_capacity import (TRUCK_TYPES, canonical_truck_type,
     validate_transport_capacity, capacity_metadata)
 from app.services.route_locations import RouteLocationInput, location_filter_clause
@@ -119,6 +119,7 @@ class TransportOfferPatch(BaseModel):
     notes:          Optional[str] = None
     status:         Optional[str] = None   # перевозчик может снять: active→canceled
     confirm_availability: bool = False
+    confirm_today: bool = Field(default=False, strict=True)
 
     _validate_capacity = field_validator("capacity_kg", mode="before")(TransportOfferCreate.validate_capacity.__func__)
     _validate_truck_type = field_validator("truck_type")(TransportOfferCreate.validate_truck_type.__func__)
@@ -381,6 +382,27 @@ async def update_transport_offer(
     if offer.status in ("taken", "completed"):
         raise HTTPException(400, f"Нельзя изменить предложение со статусом {offer.status}")
 
+    # The owner may have changed the dates in another tab. Decide whether the
+    # offer is expired only after both locks, using the server's Georgian day.
+    confirm_today = data.confirm_today
+    if confirm_today:
+        if data.model_fields_set != {"confirm_today"}:
+            raise HTTPException(422, {"code": "confirm_today_only"})
+        if (offer.status != "active" or offer.is_demo is not False
+                or date_is_current(offer.available_from)
+                or date_is_current(offer.available_to)):
+            raise HTTPException(409, {"code": "transport_offer_not_expired"})
+        today = loading_day(offer_policy.now_utc())
+        # Match the editor's UTC calendar-date representation (one day only).
+        # Continue through normal capacity, duplicate and route checks. Neither
+        # creation nor promotion timestamps are part of this patch.
+        data = TransportOfferPatch(available_from=datetime.combine(today, time.min, timezone.utc),
+                                   available_to=None, confirm_availability=True)
+
+    if data.confirm_availability:
+        if offer.status != "active" or offer.is_demo is not False or data.status is not None:
+            raise HTTPException(409, {"code": "transport_offer_not_active"})
+
     # Validate the merged state before changing any ORM value. A one-field PATCH
     # cannot turn an existing valid van into a 100 t van. Cancelling legacy bad
     # rows remains possible and never requires silently changing their data.
@@ -395,6 +417,12 @@ async def update_transport_offer(
     dates_changed = (utc(start) != utc(offer.available_from) or utc(end) != utc(offer.available_to))
     # Resending unchanged fields in an ordinary edit is not confirmation.
     reconfirm = data.confirm_availability or (dates_changed and date_is_current(end or start))
+    # Changing the dates in the editor can renew an offer just like the button.
+    # Owners can still withdraw an old offer after a role or terms change.
+    if reconfirm and offer.status == "active" and data.status is None:
+        require_business_role(await db.get(User, current_user.id), "carrier")
+        from app.services.legal_workflow import require_platform_acceptance
+        await require_platform_acceptance(db, current_user.id)
     if reconfirm or dates_changed or {"truck_type", "capacity_kg"} & data.model_fields_set:
         try:
             validate_transport_capacity(data.truck_type or offer.truck_type,
@@ -426,7 +454,7 @@ async def update_transport_offer(
                                  or field in ("available_to", "from_location", "to_location")):
             candidate[field] = updates[field]
     if (offer.status == "active" and offer.is_demo is False
-            and offer_policy.identity(candidate, registry) != offer_policy.identity(offer, registry)):
+            and (confirm_today or offer_policy.identity(candidate, registry) != offer_policy.identity(offer, registry))):
         await offer_policy.reject_duplicate(db, candidate, registry, exclude_id=offer.id)
     for field in ("from_city", "to_city", "from_city_id", "to_city_id", "from_location", "to_location",
                   "truck_type", "capacity_kg", "available_from", "available_to",
@@ -435,7 +463,7 @@ async def update_transport_offer(
             setattr(offer, field, updates[field])
 
     if reconfirm and offer.status == "active":
-        offer.last_confirmed_at = datetime.now(timezone.utc)
+        offer.last_confirmed_at = offer_policy.now_utc()
 
     await db.commit()
     await db.refresh(offer)

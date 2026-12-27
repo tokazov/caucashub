@@ -45,7 +45,9 @@ for(const prefix of ['', 'frontend/']){
   assert.doesNotMatch(block,/[ა-ჰ]/u);
   if(prefix)assert.match(html,/onclick="openPlansModal\(event\)"/);
  });
- test(prefix+'registration tariff opener localizes on every opening and RU/GE switch',()=>{
+ // The legacy root bundle still carries paid plans. The published bundle has
+ // its own bilingual free-mode, alert and registration checks in free_pilot.test.js.
+ if(!prefix) test(prefix+'registration tariff opener localizes on every opening and RU/GE switch',()=>{
   const ctx=harness(source);
   ctx.openPlansModal({stopPropagation(){}});
   assert.equal(ctx.pw.open,true);assert.deepEqual(ctx.closed,['authOverlay']);
@@ -63,7 +65,7 @@ for(const prefix of ['', 'frontend/']){
    assert.doesNotMatch(text.textContent+text.innerHTML,/[ა-ჰ]/u);
   }
  });
- test(prefix+'paywall reason survives translation and is cleared for general tariffs',()=>{
+ if(!prefix) test(prefix+'paywall reason survives translation and is cleared for general tariffs',()=>{
   const ctx=harness(source);ctx.openPaywall('respond');
   assert.match(ctx.title.textContent,/откликаться/);
   ctx.lang='ge';ctx.applyLang('ge');assert.match(ctx.title.textContent,/[ა-ჰ]/u);

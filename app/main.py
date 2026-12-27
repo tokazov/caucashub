@@ -1,5 +1,5 @@
 import os
-from fastapi import FastAPI
+from app.privacy_headers import CaucasHubAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.routers import (loads, trucks, auth, ai, users, deals, responses,
                          tg_bot, cities, dictionaries, stats, subscriptions,
@@ -10,7 +10,7 @@ from app.models import user, load, truck, response, deal, city, status_change, p
 from contextlib import asynccontextmanager
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: CaucasHubAPI):
     """Predeploy owns DDL. A schema failure prevents this process serving traffic."""
     from app.services.schema_readiness import verify_application_schema, SchemaNotReady
     app.state.schema_ready = False
@@ -133,7 +133,7 @@ async def _idempotency_cleanup_loop():
         await _asyncio.sleep(3600)  # раз в час
 
 
-app = FastAPI(
+app = CaucasHubAPI(
     title="CaucasHub API",
     description="Caucasus Freight Exchange — API",
     version="1.0.0",

@@ -9,6 +9,7 @@ GET  /api/payments/admin/list      — все платежи (добавлено
 import os
 from typing import Optional
 from app.services.admin_auth import admin_secret_matches
+from app.services.plan_check import FREE_PILOT, platform_fee_mode
 from fastapi import APIRouter, Depends, HTTPException, Header
 from pydantic import BaseModel
 from sqlalchemy import select, func
@@ -28,7 +29,7 @@ def _require_admin(x_admin_secret: str = Header(default="")):
 
 
 class PlanUpdate(BaseModel):
-    plan: str  # free | pro | pro_plus | business
+    plan: str
 
 
 @router.get("/stats")
@@ -115,10 +116,12 @@ async def admin_update_plan(
     db: AsyncSession = Depends(get_db),
     _: None = Depends(_require_admin),
 ):
+    if platform_fee_mode() == FREE_PILOT:
+        raise HTTPException(403, detail={"code": FREE_PILOT})
     user = await db.get(User, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
-    valid_plans = ["free", "pro", "pro_plus", "business"]
+    valid_plans = [plan.value for plan in UserPlan]
     if body.plan not in valid_plans:
         raise HTTPException(status_code=400, detail=f"Invalid plan. Use: {valid_plans}")
     user.plan = body.plan

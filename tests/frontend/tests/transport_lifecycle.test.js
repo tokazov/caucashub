@@ -76,3 +76,51 @@ for(const path of ['main.js','frontend/main.js']){
  const formatter=h.context.renderTransportOffers._dateFormat;h.context.renderTransportOffers();h.flush();assert.equal(h.context.renderTransportOffers._dateFormat,formatter);
  });
 }
+
+test('available dates by default, explicit opt-in to expired carriers preserves route, body and scope',async()=>{
+ const h=harness('frontend/main.js');
+ h.context.scope='intl';
+ h.nodes.tFilterFrom={value:'Батуми',dataset:{cityLabel:'Батуми',cityKey:'ge:batumi'}};
+ h.nodes.tFilterTo={value:'Ереван'};
+ h.nodes.tFilterType={value:'tent'};
+ h.nodes.tIncludeExpired={checked:false};
+ for(const [i,include] of [false,true,false].entries()){
+  h.nodes.tIncludeExpired.checked=include;
+  const load=i?h.context.filterAndLoadTransport():h.context.loadTransportOffers();
+  const request=h.requests[i],params=new URL(request.url).searchParams;
+  assert.equal(params.get('available_only'),String(!include));
+  assert.equal(params.get('scope'),'intl');
+  assert.equal(params.get('truck_type'),'tent');
+  assert.equal(params.get('from_city_key'),'ge:batumi');
+  assert.equal(params.get('to_city'),'Ереван');
+  request.resolve(reply(include?[{...offer(9,'Expired'),dates_expired:true}]:[]));await load;h.flush();
+  assert.equal(h.nodes.transportList.innerHTML.includes('Expired'),include);
+ }
+});
+
+test('a failed refresh and language change do not restore expired offers from a previous filter',async()=>{
+ const h=harness('frontend/main.js');
+ h.nodes.tIncludeExpired={checked:true};
+ const first=h.context.filterAndLoadTransport();
+ h.requests[0].resolve(reply([{...offer(9,'Expired'),dates_expired:true}]));
+ await first;h.flush();
+ assert.match(h.nodes.transportList.innerHTML,/Expired/);
+ h.nodes.tIncludeExpired.checked=false;
+ const second=h.context.filterAndLoadTransport();
+ h.requests[1].reject(new Error('Offline'));
+ await second;h.flush();
+ assert.equal(h.context._transportOffers.length,0);
+ assert.equal(h.context._transportTotal,0);
+ h.context.TRANSLATIONS.ge={transport_load_err:'შეცდომა',btn_retry:'სცადეთ ისევ'};
+ h.context.lang='ge';
+ h.context.renderTransportOffers();h.flush();
+ assert.doesNotMatch(h.nodes.transportList.innerHTML,/Expired/);
+ assert.match(h.nodes.transportList.innerHTML,/სცადეთ ისევ/);
+ assert.equal(h.nodes.transportCount.textContent,'');
+ const retry=h.context.filterAndLoadTransport();
+ assert.equal(new URL(h.requests[2].url).searchParams.get('available_only'),'true');
+ h.requests[2].resolve(reply([offer(10,'Fresh')]));
+ await retry;h.flush();
+ assert.match(h.nodes.transportList.innerHTML,/Fresh/);
+ assert.doesNotMatch(h.nodes.transportList.innerHTML,/სცადეთ ისევ/);
+});

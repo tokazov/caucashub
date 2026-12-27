@@ -2,9 +2,14 @@
 from copy import deepcopy
 import json
 
+import httpx
 import pytest
 import pytest_asyncio
+from fastapi import HTTPException
+from starlette.responses import Response, StreamingResponse
 
+from app.main import app
+from app.privacy_headers import CaucasHubAPI
 from app.models.load import Load
 from app.models.transport_offer import TransportOffer
 from app.models.user import User
@@ -216,3 +221,107 @@ def test_public_route_projection_never_mutates_input_or_machine_identity():
         assert public['from_location'][field] == original['from_location'][field]
     public['from_location']['aliases'].append('caller change')
     assert original == before
+
+
+# Validate final wire headers without a preview server, including redirects and errors.
+def assert_private(response):
+    h = response.headers
+    assert h.get_list("cache-control") == ["private, no-store"]
+    assert h["cdn-cache-control"] == h["surrogate-control"] == "no-store"
+    assert h["pragma"] == "no-cache" and h["expires"] == "0"
+    assert "noindex" in h["x-robots-tag"].split(", ")
+    assert {"authorization", "cookie"}.issubset({key.strip().lower() for key in h["vary"].split(",")})
+    assert not {"etag", "last-modified", "age"}.intersection(h.keys())
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("path,code", [
+    ("/api/users/me", 403),
+    ("/api/users/me/", 307),
+    ("/api/auth/login", 405),
+    ("/api/not-a-route", 404),
+    ("/api", 404),
+])
+async def test_real_api_denials_redirects_and_missing_paths_are_private(path, code):
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.get(path, headers={"Origin": "https://client.example.test"})
+    assert response.status_code == code
+    assert_private(response)
+    assert "access-control-allow-origin" in response.headers
+
+
+@pytest.mark.asyncio
+async def test_real_api_handles_preflight_without_caching_private_data():
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.options("/api/users/me", headers={
+            "Origin": "https://client.example.test", "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "authorization",
+        })
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "https://client.example.test"
+    assert "origin" in response.headers["vary"].lower()
+    assert_private(response)
+
+
+@pytest.mark.asyncio
+async def test_validators_and_explicit_cacheability_cannot_leak_into_api_responses():
+    service = CaucasHubAPI()
+
+    @service.get("/api/export")
+    def export():
+        response = StreamingResponse(iter([b"one", b"two"]), media_type="application/pdf", headers={
+            "Cache-Control": "public, max-age=600", "Surrogate-Control": "max-age=600",
+            "CDN-Cache-Control": "public", "ETag": '"test"', "Age": "90",
+            "Last-Modified": "Mon, 01 Nov 2021 12:00:00 GMT", "Vary": "Accept-Language",
+            "X-Robots-Tag": "index", "Content-Disposition": "attachment",
+        })
+        response.headers.append("Cache-Control", "s-maxage=86400")
+        response.set_cookie("one", "1")
+        response.set_cookie("two", "2")
+        return response
+
+    transport = httpx.ASGITransport(app=service, root_path="/private")
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        result = await client.get("/private/api/export")
+    assert_private(result)
+    assert result.status_code == 200 and result.content == b"onetwo"
+    assert result.headers["content-disposition"] == "attachment"
+    assert result.headers["vary"] == "Accept-Language, Authorization, Cookie"
+    assert len(result.headers.get_list("set-cookie")) == 2
+
+
+@pytest.mark.asyncio
+async def test_error_responses_include_no_store_even_outside_user_middleware():
+    service = CaucasHubAPI()
+
+    @service.get("/api/report/{number}")
+    def report(number: int):
+        if number == 1:
+            raise HTTPException(401, headers={"WWW-Authenticate": "Bearer"})
+        raise RuntimeError("synthetic server error")
+
+    transport = httpx.ASGITransport(app=service, raise_app_exceptions=False)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        for path, code in [("one", 422), ("1", 401), ("2", 500)]:
+            result = await client.get("/api/report/" + path)
+            assert result.status_code == code
+            assert_private(result)
+            if code == 401:
+                assert result.headers["www-authenticate"] == "Bearer"
+
+
+@pytest.mark.asyncio
+async def test_public_non_api_responses_are_unchanged():
+    service = CaucasHubAPI()
+
+    @service.get("/apiary")
+    @service.get("/")
+    def public():
+        return Response("public", headers={"Cache-Control": "max-age=60", "ETag": '"public"', "X-Robots-Tag": "index"})
+
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=service), base_url="http://test") as client:
+        for path in ("/apiary", "/"):
+            result = await client.get(path)
+            assert result.headers["cache-control"] == "max-age=60"
+            assert result.headers["etag"] == '"public"'
+            assert result.headers["x-robots-tag"] == "index"

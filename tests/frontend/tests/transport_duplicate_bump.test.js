@@ -140,3 +140,74 @@ test('public transport preserves API bump ranking rather than re-sorting created
  context.fetch=async()=>response({offers:rows,total:3});await context.loadTransportOffers();frames.forEach(cb=>cb());
  assert.deepEqual(JSON.parse(JSON.stringify(context._transportOffers.map(row=>row.id))),[1,2,3]);assert.ok(list.innerHTML.indexOf('Raised older')<list.innerHTML.indexOf('Newer creation'),list.innerHTML.slice(0,1500));assert.ok(list.innerHTML.indexOf('Newer creation')<list.innerHTML.indexOf('Expired lower'));
 });
+
+const expiredOffer=(changes={})=>offer({dates_expired:true,availability_status:'expired',can_bump:false,
+ available_from:'2030-01-01T00:00:00Z',available_to:'2030-01-02T00:00:00Z',...changes});
+const renewedOffer=()=>bumped({available_from:'2035-11-05T00:00:00Z',available_to:null,last_confirmed_at:'2035-11-05T08:45:00Z'});
+for(const lang of ['ru','ge'])
+test('expired owner confirms just today once, without posting or bumping '+lang,async t=>{
+ const h=harness(t,lang),held=deferred();
+ const button=()=>h.w.document.querySelector('[data-transport-today-id="17"]');
+ h.w.renderMyTransportOffers([expiredOffer()]);h.w.respond=()=>held.promise;
+ assert.equal(button().textContent,h.text('transport_today'));assert.equal(h.bump(),null);
+ assert.ok(h.node('myTransportList').textContent.includes(h.text('transport_expired')));
+ const first=h.w.confirmMyTransportToday(17);await h.w.confirmMyTransportToday(17);await settle();
+ assert.equal(button().disabled,true);assert.equal(h.calls.requests.length,1);
+ const {url,options,body}=h.calls.requests[0];
+ assert.ok(url.endsWith('/api/transport/17'));assert.equal(options.method,'PATCH');
+ assert.equal(options.cache,'no-store');assert.deepEqual(body,{confirm_today:true});
+ held.resolve(response({ok:true,offer:renewedOffer()}));await first;await settle();
+ assert.equal(button(),null);assert.equal(h.bump().disabled,true);assert.ok(h.feedback().includes(h.text('transport_today_success')));
+ assert.equal(h.calls.own,1);assert.equal(h.calls.public,1);
+});
+
+test('renewal conflict stays expired, and a later response cannot cross logout',async t=>{
+ const h=harness(t);h.w.renderMyTransportOffers([expiredOffer()]);
+ h.w.respond=async()=>response({detail:{code:'duplicate_transport_offer',offer_id:19,private:'SQL'}},409);
+ await h.w.confirmMyTransportToday(17);
+ assert.equal(h.feedback(),h.text('transport_today_duplicate'));assert.equal(h.w._myTransportOffers[0].dates_expired,true);
+ const held=deferred();h.w.respond=()=>held.promise;const stale=h.w.confirmMyTransportToday(17);await settle();
+ h.w.resetCabinetState();h.w.user=null;h.w.token=null;const before=h.node('myTransportList').innerHTML;
+ held.resolve(response({ok:true,offer:renewedOffer()}));await stale;await settle();
+ assert.equal(h.node('myTransportList').innerHTML,before);assert.equal(h.calls.public,0);
+});
+
+test('confirmation cannot touch future, invalid, demo, taken or foreign offers',async t=>{
+ const h=harness(t);
+ for(const row of [offer(),expiredOffer({capacity_valid:false}),expiredOffer({is_demo:true}),expiredOffer({status:'taken'}),expiredOffer({user_id:9})]){
+  h.w.renderMyTransportOffers([row]);await h.w.confirmMyTransportToday(17);
+ }
+ assert.equal(h.calls.requests.length,0);
+});
+
+test('confirmation respects platform and carrier checks and handles updated terms without automatic retry',async t=>{
+ const h=harness(t);h.w.renderMyTransportOffers([expiredOffer()]);
+ let blocked=false;
+ h.w.CaucasLegal={allowAction:()=>false,handleError:()=>{blocked=true;}};
+ await h.w.confirmMyTransportToday(17);
+ h.w.CaucasLegal.allowAction=()=>true;h.w.ensureActionRole=role=>role!=='carrier';
+ await h.w.confirmMyTransportToday(17);assert.equal(h.calls.requests.length,0);
+ h.w.ensureActionRole=()=>true;
+ h.w.respond=async()=>response({detail:{code:'platform_legal_acceptance_required'}},409);
+ await h.w.confirmMyTransportToday(17);assert.equal(h.calls.requests.length,1);assert.equal(blocked,true);
+ assert.equal(h.feedback(),h.text('transport_today_legal'));assert.equal(h.w._myTransportOffers[0].dates_expired,true);
+});
+
+test('recheck keeps a valid availability range and does not request promotion',async t=>{
+ const h=harness(t,'ge'),row=offer({availability_status:'stale',can_bump:false});
+ h.w.renderMyTransportOffers([row]);
+ const control=()=>h.node('myTransportList').querySelector('[data-transport-recheck-id="17"]');
+ assert.equal(control().textContent,h.text('transport_recheck'));
+ h.w.respond=async()=>response({ok:true,offer:offer({last_confirmed_at:'2035-11-04T10:00:00Z',can_bump:false})});
+ await h.w.recheckMyTransport(17);await settle();
+ assert.deepEqual(h.calls.requests[0].body,{confirm_availability:true});
+ assert.equal(h.calls.requests[0].options.method,'PATCH');
+ assert.equal(control(),null);assert.ok(h.feedback().includes(h.text('transport_rechecked')));
+ assert.equal(h.w._myTransportOffers[0].available_to,row.available_to);
+ h.w.renderMyTransportOffers([row]);
+ assert.ok(!h.feedback().includes(h.text('transport_rechecked')));
+ h.w.renderMyTransportOffers([offer()]);
+ await h.w.recheckMyTransport(17);
+ h.w.renderMyTransportOffers([expiredOffer()]);await h.w.recheckMyTransport(17);
+ assert.equal(h.calls.requests.length,1);
+});
