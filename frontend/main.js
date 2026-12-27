@@ -1542,7 +1542,8 @@ function doRespond(){
       }
       // 401 — токен истёк, открываем логин
       if(r.status === 401){
-        setToken(null); localStorage.removeItem('ch_user');
+        if(typeof doLogout==='function')doLogout();
+        else if(setToken(null)!==false)localStorage.removeItem('ch_user');
         btn.textContent=(TRANSLATIONS[lang]||TRANSLATIONS['ru']).btn_respond_back||'Откликнуться'; btn.disabled=false;
         closeModal('cargoOverlay');
         if(typeof openAuth==='function') openAuth('login');
@@ -1576,7 +1577,8 @@ function doRespond(){
         } else if(detail === 'Already responded'){
           showToastWarn((TRANSLATIONS[lang]||TRANSLATIONS['ru']).warn_already_responded||'⚠️ Вы уже откликались на этот груз');
         } else if(detail === 'Authorization required' || detail === 'Invalid or expired token' || detail.toLowerCase().includes('token')){
-          setToken(null); localStorage.removeItem('ch_user');
+          if(typeof doLogout==='function')doLogout();
+          else if(setToken(null)!==false)localStorage.removeItem('ch_user');
           closeModal('cargoOverlay');
           if(typeof openAuth==='function') openAuth('login');
           return;
@@ -2442,16 +2444,25 @@ function showUserState(){
   const od=document.getElementById('onlineDot');if(od)od.style.display='inline-block';
 }
 function doLogout(){
+  if(typeof appSession!=='undefined' && appSession && !appSession.current())return;
   if(typeof _clearPasswordInputs==='function')_clearPasswordInputs();
   if(typeof resetCabinetState==='function')resetCabinetState(true);
   if(typeof resetNotifications==='function')resetNotifications();
   if(typeof _stopTelegramPolling==='function')_stopTelegramPolling();
-  if(typeof setToken==='function') setToken(null);
+  if(typeof setToken==='function' && setToken(null)===false)return;
   currentUserId=null;
   user=null;
   if(typeof window!=='undefined')window.CaucasMarketplace?.sync?.();
   const nb=document.getElementById('notifBtn');if(nb)nb.style.display='none';
   _lsDel('ch_user');
+  for(const id of ['userAvatar','profileName','profilePlanBadge']){
+    const el=document.getElementById(id);if(el)el.textContent='';
+  }
+  for(const id of ['loginEmail','forgotEmail','regEmail','regPhone','regName','regInn','regCity',
+    'sName','sPhone','sEmail','sTelegram','sInn','sInnAll','sCityAll','sLegalNameKa','sTruckType','sTonnage']){
+    const el=document.getElementById(id);if(el)el.value='';
+  }
+  const confirmed=document.getElementById('sLegalNameKaConfirmed');if(confirmed)confirmed.checked=false;
   const od2=document.getElementById('onlineDot');
   if(od2)od2.style.display='none';
   document.getElementById('btnLogin').style.display='';
@@ -2630,7 +2641,8 @@ async function doPostLoad(){
     if(!r?.ok || !r.load?.serverId){
       if(typeof window!=='undefined'&&window.CaucasLegal?.handleError?.(r?.detail))return;
       if(r?.error==='session_expired'){
-        if(typeof setToken==='function') setToken(null);
+        if(typeof doLogout==='function')doLogout();
+        else if(typeof setToken==='function')setToken(null);
         showToastWarn(T.warn_login||'Войдите в аккаунт');openAuth('login');
       } else if(r?.error==='limit_exceeded' && typeof showLimitModal==='function'){
         showLimitModal(r.limitData);
@@ -3384,14 +3396,14 @@ function showCabinet(){
   var empty = document.getElementById('ordersEmpty');
   var panel = document.getElementById('cabinetPanel');
   var tk = getToken ? getToken() : localStorage.getItem('ch_token');
-  if(!tk){ if(empty) empty.style.display='block'; if(panel) panel.style.display='none'; return; }
+  if(!tk||!user){ if(empty) empty.style.display='block'; if(panel) panel.style.display='none'; return; }
   if(empty) empty.style.display='none';
   // Скрываем старый ordersList — он не нужен пока открыт новый кабинет
   var oldList = document.getElementById('ordersList');
   if(oldList){ oldList.style.display='none'; oldList.innerHTML=''; }
   if(panel) panel.style.display='block';
  // Заполняем шапку кабинета
- var u = user || (localStorage.getItem('ch_user') ? JSON.parse(localStorage.getItem('ch_user')) : null);
+ var u = user;
  if(u){
  var nameEl = document.getElementById('cabUserName');
  var subEl = document.getElementById('cabUserSub');
@@ -6704,61 +6716,43 @@ function _isTokenValid(tok){
   }catch(e){ return false; }
 }
 
-// Восстанавливаем сессию безопасно
-try{
-  const _saved=_lsGet('ch_user');
-  if(_saved&&_saved!=='null'){
-    const _savedUser=JSON.parse(_saved);
-    if(_savedUser&&_savedUser.name){
-      const _tok = (typeof getToken!=='undefined'&&getToken()) || _savedUser.token || localStorage.getItem('ch_token');
-      if(_tok){
-        const _restoreOwner=user;
-        const _restoreRoleRevision=globalThis._profileRoleWriteRevision||0;
-        const _sameRestoreSession=()=>getToken()===_tok&&user===_restoreOwner;
-        // Проверяем токен через API — если 401 очищаем сессию
-        fetch(API_BASE+'/api/users/me',{headers:{'Authorization':'Bearer '+_tok},signal:AbortSignal.timeout(5000)})
-          .then(r=>{
-            if(!_sameRestoreSession()) return null;
-            if(r.status===401||r.status===403){
-              // Токен невалиден — очищаем сессию
-              if(typeof doLogout==='function')doLogout();
-              else{_lsDel('ch_user');localStorage.removeItem('ch_token');user=null;currentUserId=null;}
-              return;
-            }
-            return r.json();
-          })
-          .then(d=>{
-            if(!d?.id||!_sameRestoreSession()||
-              (_savedUser.userId!=null&&Number(d.id)!==Number(_savedUser.userId))) return;
-            // Токен валиден — восстанавливаем сессию с актуальными данными с сервера
-            user=_savedUser;
-            user.name = d.company_name || _savedUser.name;
-            user.phone = d.phone || _savedUser.phone;
-            user.inn = d.inn || _savedUser.inn;
-            user.plan = d.plan || _savedUser.plan;
-            user.userId = d.id || _savedUser.userId;
-            applyCarrierProfileDefaults(d,user,_restoreRoleRevision);
-            currentUserId = Number(d.id || _savedUser.userId);
-            _lsSet('ch_user',JSON.stringify(user));
-            showUserState();
-            setTimeout(()=>{ if(typeof syncLoadsFromServer==='function') syncLoadsFromServer(); },300);
-          })
-          .catch(()=>{
-            if(!_sameRestoreSession()) return;
-            // Нет сети — доверяем localStorage (оффлайн режим)
-            user=_savedUser;
-            if(_savedUser.userId) currentUserId=Number(_savedUser.userId);
-            showUserState();
-            setTimeout(()=>{ if(typeof syncLoadsFromServer==='function') syncLoadsFromServer(); },300);
-          });
-        if(typeof setToken!=='undefined') setToken(_tok);
-      } else {
-        // Нет токена — очищаем
-        _lsDel('ch_user');
-      }
-    }
+// Восстанавливаем сессию безопасно. Только ch_token задаёт сессию.
+// Запись ch_user может остаться от старой вкладки или ещё не быть записана.
+{
+  const _tok = typeof getToken==='function' ? getToken() : null;
+  if(_tok){
+    const _restoreOwner=user;
+    const _restoreRoleRevision=globalThis._profileRoleWriteRevision||0;
+    const _sameRestoreSession=()=>getToken()===_tok&&user===_restoreOwner;
+    fetch(API_BASE+'/api/users/me',{headers:{'Authorization':'Bearer '+_tok},cache:'no-store',signal:AbortSignal.timeout(5000)})
+      .then(r=>{
+        if(!_sameRestoreSession()) return null;
+        if(r.status===401||r.status===403){
+          if(typeof doLogout==='function')doLogout();
+          else{_lsDel('ch_user');localStorage.removeItem('ch_token');user=null;currentUserId=null;}
+          return null;
+        }
+        return r.ok?r.json():null;
+      })
+      .then(d=>{
+        if(!d?.id||!_sameRestoreSession())return;
+        let cached;
+        try{cached=JSON.parse(_lsGet('ch_user'));}catch{}
+        const saved=cached?.token===_tok&&Number(cached.userId)===Number(d.id)?cached:{};
+        user={...saved,token:_tok,userId:d.id,name:d.company_name||saved.name||d.email||'',
+          email:d.email??saved.email,phone:d.phone??saved.phone,inn:d.inn??saved.inn,
+          plan:d.plan??saved.plan,orgType:d.org_type??saved.orgType,city:d.city??saved.city};
+        applyCarrierProfileDefaults(d,user,_restoreRoleRevision);
+        currentUserId=Number(d.id);
+        _lsSet('ch_user',JSON.stringify(user));
+        showUserState();
+        // The user may have selected the cabinet while /me was pending.
+        if(document.getElementById('sec-orders')?.classList?.contains('active')&&typeof showCabinet==='function')showCabinet();
+        setTimeout(()=>{if(getToken()===_tok&&typeof syncLoadsFromServer==='function')syncLoadsFromServer();},300);
+      })
+      .catch(()=>{}); // Недоступность сервера не даёт права показывать сохранённые данные.
   }
-}catch(e){try{_lsDel('ch_user');}catch(e2){}}
+}
 // Устанавливаем min дату для календаря
 const _dateInput=document.getElementById('fDate');
 if(_dateInput){
@@ -7347,6 +7341,8 @@ function checkDeleteConfirm(){
 }
 
 async function doDeleteAccount(){
+  const owner=user,token=getToken();
+  if(!owner||!token)return;
   const btn = document.getElementById('btnDeleteConfirm');
   const val = (document.getElementById('deleteConfirmInput')?.value || '').trim();
   const pwd = (document.getElementById('deletePasswordInput')?.value || '').trim();
@@ -7360,10 +7356,11 @@ async function doDeleteAccount(){
   try {
     const r = await fetch('https://api-production-f3ea.up.railway.app/api/users/me', {
       method: 'DELETE',
-      headers: { 'Authorization': 'Bearer ' + getToken(), 'Content-Type': 'application/json' },
+      headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
       body: JSON.stringify({ confirmation: 'УДАЛИТЬ', current_password: pwd })
     });
     const data = await r.json();
+    if(user!==owner||getToken()!==token)return;
 
     if(r.status === 429){
       const pwdErr = document.getElementById('deletePasswordError');
@@ -7401,9 +7398,8 @@ async function doDeleteAccount(){
     }
 
     // Успешное удаление — чистим сессию
-    setToken(null);
-    localStorage.removeItem('ch_user');
-    localStorage.removeItem('ch_token');
+    if(typeof doLogout==='function')doLogout();
+    else if(setToken(null)!==false)localStorage.removeItem('ch_user');
     closeModal('deleteAccountOverlay');
     // Показываем прощальное сообщение и редирект на главную
     const msg = document.createElement('div');
