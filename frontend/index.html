@@ -363,7 +363,10 @@ window.loadYmapsLazy = function(cb, onError) {
       <button type="button" onclick="filterAndLoadTransport()" class="transport-find-btn" id="btnFindTransport" data-i18n="btn_find_transport">🔍 Найти транспорт</button>
       <button type="button" onclick="openPostTransportOffer()" class="transport-post-btn" id="btnOfferTransport" data-i18n="btn_offer_transport">+ Предложить транспорт</button>
     </div>
-    <div style="font-size:12px;color:#888" id="transportCount">Загрузка...</div>
+    <div style="font-size:12px;color:#888">
+      <span id="transportCount" role="status">Загрузка...</span>
+      <label><input type="checkbox" id="tIncludeExpired" autocomplete="off" onchange="filterAndLoadTransport()" aria-controls="transportList"> <span data-i18n="transport_include_expired">Показать также объявления с истёкшим сроком</span></label>
+    </div>
   </div>
 
   <!-- Заголовок таблицы (десктоп) -->
@@ -601,7 +604,7 @@ window.loadYmapsLazy = function(cb, onError) {
  <button class="cab-tab-btn cab-tab cab-tab-shipper" style="display:none" onclick="switchCabTab('transport-requests-out',this)" data-i18n="cab_transport_req_out">📤 На транспорт</button>
  <button class="cab-tab-btn cab-tab cab-tab-shipper" style="display:none" onclick="switchCabTab('transport-subs',this)" data-i18n="cab_transport_subs">🔔 Подп. транспорт</button>
  <button class="cab-tab-btn cab-tab" onclick="switchCabTab('report',this)"><span data-i18n="None"><span data-i18n="cab_report">📊 Отчёт</span></span></button>
- <button class="cab-tab-btn cab-tab" onclick="switchCabTab('pricing',this)"><span data-i18n="cab_pricing">💳 Тарифы</span></button>
+ <button class="cab-tab-btn cab-tab" onclick="switchCabTab('pricing',this)"><span data-i18n="cab_pricing">💳 Условия доступа</span></button>
  <button class="cab-tab-btn cab-tab" onclick="switchCabTab('payments',this)"><span data-i18n="cab_payments">🧾 История</span></button>
  </div>
 
@@ -745,42 +748,27 @@ window.loadYmapsLazy = function(cb, onError) {
 
  <div id="cabTab-pricing" class="cab-tab-content" style="display:none">
  <div style="padding:16px">
-  <div data-i18n-pricing="title" style="font-size:15px;font-weight:700;color:#1a1a2e;margin-bottom:4px">💳 Тарифные планы</div>
-  <div data-i18n-pricing="subtitle" style="font-size:12px;color:#888;margin-bottom:20px">Выберите подходящий план для вашего бизнеса</div>
+  <div style="font-size:15px;font-weight:700;color:#1a1a2e;margin-bottom:4px"><span data-i18n="free_access">Сейчас доступ к CaucasHub бесплатный</span></div>
 
-  <!-- FREE -->
-  <div data-plan="free" style="border:2px solid #e8eaf0;border-radius:14px;padding:16px;margin-bottom:12px;background:#fff">
+  <div style="border:2px solid #e8eaf0;border-radius:14px;padding:16px;margin-bottom:12px;background:#fff">
    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-    <div style="font-size:16px;font-weight:800;color:#1a1a2e">Free</div>
-    <div style="font-size:18px;font-weight:900;color:#888">₾0</div>
+    <div style="font-size:16px;font-weight:800;color:#1a1a2e"><span data-i18n="free_listing_title">Объявления и отклики</span></div>
    </div>
-   <div data-pricing-desc style="font-size:12px;color:#555;line-height:2">✅ 5 активных грузов<br>✅ 10 откликов в месяц<br>✅ 1 подписка на маршрут<br>✅ Экспорт rs.ge</div>
-   <div class="plan-current-badge" style="display:none;margin-top:10px;background:#e8f8f0;color:#2ecc71;font-size:11px;font-weight:700;padding:5px 10px;border-radius:20px;text-align:center">✓ Ваш текущий план</div>
+   <div style="font-size:12px;color:#555;line-height:2"><span data-i18n="free_listing">Размещайте грузы и транспорт, откликайтесь на объявления и общайтесь в чате бесплатно.</span></div>
   </div>
 
-  <!-- PRO -->
-  <div data-plan="pro" style="border:2px solid #f7b731;border-radius:14px;padding:16px;margin-bottom:12px;background:#fff">
+  <div style="border:2px solid #f7b731;border-radius:14px;padding:16px;margin-bottom:12px;background:#fff">
    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-    <div>
-     <div style="font-size:16px;font-weight:800;color:#1a1a2e">Pro</div>
-     <div data-pricing-popular style="font-size:10px;color:#f7b731;font-weight:700;background:#fff8e1;padding:2px 8px;border-radius:10px;display:inline-block;margin-top:2px">Популярный</div>
-    </div>
-    <div style="font-size:18px;font-weight:900;color:#1a1a2e">₾49<span data-pricing-month style="font-size:12px;color:#888;font-weight:400">/мес</span></div>
+    <div style="font-size:16px;font-weight:800;color:#1a1a2e"><span data-i18n="free_routes_title">Уведомления по маршрутам</span></div>
    </div>
-   <div data-pricing-desc style="font-size:12px;color:#555;line-height:2">✅ 50 активных грузов<br>✅ 100 откликов в месяц<br>✅ 20 подписок на маршрут<br>✅ Приоритетная поддержка</div>
-   <div class="plan-current-badge" style="display:none;margin-top:10px;background:#e8f8f0;color:#2ecc71;font-size:11px;font-weight:700;padding:5px 10px;border-radius:20px;text-align:center">✓ Ваш текущий план</div>
-   <button onclick="openPlanPayment('plan_pro')" style="display:block;width:100%;margin-top:12px;background:#f7b731;color:#1a1a2e;text-align:center;padding:10px;border-radius:10px;font-weight:700;font-size:13px;border:none;cursor:pointer">💳 Купить за ₾49</button>
+   <div style="font-size:12px;color:#555;line-height:2"><span data-i18n="free_routes">Подпишитесь в кабинете на нужный маршрут. Уведомления о новых грузах и машинах бесплатны.</span></div>
   </div>
 
-  <!-- BUSINESS -->
-  <div data-plan="business" style="border:2px solid #1a1a2e;border-radius:14px;padding:16px;margin-bottom:12px;background:#1a1a2e">
+  <div style="border:2px solid #1a1a2e;border-radius:14px;padding:16px;margin-bottom:12px;background:#1a1a2e">
    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-    <div style="font-size:16px;font-weight:800;color:#fff">Business</div>
-    <div style="font-size:18px;font-weight:900;color:#f7b731">₾149<span data-pricing-month style="font-size:12px;color:#aaa;font-weight:400">/мес</span></div>
+    <div style="font-size:16px;font-weight:800;color:#fff"><span data-i18n="free_payment_title">Оплата перевозки</span></div>
    </div>
-   <div data-pricing-desc style="font-size:12px;color:#ccc;line-height:2">✅ Безлимит грузов<br>✅ Безлимит откликов<br>✅ Безлимит подписок<br>✅ Приоритетная поддержка 24/7<br>✅ Персональный менеджер</div>
-   <div class="plan-current-badge" style="display:none;margin-top:10px;background:rgba(46,204,113,.2);color:#2ecc71;font-size:11px;font-weight:700;padding:5px 10px;border-radius:20px;text-align:center">✓ Ваш текущий план</div>
-   <button onclick="openPlanPayment('plan_business')" style="display:block;width:100%;margin-top:12px;background:#f7b731;color:#1a1a2e;text-align:center;padding:10px;border-radius:10px;font-weight:700;font-size:13px;border:none;cursor:pointer">💳 Купить за ₾149</button>
+   <div style="font-size:12px;color:#ccc;line-height:2"><span data-i18n="free_payment">Заказчик согласует цену с перевозчиком и платит ему напрямую. CaucasHub не принимает оплату за перевозку.</span></div>
   </div>
 
  </div>
@@ -1018,7 +1006,7 @@ window.loadYmapsLazy = function(cb, onError) {
       </div>
 
       <div style="text-align:center;margin-top:10px">
-        <button onclick="openPlansModal(event)" style="background:none;border:none;color:#f7b731;font-size:13px;cursor:pointer;text-decoration:underline"><span data-i18n="None"><span data-i18n="cab_see_rates">📊 Посмотреть тарифы →</span></span></button>
+        <button type="button" onclick="openPlansModal(event)" style="background:none;border:none;color:#f7b731;font-size:13px;cursor:pointer;text-decoration:underline"><span data-i18n="free_info">📊 Как работает платформа →</span></button>
       </div>
       <div style="text-align:center;margin-top:8px;font-size:13px;color:#888"><span data-i18n="already_account">Уже есть аккаунт?</span> <a href="#" onclick="switchAuth('login')" style="color:#f7b731;font-weight:700"><span data-i18n="None"><span data-i18n="btn_login_short">Войти</span></span></a></div>
     </div>
@@ -1166,49 +1154,28 @@ window.loadYmapsLazy = function(cb, onError) {
     <button class="close-btn" onclick="closeModal('paywallOverlay')">✕</button>
     <div style="text-align:center;margin-bottom:20px">
       <div style="font-size:32px;margin-bottom:6px">💳</div>
-      <div id="paywallTitle" style="font-size:18px;font-weight:800;color:#1a1a2e" data-i18n="pw_title">Тарифные планы</div>
-      <div id="paywallSub" style="font-size:13px;color:#888;margin-top:4px"></div>
+      <div id="paywallTitle" style="font-size:18px;font-weight:800;color:#1a1a2e"><span data-i18n="free_access">Сейчас доступ к CaucasHub бесплатный</span></div>
     </div>
     <div style="display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch;scroll-snap-type:x mandatory">
 
-      <!-- FREE -->
-      <div data-pw-plan="free" style="flex:1 1 170px;min-width:170px;scroll-snap-align:start;border:2px solid #e8eaf0;border-radius:14px;padding:14px;background:#fafafa;display:flex;flex-direction:column">
-        <div style="font-weight:800;font-size:14px;color:#555;margin-bottom:4px" data-i18n="pw_free">Free</div>
-        <div style="font-size:22px;font-weight:900;color:#1a1a2e;margin-bottom:2px">₾0</div>
-        <div style="font-size:10px;color:#aaa;margin-bottom:12px" data-i18n="pw_per_month">/мес</div>
-        <div style="font-size:11px;color:#555;line-height:1.8;flex:1" data-pw-features="free">
-          ✅ 5 активных грузов<br>✅ 10 откликов/мес<br>✅ 1 подписка на маршрут<br>✅ Экспорт rs.ge
-        </div>
-        <button id="paywallBtnFree" onclick="closeModal('paywallOverlay')" style="margin-top:12px;width:100%;background:#e8eaf0;color:#888;border:none;padding:10px;border-radius:8px;font-weight:700;cursor:default" disabled data-i18n="pw_current_plan">Текущий план</button>
+      <div data-pw-plan="listing" style="flex:1 1 170px;min-width:170px;scroll-snap-align:start;border:2px solid #e8eaf0;border-radius:14px;padding:14px;background:#fafafa;display:flex;flex-direction:column">
+        <div style="font-weight:800;font-size:14px;color:#555;margin-bottom:4px"><span data-i18n="free_listing_title">Объявления и отклики</span></div>
+        <div style="font-size:11px;color:#555;line-height:1.8;flex:1"><span data-i18n="free_listing">Размещайте грузы и транспорт, откликайтесь на объявления и общайтесь в чате бесплатно.</span></div>
       </div>
 
-      <!-- PRO -->
-      <div data-pw-plan="pro" style="flex:1 1 170px;min-width:170px;scroll-snap-align:start;border:2px solid #f7b731;border-radius:14px;padding:14px;background:#fffbf0;display:flex;flex-direction:column">
-        <div style="background:#f7b731;color:#1a1a2e;font-size:9px;font-weight:800;padding:2px 8px;border-radius:8px;text-align:center;margin-bottom:6px" data-i18n="pw_best">⭐ ПОПУЛЯРНЫЙ</div>
-        <div style="font-weight:800;font-size:14px;color:#e6a820;margin-bottom:4px" data-i18n="pw_pro">Pro</div>
-        <div style="font-size:22px;font-weight:900;color:#1a1a2e;margin-bottom:2px">₾49</div>
-        <div style="font-size:10px;color:#aaa;margin-bottom:12px" data-i18n="pw_per_month">/мес</div>
-        <div style="font-size:11px;color:#555;line-height:1.8;flex:1" data-pw-features="pro">
-          ✅ 50 активных грузов<br>✅ 100 откликов/мес<br>✅ 20 подписок<br>✅ Приоритетная поддержка
-        </div>
-        <button onclick="closeModal('paywallOverlay');openPlanPayment('plan_pro')" style="margin-top:12px;width:100%;background:#f7b731;color:#1a1a2e;border:none;padding:10px;border-radius:8px;font-weight:700;cursor:pointer" data-pw-btn="pro">💳 Купить за ₾49</button>
+      <div data-pw-plan="routes" style="flex:1 1 170px;min-width:170px;scroll-snap-align:start;border:2px solid #f7b731;border-radius:14px;padding:14px;background:#fffbf0;display:flex;flex-direction:column">
+        <div style="font-weight:800;font-size:14px;color:#e6a820;margin-bottom:4px"><span data-i18n="free_routes_title">Уведомления по маршрутам</span></div>
+        <div style="font-size:11px;color:#555;line-height:1.8;flex:1"><span data-i18n="free_routes">Подпишитесь в кабинете на нужный маршрут. Уведомления о новых грузах и машинах бесплатны.</span></div>
       </div>
 
-      <!-- BUSINESS -->
-      <div data-pw-plan="business" style="flex:1 1 170px;min-width:170px;scroll-snap-align:start;border:2px solid #1a1a2e;border-radius:14px;padding:14px;background:#1a1a2e;display:flex;flex-direction:column">
-        <div style="font-weight:800;font-size:14px;color:#fff;margin-bottom:4px" data-i18n="pw_proplus">Business</div>
-        <div style="font-size:22px;font-weight:900;color:#f7b731;margin-bottom:2px">₾149</div>
-        <div style="font-size:10px;color:#aaa;margin-bottom:12px" data-i18n="pw_per_month">/мес</div>
-        <div style="font-size:11px;color:#ccc;line-height:1.8;flex:1" data-pw-features="business">
-          ✅ Безлимит грузов<br>✅ Безлимит откликов<br>✅ Безлимит подписок<br>✅ Поддержка 24/7<br>✅ Персональный менеджер
-        </div>
-        <button onclick="closeModal('paywallOverlay');openPlanPayment('plan_business')" style="margin-top:12px;width:100%;background:#f7b731;color:#1a1a2e;border:none;padding:10px;border-radius:8px;font-weight:700;cursor:pointer" data-pw-btn="business">💳 Купить за ₾149</button>
+      <div data-pw-plan="payment" style="flex:1 1 170px;min-width:170px;scroll-snap-align:start;border:2px solid #1a1a2e;border-radius:14px;padding:14px;background:#1a1a2e;display:flex;flex-direction:column">
+        <div style="font-weight:800;font-size:14px;color:#fff;margin-bottom:4px"><span data-i18n="free_payment_title">Оплата перевозки</span></div>
+        <div style="font-size:11px;color:#ccc;line-height:1.8;flex:1"><span data-i18n="free_payment">Заказчик согласует цену с перевозчиком и платит ему напрямую. CaucasHub не принимает оплату за перевозку.</span></div>
       </div>
 
     </div>
     <div style="text-align:center;font-size:12px;color:#aaa;margin-top:14px">
-      <span data-i18n="pw_free_now">Просмотр объявлений и регистрация доступны без подписки.</span><br>
-      <span data-i18n="pw_coming_soon">Перед оплатой уточните условия подключения платного плана у поддержки.</span>
+      <button type="button" class="btn-primary" onclick="resumeFreeRegistration()"><span data-i18n="free_back">Вернуться к регистрации</span></button>
     </div>
   </div>
 </div>
@@ -1234,7 +1201,6 @@ window.loadYmapsLazy = function(cb, onError) {
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px" id="mGrid"></div>
     <div style="font-size:13px;color:#444;line-height:1.5;margin-bottom:14px;padding:10px;background:#f8f9fa;border-radius:8px" id="mDesc"></div>
     <!-- Контакты владельца груза (управляется из JS) -->
-    <div id="mOwnerContacts" style="margin-bottom:14px;display:none"></div>
     <button onclick="openRouteMap()" data-i18n="btn_show_route" style="width:100%;background:#f0f7ff;color:#1a6ec0;border:1px solid #bee3f8;border-radius:10px;padding:10px;font-size:14px;font-weight:600;cursor:pointer;margin-bottom:12px">🗺️ Показать маршрут на карте</button>
     <div id="routeMapBlock" style="display:none;border-radius:10px;overflow:hidden;margin-bottom:12px" onclick="event.stopPropagation()" ontouchstart="event.stopPropagation()">
       <div id="routeMapModal" style="height:220px;border-radius:10px;touch-action:none"></div>
@@ -1672,7 +1638,7 @@ window.loadYmapsLazy = function(cb, onError) {
 <script src="route-distance.js?v=20261030-road-distance"></script>
 <script src="location-presentation.js?v=20261030-address-language"></script>
 <script src="public-profile.js?v=20261030-public-profile"></script>
-<script src="main.js?v=20261207-legal-workflow-session-sync"></script>
+<script src="main.js?v=20261207-legal-workflow-session-sync-free1"></script>
 <script src="marketplace-intent.js?v=20261206-driver-journey"></script>
 <script src="legal-workflow.js?v=20261207-legal-workflow"></script>
 <script src="messages.js?v=20261206-platform-messages"></script>

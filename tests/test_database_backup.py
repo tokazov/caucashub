@@ -82,6 +82,85 @@ def test_verified_check_array_casts_match_without_mutating_inputs_or_exposing_sq
     assert "CHECK (" not in encoded and "ARRAY[" not in encoded
 
 
+LEGAL_CHECKS = {
+    "ck_platform_legal_acceptance_locale": ("locale", ("ru", "ge")),
+    "ck_platform_legal_acceptance_type": ("document_type", ("terms", "privacy")),
+}
+
+
+def with_legal_checks():
+    expected, actual, definitions = check_structures()
+    for name, (column, values) in LEGAL_CHECKS.items():
+        key = ("public", "platform_legal_acceptances", name)
+        for structure, distributed in ((expected, False), (actual, True)):
+            sql = check_sql(column, distributed=distributed, values=values)
+            structure["constraints"].append({
+                "schema": key[0], "table_name": key[1], "name": name,
+                "type": "c", "validated": True, "definition_hash": check_digest(sql),
+            })
+            if distributed:
+                definitions[key] = sql
+    return expected, actual, definitions
+
+
+def test_all_four_cast_relocations_match_together_and_report_separate_proofs():
+    expected, actual, definitions = with_legal_checks()
+    original = copy.deepcopy((expected, actual, definitions))
+    result = database_backup.compare_structures(expected, actual, definitions)
+    assert result["structure_match"] and result["structure_semantic_verified"]
+    assert not result["structure_raw_hash_match"]
+    proofs = result["structure_semantic_proofs"]
+    assert len(proofs) == 4
+    assert {p["name"]: p["proof"] for p in proofs} == {
+        "ck_notification_deliveries_channel": "notification_delivery_check_array_cast_v1",
+        "ck_notification_deliveries_status": "notification_delivery_check_array_cast_v1",
+        "ck_platform_legal_acceptance_locale": "platform_legal_acceptance_check_array_cast_v1",
+        "ck_platform_legal_acceptance_type": "platform_legal_acceptance_check_array_cast_v1",
+    }
+    assert "CHECK (" not in json.dumps(result)
+    assert (expected, actual, definitions) == original
+
+
+@pytest.mark.parametrize("name", LEGAL_CHECKS)
+@pytest.mark.parametrize("mutation", [
+    "changed", "wider", "narrower", "reordered", "column", "bounded", "operator",
+    "schema", "table_name", "name", "validated", "type", "missing_definition",
+    "changed_source", "other_index",
+])
+def test_legal_checks_are_exact_and_do_not_mask_other_changes(name, mutation):
+    expected, actual, definitions = with_legal_checks()
+    idx = next(i for i, c in enumerate(actual["constraints"]) if c["name"] == name)
+    row = actual["constraints"][idx]
+    column, values = LEGAL_CHECKS[name]
+    expression = definitions.pop((row["schema"], row["table_name"], name))
+    invalid_fields = {"schema": "other", "table_name": "other", "name": name + "_copy",
+                      "validated": False, "type": "p"}
+    if mutation in invalid_fields:
+        # The identity must be explicitly allowed even if both sides match.
+        row[mutation] = expected["constraints"][idx][mutation] = invalid_fields[mutation]
+    elif mutation == "changed_source":
+        source = check_sql(column, distributed=False, values=(*values, "other"))
+        expected["constraints"][idx]["definition_hash"] = check_digest(source)
+    elif mutation == "other_index":
+        actual["indexes"][0]["definition_hash"] = "9" * 32
+    elif mutation == "column":
+        expression = expression.replace(column + "::", "other::")
+    elif mutation == "bounded":
+        expression = expression.replace("character varying", "character varying(1)")
+    elif mutation == "operator":
+        expression = expression.replace("= ANY", "<> ANY")
+    elif mutation != "missing_definition":
+        changed = {"changed": (values[0], "other"), "wider": (*values, "other"),
+                   "narrower": values[:1], "reordered": values[::-1]}[mutation]
+        expression = check_sql(column, distributed=True, values=changed)
+    if mutation != "missing_definition":
+        row["definition_hash"] = check_digest(expression)
+        definitions[(row["schema"], row["table_name"], row["name"])] = expression
+    result = database_backup.compare_structures(expected, actual, definitions)
+    assert not result["structure_match"] and not result["structure_semantic_verified"]
+    assert result["structure_semantic_proofs"] == []
+
+
 def test_identical_raw_structure_needs_no_semantic_exception():
     expected, _, _ = check_structures()
     result = database_backup.compare_structures(expected, copy.deepcopy(expected))

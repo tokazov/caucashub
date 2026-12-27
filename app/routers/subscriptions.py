@@ -12,12 +12,13 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
-from sqlalchemy import func as sa_func
 from pydantic import BaseModel, field_validator
 from typing import Optional
 from app.database import get_db
 from app.models.subscription import RouteSubscription
 from app.routers.auth import require_user
+from app.services.business_roles import lock_active_user
+from app.services.city_identity import same_city
 
 router = APIRouter(prefix="/api/subscriptions", tags=["subscriptions"])
 
@@ -43,7 +44,6 @@ class SubscriptionCreate(BaseModel):
         if len(v) > 100:
             raise ValueError("Название города слишком длинное")
         # Сохраняем оригинальный регистр (не делаем lower — это ломает translateCity на фронте)
-        # Дубликат-чек делается case-insensitive через ilike в запросе
         return v
 
     @field_validator("max_weight_t")
@@ -92,6 +92,18 @@ def _sub_to_out(s: RouteSubscription) -> dict:
     }
 
 
+async def _require_distinct_route(db, user_id, origin, destination):
+    # At most 50 saved routes. Use the same multilingual matching as notifications,
+    # without depending on database-specific lower() behavior for Cyrillic.
+    routes = await db.execute(
+        select(RouteSubscription.from_city, RouteSubscription.to_city).where(
+            RouteSubscription.user_id == user_id, RouteSubscription.is_active.is_(True)
+        )
+    )
+    if any(same_city(a, origin) and same_city(b, destination) for a, b in routes):
+        raise HTTPException(status_code=409, detail="Подписка на этот маршрут уже существует")
+
+
 # ── Endpoints ─────────────────────────────────────────────────────────────────
 
 @router.get("/")
@@ -115,9 +127,10 @@ async def create_subscription(
     db: AsyncSession = Depends(get_db),
     current_user=Depends(require_user),
 ):
-    """Создать подписку на маршрут. Лимит: 50 активных подписок."""
-    # Проверяем лимит по тарифному плану
+    """The safety cap covers all saved routes, even in the free pilot."""
     from app.services.plan_check import check_subscriptions_limit
+    # Serialize concurrent requests for the same account before counting and deduplicating.
+    current_user = await lock_active_user(db, current_user.id)
     count_res = await db.execute(
         select(func.count()).where(RouteSubscription.user_id == current_user.id)
     )
@@ -133,17 +146,7 @@ async def create_subscription(
     if not ok:
         raise HTTPException(status_code=403, detail=limit_err)
 
-    # Проверяем дубликаты (from_city + to_city + is_active), case-insensitive
-    dup_res = await db.execute(
-        select(RouteSubscription).where(
-            RouteSubscription.user_id == current_user.id,
-            func.lower(RouteSubscription.from_city) == data.from_city.lower(),
-            func.lower(RouteSubscription.to_city) == data.to_city.lower(),
-            RouteSubscription.is_active == True,  # noqa: E712
-        )
-    )
-    if dup_res.scalar_one_or_none():
-        raise HTTPException(status_code=409, detail="Подписка на этот маршрут уже существует")
+    await _require_distinct_route(db, current_user.id, data.from_city, data.to_city)
 
     sub = RouteSubscription(
         user_id      = current_user.id,
@@ -169,6 +172,8 @@ async def update_subscription(
     current_user=Depends(require_user),
 ):
     """Изменить подписку (активировать/деактивировать/поменять фильтры)."""
+    if data.is_active:
+        current_user = await lock_active_user(db, current_user.id)
     result = await db.execute(
         select(RouteSubscription).where(
             RouteSubscription.id == sub_id,
@@ -179,6 +184,8 @@ async def update_subscription(
     if not sub:
         raise HTTPException(status_code=404, detail="Подписка не найдена")
 
+    if data.is_active and not sub.is_active:
+        await _require_distinct_route(db, current_user.id, sub.from_city, sub.to_city)
     if data.is_active is not None:
         sub.is_active = data.is_active
     if data.notify_tg is not None:

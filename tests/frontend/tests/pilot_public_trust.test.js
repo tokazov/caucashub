@@ -58,8 +58,8 @@ test('empty public lists offer the appropriate own posting and assistance withou
  const rates=slice(html,'id="sec-rates"','id="sec-cabinet"');
  assert.match(rates,/rates_unavailable/);
  assert.doesNotMatch(rates,/\$0\.85|\+8%|47 рейсов|38 рейсов/);
- // Commercial values and activation handlers remain owner-controlled.
- assert.match(html,/Купить за ₾49/);assert.match(html,/Купить за ₾149/);
+ assert.doesNotMatch(html,/Купить за ₾|onclick="(?:openPlanPayment|choosePlan|openPromoteModal)/);
+ assert.match(html,/Сейчас доступ к CaucasHub бесплатный/);
  assert.doesNotMatch(html,/Все функции бесплатны|Первая биржа грузов Кавказа(?=<\/span>)/);
 });
 

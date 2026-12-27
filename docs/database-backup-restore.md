@@ -105,20 +105,26 @@ safety rather than treating a safe advanced counter as corrupted data. It does
 not claim byte-for-byte equality with a source counter read at an earlier moment.
 No application writes are blocked to force this comparison to pass.
 
-PostgreSQL can also reparse an unbounded varchar-array cast into equivalent
-per-element text casts during a dump/restore. Two application CHECK constraints
-on `public.notification_deliveries` (`channel` and `status`) exhibited this exact
-round trip. The verifier recognizes only their complete approved expressions,
-literal values/order and unbounded varchar/text casts. It verifies the current
-catalog definition's hash and requires an equivalent complete expression to
-match the original manifest hash. Other constraints and every other structural
-field still compare exactly; changed allowed values, columns, types, validation
-or unrelated definitions fail verification.
+PostgreSQL can move a cast from an unbounded varchar array to equivalent
+per-element text casts during a dump and restore. The verifier handles this
+only for four validated CHECK constraints in the public schema.
 
-Reports retain `structure_raw_hash_match` and record the two hash pairs when this
-proof is needed. `structure_match` is true only for exact structure or the strict
-proven equivalence; `restore_verified` additionally requires all data, record IDs,
-sequence invariants, foreign keys and large objects to match. Existing manifests,
+| Table | Constraint | Column | Exact values in order |
+| --- | --- | --- | --- |
+| notification_deliveries | ck_notification_deliveries_channel | channel | email, telegram |
+| notification_deliveries | ck_notification_deliveries_status | status | pending, sending, sent, failed, unknown, skipped |
+| platform_legal_acceptances | ck_platform_legal_acceptance_locale | locale | ru, ge |
+| platform_legal_acceptances | ck_platform_legal_acceptance_type | document_type | terms, privacy |
+
+The verifier checks the catalog definition against its hash and requires a
+complete equivalent expression to match the original manifest hash. All other
+constraints and structural fields must match exactly. A different allowed
+value, column, type, validation state or unrelated definition fails the check.
+
+Reports retain `structure_raw_hash_match` and record each hash pair that
+required a proof. `structure_match` requires an exact match or verified
+equivalence. `restore_verified` also requires matching data, record IDs,
+sequence invariants, foreign keys and large objects. Existing manifests,
 archives and earlier failed reports are never rewritten to mark them successful.
 
 The tool leaves the disposable database intact for inspection. It never drops a

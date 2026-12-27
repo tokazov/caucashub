@@ -512,8 +512,8 @@ async def promote_load(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_user)
 ):
-    """Поднять груз в топ ленты. hours: 24, 72, 168."""
-    from datetime import datetime, timezone, timedelta
+    """Legacy endpoint. Only settlement of an existing order can grant a paid boost."""
+    from app.services.plan_check import FREE_PILOT, platform_fee_mode
     if hours not in (24, 72, 168):
         raise HTTPException(status_code=400, detail="hours must be 24, 72 or 168")
 
@@ -524,11 +524,5 @@ async def promote_load(
     if load.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Not your load")
 
-    load.is_boosted = True
-    await db.commit()
-    return {
-        "ok": True,
-        "load_id": load_id,
-        "is_promoted": True,
-        "hours": hours
-    }
+    code = FREE_PILOT if platform_fee_mode() == FREE_PILOT else "payment_required"
+    raise HTTPException(403, detail={"code": code})

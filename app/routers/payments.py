@@ -26,11 +26,10 @@ from typing import Optional
 from app.database import get_db
 from app.models.payment import Payment
 from app.models.load import Load
-from app.models.user import User
+from app.models.user import User, UserPlan
 from app.routers.auth import require_user
-
-# ── Флаг включения оплат (PAYMENTS_ENABLED=false → временно отключено) ────────
-_PAYMENTS_ENABLED = os.getenv("PAYMENTS_ENABLED", "true").lower() not in ("false", "0", "no")
+from app.services import legal_catalog
+from app.services.plan_check import FREE_PILOT, platform_fee_mode
 
 
 logger = logging.getLogger(__name__)
@@ -248,19 +247,25 @@ async def create_payment(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_user),
 ):
-    # ── Проверка: оплаты временно отключены ─────────────────────────────────
-    if not _PAYMENTS_ENABLED:
+    # Keep old receipts and settlement of existing orders intact. No new order
+    # (including paid promotion) may reach either bank during the free pilot.
+    catalog = legal_catalog.load_catalog()
+    if platform_fee_mode(catalog) == FREE_PILOT:
         return {
             "ok": False,
             "enabled": False,
-            "message": "Оплата временно недоступна. Функция скоро вернётся.",
+            "code": FREE_PILOT,
+            "message": ("პლატფორმით სარგებლობა უფასოა. გადახდა გამორთულია."
+                        if current_user.lang == "ge" else "Платформа бесплатна. Покупки отключены."),
         }
 
     if data.type not in PRICES:
         raise HTTPException(400, detail=f"Unknown payment type. Valid: {list(PRICES)}")
+    if data.type.startswith("plan_") and data.type.removeprefix("plan_") not in {p.value for p in UserPlan}:
+        raise HTTPException(409, detail={"code": "plan_unavailable"})
 
     from app.services.legal_workflow import require_platform_acceptance
-    await require_platform_acceptance(db, current_user.id)
+    await require_platform_acceptance(db, current_user.id, catalog)
 
     amount = PRICES[data.type]
 

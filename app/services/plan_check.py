@@ -1,14 +1,19 @@
 """
 plan_check.py — лимиты тарифных планов CaucasHub.
 
-Тарифы:
+Архив тарифов. Квоты действуют только после явного включения платных услуг.
   free:     5 активных грузов, 10 откликов/мес, 1 подписка
   standard: 20 активных грузов, 50 откликов/мес, 10 подписок
   pro:      50 активных грузов, 100 откликов/мес, 20 подписок
   pro_plus: безлимит (0 = ∞)
   business: безлимит (0 = ∞)
 """
+from datetime import datetime
+import os
 from typing import Tuple
+from zoneinfo import ZoneInfo
+
+from app.services import legal_catalog
 
 PLAN_LIMITS = {
     "free":     {"loads": 5,  "responses": 10,  "subscriptions": 1},
@@ -19,6 +24,31 @@ PLAN_LIMITS = {
 }
 
 UPGRADE_URL = "/pricing"
+FREE_PILOT = "free_pilot"
+PAID_MODE = "price_shown_before_order"
+
+
+def platform_fee_mode(catalog=None) -> str:
+    """Default to the pilot. Neither stale environment flags nor a draft can enable sales."""
+    if os.getenv("PAYMENTS_ENABLED", "").strip().lower() != "true":
+        return FREE_PILOT
+    if catalog is None:
+        catalog = legal_catalog.load_catalog()
+    if (catalog["enabled"] and catalog["payment_model"].get("platform_fee_mode") == PAID_MODE
+            and catalog["effective_at"] <= datetime.now(ZoneInfo("Asia/Tbilisi")).date().isoformat()):
+        return PAID_MODE
+    return FREE_PILOT
+
+
+def assistant_fee_guidance(lang: str = "ru") -> str:
+    if platform_fee_mode() == FREE_PILOT:
+        if lang == "ge":
+            return ("CaucasHub-ზე განცხადებების განთავსება, გამოხმაურება და მარშრუტების გამოწერა უფასოა. "
+                    "გადაზიდვის ფასსა და გადახდაზე მხარეები პირდაპირ თანხმდებიან. ფასიან გეგმებს ნუ შესთავაზებ.")
+        return ("Размещение грузов и транспорта, отклики и подписки на маршруты в CaucasHub бесплатны. "
+                "Перевозку оплачивают напрямую по договорённости сторон. Не предлагай покупать тарифы.")
+    return ("მოქმედი ფასები გადაამოწმეთ პლატფორმაზე შეკვეთამდე." if lang == "ge"
+            else "Цены на услуги платформы уточняйте перед оформлением заказа на сайте.")
 
 
 def _plan_key(user) -> str:
@@ -28,8 +58,16 @@ def _plan_key(user) -> str:
     return str(plan) if plan else "free"
 
 
+def plan_terms(user) -> tuple[str, dict]:
+    mode = platform_fee_mode()
+    if mode == FREE_PILOT:
+        # Tariff quotas only. Safety caps, roles and stored entitlements are independent.
+        return mode, {"loads": 0, "responses": 0, "subscriptions": 0}
+    return mode, PLAN_LIMITS.get(_plan_key(user), PLAN_LIMITS["free"])
+
+
 def get_limits(user) -> dict:
-    return PLAN_LIMITS.get(_plan_key(user), PLAN_LIMITS["free"])
+    return plan_terms(user)[1]
 
 
 def check_loads_limit(user, active_loads_count: int) -> Tuple[bool, dict | None]:

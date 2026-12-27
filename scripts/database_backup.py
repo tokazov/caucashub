@@ -52,18 +52,23 @@ def digest_json(value: Any) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-_NOTIFICATION_CHECKS = {
+_ARRAY_CAST_CHECKS = {
     ("public", "notification_deliveries", "ck_notification_deliveries_channel"):
-        ("channel", ("email", "telegram")),
+        ("channel", ("email", "telegram"), "notification_delivery_check_array_cast_v1"),
     ("public", "notification_deliveries", "ck_notification_deliveries_status"):
-        ("status", ("pending", "sending", "sent", "failed", "unknown", "skipped")),
+        ("status", ("pending", "sending", "sent", "failed", "unknown", "skipped"),
+         "notification_delivery_check_array_cast_v1"),
+    ("public", "platform_legal_acceptances", "ck_platform_legal_acceptance_locale"):
+        ("locale", ("ru", "ge"), "platform_legal_acceptance_check_array_cast_v1"),
+    ("public", "platform_legal_acceptances", "ck_platform_legal_acceptance_type"):
+        ("document_type", ("terms", "privacy"), "platform_legal_acceptance_check_array_cast_v1"),
 }
 
 
-def _notification_check_candidates(definition: str, column: str, values: tuple[str, ...]) -> tuple[str, ...]:
+def _array_check_candidates(definition: str, column: str, values: tuple[str, ...]) -> tuple[str, ...]:
     """Finite PostgreSQL deparser variants, never a general SQL normalizer.
 
-    Only the two application-owned CHECKs below are eligible. Their literal
+    Only the named CHECKs in _ARRAY_CAST_CHECKS are eligible. Their literal
     values and order must match exactly. Unbounded character varying -> text
     relabels cannot truncate values; bounded casts, expressions, other types,
     collations, comments and trailing clauses are deliberately not recognized.
@@ -95,7 +100,7 @@ def _notification_check_candidates(definition: str, column: str, values: tuple[s
 
 def compare_structures(expected: dict[str, Any], actual: dict[str, Any],
                        actual_check_definitions: Mapping[tuple[str, str, str], str] | None = None) -> dict[str, Any]:
-    """Compare format-1 structures; prove only the two known cast relocations.
+    """Compare format-1 structures and prove only known cast relocations.
 
     The raw definitions are read from the restored catalog, used in memory,
     and never returned. A generated complete definition must hash to the
@@ -122,7 +127,7 @@ def compare_structures(expected: dict[str, Any], actual: dict[str, Any],
         identity = (restored.get("schema"), restored.get("table_name"), restored.get("name"))
         if not all(isinstance(value, str) for value in identity):
             return result
-        allowed = _NOTIFICATION_CHECKS.get(identity)
+        allowed = _ARRAY_CAST_CHECKS.get(identity)
         if allowed is None or restored.get("type") != "c" or restored.get("validated") is not True:
             return result
         original_fields = {key: value for key, value in original.items() if key != "definition_hash"}
@@ -138,28 +143,30 @@ def compare_structures(expected: dict[str, Any], actual: dict[str, Any],
         if (not isinstance(definition, str) or len(definition) > 1024
                 or hashlib.md5(definition.encode("utf-8")).hexdigest() != actual_hash):
             return result
-        column, values = allowed
-        candidates = _notification_check_candidates(definition, column, values)
+        column, values, proof_kind = allowed
+        candidates = _array_check_candidates(definition, column, values)
         if not any(hashlib.md5(candidate.encode("utf-8")).hexdigest() == expected_hash for candidate in candidates):
             return result
         comparable["constraints"][index]["definition_hash"] = expected_hash
         proofs.append({"schema": identity[0], "table_name": identity[1], "name": identity[2],
                        "expected_definition_hash": expected_hash, "actual_definition_hash": actual_hash,
-                       "proof": "notification_delivery_check_array_cast_v1"})
+                       "proof": proof_kind})
     if proofs and digest_json(comparable) == digest_json(expected):
         result.update(structure_match=True, structure_semantic_verified=True, structure_semantic_proofs=proofs)
     return result
 
 
-async def notification_check_definitions(conn: asyncpg.Connection) -> dict[tuple[str, str, str], str]:
-    """Read only the two static control CHECK definitions, never user table rows."""
+async def array_check_definitions(conn: asyncpg.Connection) -> dict[tuple[str, str, str], str]:
+    """Read the approved catalog entries by exact schema, table and CHECK name."""
+    schemas, tables, names = zip(*_ARRAY_CAST_CHECKS)
     rows = await conn.fetch("""
         SELECT n.nspname AS schema,c.relname AS table_name,k.conname AS name,
                pg_get_constraintdef(k.oid,true) AS definition
         FROM pg_constraint k JOIN pg_class c ON c.oid=k.conrelid JOIN pg_namespace n ON n.oid=c.relnamespace
-        WHERE n.nspname='public' AND c.relname='notification_deliveries' AND k.contype='c'
-          AND k.conname IN ('ck_notification_deliveries_channel','ck_notification_deliveries_status')
-    """)
+        JOIN unnest($1::text[], $2::text[], $3::text[]) AS wanted(schema_name, table_name, check_name)
+          ON n.nspname=wanted.schema_name AND c.relname=wanted.table_name AND k.conname=wanted.check_name
+        WHERE k.contype='c' AND k.convalidated
+    """, schemas, tables, names)
     return {(row["schema"], row["table_name"], row["name"]): row["definition"] for row in rows}
 
 
@@ -567,7 +574,7 @@ async def restore_test(connection: Connection, manifest_path: Path, pg_bin: Path
         async with conn.transaction(isolation="repeatable_read", readonly=True):
             actual = await fingerprint_database(conn)
             sequence_checks = await sequence_invariants(conn, actual["sequences"])
-            check_definitions = await notification_check_definitions(conn)
+            check_definitions = await array_check_definitions(conn)
         expected = metadata["database"]
         safe_sequences = all(item["safe_next_owned_id"] is not False for item in sequence_checks)
         structure_comparison = compare_structures(expected["structure"], actual["structure"], check_definitions)

@@ -817,28 +817,9 @@ const INTL = [];
 const TRUCKS = []; // Public empty states must not fall back to sample carriers.
 
 // ══════════════════════════════════════════════════════
-// ПОДПИСКИ — переключить в true когда наберём базу
-const SUBSCRIPTIONS_ENABLED = false;
-// ══════════════════════════════════════════════════════
-
-// Планы подписок
-const PLANS = {
-  free:     { name:'Бесплатно',  price:0,   color:'#888',    contacts:0,  responds:0,  priority:false, urgent:false },
-  standard: { name:'Стандарт',   price:35,  color:'#3498db', contacts:50, responds:50, priority:false, urgent:false },
-  pro:      { name:'Про',        price:80,  color:'#f7b731', contacts:-1, responds:-1, priority:true,  urgent:true  },
-};
-
-// Проверка доступа (пока SUBSCRIPTIONS_ENABLED=false — всё разрешено)
-function canSeeContact(){ return !SUBSCRIPTIONS_ENABLED || userHasPlan('standard'); }
-function canRespond(){    return !SUBSCRIPTIONS_ENABLED || userHasPlan('standard'); }
-function canSeeUrgent(){  return !SUBSCRIPTIONS_ENABLED || userHasPlan('pro'); }
-function userHasPlan(min){
-  if(!user) return false;
-  const order=['free','standard','pro'];
-  const userIdx=order.indexOf(user.plan||'free');
-  const minIdx=order.indexOf(min);
-  return userIdx>=minIdx;
-}
+// В пилоте доступ не зависит от старого тарифа. Права проверяет API.
+function canSeeContact(){ return !!user; }
+function canRespond(){ return !!user; }
 
 let scope='local', lang='ru', user=null, cargoData=[...LOCAL];
 window._truckCache = {}; // кеш данных грузовиков для безопасного onclick (fix: JSON.stringify в атрибуте)
@@ -1389,25 +1370,7 @@ function openCargo(d){
   const _descText = d.desc && d.desc !== 'Груз без описания' ? d.desc : ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).default_desc||'Груз без описания');
   document.getElementById('mDesc').textContent=_descText;
 
-  // Контакты владельца груза — доступны только от Стандарт
-  const _mContactBlock = document.getElementById('mOwnerContacts');
-  if(_mContactBlock){
-    const _canSeeContacts = user && user.plan && user.plan !== 'free';
-    if(_canSeeContacts && (d.owner_phone || d.owner_email)){
-      _mContactBlock.style.display='';
-      _mContactBlock.innerHTML=`
-        <div style="font-size:11px;color:#aaa;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Контакты грузовладельца</div>
-        ${d.owner_phone ? `<a href="tel:${esc(d.owner_phone)}" style="display:block;font-size:14px;font-weight:700;color:#1a6ec0;text-decoration:none;margin-bottom:4px">📞 ${esc(d.owner_phone)}</a>` : ''}
-        ${d.owner_email ? `<a href="mailto:${esc(d.owner_email)}" style="display:block;font-size:13px;color:#555;text-decoration:none">✉️ ${esc(d.owner_email)}</a>` : ''}
-      `;
-    } else if(!_canSeeContacts){
-      _mContactBlock.style.display='none'; // pricing disabled
-      if(false) _mContactBlock.innerHTML=`<div style="font-size:13px;color:#888;padding:10px;background:#fff8e6;border-radius:8px;border:1px solid #f7b731;text-align:center">🔒 ${(TRANSLATIONS[lang]||TRANSLATIONS['ru']).contacts_locked||'Контакты доступны от'} <b>${(TRANSLATIONS[lang]||TRANSLATIONS['ru']).pw_standard||'Стандарт'} ₾35 ${(TRANSLATIONS[lang]||TRANSLATIONS['ru']).pw_per_month||'мес'}</b><br><button onclick="closeModal('cargoOverlay');setTimeout(()=>openPaywall('contact'),200)" style="margin-top:8px;background:#f7b731;color:#1a1a2e;border:none;padding:6px 16px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer">${(TRANSLATIONS[lang]||TRANSLATIONS['ru']).details_link||'Подробнее →'}</button></div>`;
-    } else {
-      _mContactBlock.style.display='none';
-    }
-  }
-
+  // Контакты сторон доступны участникам в сделке, а не по тарифу в публичной карточке.
   document.getElementById('mPrice').textContent=`${d.cur||'\$'}${d.price.toLocaleString()}`;
   const _kmBlock = document.getElementById('mKmBlock');
   if(_kmBlock) _kmBlock.style.display = '';
@@ -1438,7 +1401,6 @@ function openCargo(d){
           <button onclick="editMyLoad(${d.id})" style="flex:1;background:#1a1a2e;color:#fff;border:none;padding:14px;border-radius:10px;font-size:15px;font-weight:800;cursor:pointer">${(TRANSLATIONS[lang]||TRANSLATIONS['ru']).btn_edit||'✏️ Редактировать'}</button>
           <button onclick="closeModal('cargoOverlay');deleteMyLoad(${d.id})" style="background:#e74c3c;color:#fff;border:none;padding:14px;border-radius:10px;font-size:18px;cursor:pointer;min-width:54px">🗑️</button>
         </div>
-        <button onclick="closeModal('cargoOverlay');openPromoteModal(${d.serverId||d.id})" style="width:100%;background:#fff8e1;color:#b8860b;border:2px solid #f7b731;padding:12px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer">${(TRANSLATIONS[lang]||TRANSLATIONS['ru']).btn_promote_top||'⭐ Поднять в топ'}</button>
       </div>`;
     } else if(!currentUserId) {
       // ADR-008: незалогиненный — показываем приглашение войти, кнопки нет
@@ -1495,9 +1457,6 @@ function doRespond(){
   if(typeof window!=='undefined'&&window.CaucasLegal&&!window.CaucasLegal.allowAction())return;
   const _respondOwner=user,_respondToken=_tk;
   const _responseCurrent=()=>user===_respondOwner&&getToken()===_respondToken;
-
-  // Тарификация временно отключена
-  // if(!user || user.plan === 'free'){ paywallOverlay — DISABLED }
 
   // Проверка профиля — только для перевозчиков (carrier)
   // shipper и both могут откликаться без заполнения профиля перевозчика
@@ -1789,130 +1748,20 @@ function updateRespondCount(){
     }
   });
 }
-// ── PAYWALL ───────────────────────────────────────────
+// Существующие ссылки открывают справку о бесплатном доступе.
+// Ответ об ограничении от старого сервера никогда не означает покупку доступа.
 function openPaywall(reason){
-  var pw = document.getElementById('paywallOverlay');
-  if(!pw) return;
-  pw.dataset.reason = reason || '';
-  _applyPaywallLang();
-  document.getElementById('paywallOverlay').classList.add('on');
+  if(reason){ showLimitModal(); return; }
+  const dialog = document.getElementById('paywallOverlay');
+  if(!dialog) return;
+  dialog.classList.add('on');
+  const body = dialog.querySelector('.modal');
+  if(body) trapFocus(body);
 }
 
-function _applyPaywallLang() {
-  var isGe = lang === 'ge';
-  var pw = document.getElementById('paywallOverlay');
-  if(!pw) return;
-  // Описания планов
-  var features = {
-    free: isGe
-      ? '✅ 5 აქტიური ტვირთი<br>✅ 10 გამოხ./თვეში<br>✅ 1 გამოწ. მარშრ.<br>✅ rs.ge ექსპ.'
-      : '✅ 5 активных грузов<br>✅ 10 откликов/мес<br>✅ 1 подписка на маршрут<br>✅ Экспорт rs.ge',
-    pro: isGe
-      ? '✅ 50 აქტ. ტვირთი<br>✅ 100 გამოხ./თვეში<br>✅ 20 გამოწ. მარშრ.<br>✅ პრიორ. მხარდ.'
-      : '✅ 50 активных грузов<br>✅ 100 откликов/мес<br>✅ 20 подписок<br>✅ Приоритетная поддержка',
-    business: isGe
-      ? '✅ ულიმიტო ტვირთი<br>✅ ულიმიტო გამოხ.<br>✅ ულიმიტო გამოწ.<br>✅ 24/7 მხარდ.<br>✅ პირ. მენეჯ.'
-      : '✅ Безлимит грузов<br>✅ Безлимит откликов<br>✅ Безлимит подписок<br>✅ Поддержка 24/7<br>✅ Персональный менеджер',
-  };
-
-  ['free','pro','business'].forEach(function(plan) {
-    var el = pw.querySelector('[data-pw-plan="' + plan + '"]');
-    if(!el) return;
-    var feat = el.querySelector('[data-pw-features]');
-    if(feat) feat.innerHTML = features[plan] || '';
-    // Кнопки покупки
-    var btn = el.querySelector('[data-pw-btn]');
-    if(btn) {
-      var prices = {pro:'49', business:'149'};
-      var price = prices[plan];
-      btn.textContent = isGe ? ('💳 შეძენა ₾' + price + '-ად') : ('💳 Купить за ₾' + price);
-    }
-    // Free кнопка — текущий план
-    var freeBtn = el.querySelector('#paywallBtnFree');
-    if(freeBtn) freeBtn.textContent = isGe ? 'მიმდინარე გეგმა' : 'Текущий план';
-    // Популярный бейдж
-    var popBadge = el.querySelector('[data-i18n="pw_best"]');
-    if(popBadge) popBadge.textContent = isGe ? '⭐ პოპულარული' : '⭐ ПОПУЛЯРНЫЙ';
-  });
-
-  pw.querySelectorAll('[data-i18n="pw_per_month"]').forEach(function(el) {
-    el.textContent = isGe ? '/თვეში' : '/мес';
-  });
-  // Translate the reason on language changes too; never infer it from rendered text.
-  var reasons = isGe ? {
-    contact:['კონტაქტების სანახავად საჭიროა გამოწერა','ნახეთ ტვირთის მფლობელის ტელეფონი და ელფოსტა'],
-    respond:['ტვირთებზე გამოხმაურებისთვის საჭიროა გამოწერა','გაუგზავნეთ განაცხადები ტვირთის მფლობელებს'],
-    urgent:['სასწრაფო ტვირთები ხელმისაწვდომია Pro ტარიფზე','მიიღეთ სასწრაფო ტვირთები პირველებს შორის']
-  } : {
-    contact:['Чтобы видеть контакты — нужна подписка','Откройте телефон и email грузовладельца'],
-    respond:['Чтобы откликаться на грузы — нужна подписка','Отправляйте заявки грузовладельцам напрямую'],
-    urgent:['Срочные грузы доступны на тарифе Pro','Получайте срочные грузы первыми']
-  };
-  var reason = reasons[pw.dataset.reason];
-  var titleEl = pw.querySelector('#paywallTitle');
-  var subEl = pw.querySelector('#paywallSub');
-  if(titleEl) titleEl.textContent = reason ? reason[0] : (isGe ? 'სატარიფო გეგმები' : 'Тарифные планы');
-  if(subEl) subEl.textContent = reason ? reason[1] : '';
-
-  // Нижний текст
-  var freeNow = pw.querySelector('[data-i18n="pw_free_now"]');
-  if(freeNow) freeNow.textContent = isGe ? 'განცხადებების ნახვა და რეგისტრაცია ხელმისაწვდომია გამოწერის გარეშე.' : 'Просмотр объявлений и регистрация доступны без подписки.';
-  var comingSoon = pw.querySelector('[data-i18n="pw_coming_soon"]');
-  if(comingSoon) comingSoon.textContent = isGe ? 'გადახდამდე მხარდაჭერასთან დააზუსტეთ ფასიანი გეგმის ჩართვის პირობები.' : 'Перед оплатой уточните условия подключения платного плана у поддержки.';
-}
-function choosePlan(plan){
-  if(!user || !getToken()){ openAuth('login'); return; }
-  const btn = document.querySelector('[onclick="choosePlan(\''+plan+'\')"]');
-  if(btn){ btn.textContent='⏳ Создаём платёж...'; btn.disabled=true; }
-  fetch('https://api-production-f3ea.up.railway.app/api/billing/create-payment?plan='+plan, {
-    method: 'POST',
-    headers: {'Authorization': 'Bearer '+getToken()}
-  }).then(r=>r.json()).then(d=>{
-    if(d.payment_url){
-      closeModal('paywallOverlay');
-      window.open(d.payment_url, '_blank');
-    } else {
-      showToastWarn('❌ Ошибка платежа: ' + (d.detail || 'попробуйте позже'));
-      if(btn){btn.textContent=(TRANSLATIONS[lang]||TRANSLATIONS['ru']).btn_connecting||'Подключить';btn.disabled=false;}
-    }
-  }).catch(()=>{
-    showToastWarn('⚠️ Нет связи. Проверьте интернет.');
-    if(btn){btn.textContent=(TRANSLATIONS[lang]||TRANSLATIONS['ru']).btn_connecting||'Подключить';btn.disabled=false;}
-  });
-}
-
-// Показать статус подписки в кабинете
-async function loadBillingStatus(){
-  if(!user || !getToken()) return;
-  try{
-    const r = await fetch('https://api-production-f3ea.up.railway.app/api/billing/status',{
-      headers:{'Authorization':'Bearer '+getToken()}
-    });
-    const d = await r.json();
-    if(!d.plan) return;
-    // Обновляем бейдж плана
-    const pb = document.getElementById('profilePlanBadge');
-    if(pb) pb.innerHTML = getPlanBadge();
-    user.plan = d.plan;
-    user.responds_used = d.responds_used;
-    user.responds_limit = d.responds_limit;
-    // Показываем счётчик откликов если carrier/both
-    const role = user.role || 'carrier';
-    if(role !== 'shipper'){
-      const limit = d.responds_limit === -1 ? '∞' : d.responds_limit;
-      const usedEl = document.getElementById('billingRespondsUsed');
-      if(usedEl) usedEl.textContent = d.responds_used + ' / ' + limit + ' откликов в этом месяце';
-    }
-  }catch(e){}
-}
-
-// ── SUBSCRIPTION BADGE ────────────────────────────────
 function getPlanBadge(){
-  if(!SUBSCRIPTIONS_ENABLED) return '<span style="background:#2ecc71;color:#fff;font-size:10px;padding:2px 8px;border-radius:8px;font-weight:700">Бесплатный период</span>';
-  const plan=user?.plan||'free';
-  const colors={free:'#888',standard:'#3498db',pro:'#f7b731',pro_plus:'#6c3483'};
-  const names={free:'Бесплатно',standard:'Стандарт',pro:'Про',pro_plus:'Про+'};
-  return `<span style="background:${colors[plan]};color:#fff;font-size:10px;padding:2px 8px;border-radius:8px;font-weight:700">${names[plan]}</span>`;
+  const label = (TRANSLATIONS[lang] || TRANSLATIONS.ru).free_access;
+  return '<span data-i18n="free_access" style="background:#2ecc71;color:#fff;font-size:10px;padding:2px 8px;border-radius:8px;font-weight:700">'+label+'</span>';
 }
 
 function showPhone(){
@@ -2384,6 +2233,7 @@ function resetCabinetState(clearDraft=false){
   window.allLoads=[];
   if(typeof _transportOffers!=='undefined')_transportOffers=[];
   if(typeof _transportTotal!=='undefined')_transportTotal=0;
+  if(typeof _transportErrorKey!=='undefined')_transportErrorKey=null;
   if(typeof _transportRequestRevision!=='undefined')_transportRequestRevision++;
   if(typeof _transportLoading!=='undefined')_transportLoading=false;
   if(typeof _cancelTransportRender==='function')_cancelTransportRender();
@@ -3331,7 +3181,6 @@ function switchCabTab(tab, el){
  if(tab === 'transport-requests-in') loadIncomingTransportRequests();
  if(tab === 'transport-requests-out') loadMyTransportRequestsOut();
  if(tab === 'transport-subs') { loadMyTransportSubs(); if(typeof applyLang==='function') applyLang(lang); var _T2=TRANSLATIONS[lang]||TRANSLATIONS['ru']; var _f=document.getElementById('tsSubFrom'); if(_f&&_T2.transport_sub_from_ph) _f.placeholder=_T2.transport_sub_from_ph; var _t=document.getElementById('tsSubTo'); if(_t&&_T2.transport_sub_to_ph) _t.placeholder=_T2.transport_sub_to_ph; }
- if(tab === 'pricing') { renderPricingTab(); }
  if(tab === 'payments') { loadMyPayments(); }
  if(typeof window!=='undefined'){
   window.CaucasMessages?.visibilityChanged?.();
@@ -3339,59 +3188,6 @@ function switchCabTab(tab, el){
  }
 }
 
-function renderPricingTab() {
-  var container = document.getElementById('cabTab-pricing');
-  if(!container) return;
-  var _T = TRANSLATIONS[lang] || TRANSLATIONS['ru'];
-  var u = typeof user !== 'undefined' ? user : null;
-  var plan = (u && u.plan) ? u.plan : 'free';
-  var isGe = lang === 'ge';
-
-  // Переводим заголовок и подзаголовок
-  var titleEl = container.querySelector('[data-i18n-pricing="title"]');
-  if(titleEl) titleEl.textContent = _T.pricing_title || '💳 Тарифные планы';
-  var subEl = container.querySelector('[data-i18n-pricing="subtitle"]');
-  if(subEl) subEl.textContent = _T.pricing_subtitle || 'Выберите подходящий план для вашего бизнеса';
-
-  // Переводим план descriptions
-  var planTexts = {
-    free: isGe
-      ? ['5 აქტიური ტვირთი','10 გამოხმაურება/თვე','1 მარშრუტის გამოწერა','rs.ge-ის ექსპორტი']
-      : ['5 активных грузов','10 откликов в месяц','1 подписка на маршрут','Экспорт rs.ge'],
-    pro: isGe
-      ? ['50 აქტიური ტვირთი','100 გამოხმაურება/თვე','20 მარშრუტის გამოწერა','პრიორიტეტული მხარდაჭერა']
-      : ['50 активных грузов','100 откликов в месяц','20 подписок на маршрут','Приоритетная поддержка'],
-    business: isGe
-      ? ['ულიმიტო ტვირთი','ულიმიტო გამოხმაურება','ულიმიტო გამოწერა','24/7 მხარდაჭერა','პირადი მენეჯერი']
-      : ['Безлимит грузов','Безлимит откликов','Безлимит подписок','Поддержка 24/7','Персональный менеджер'],
-  };
-
-  Object.keys(planTexts).forEach(function(planKey) {
-    var el = container.querySelector('[data-plan="' + planKey + '"]');
-    if(!el) return;
-    var descEl = el.querySelector('[data-pricing-desc]');
-    if(descEl) {
-      descEl.innerHTML = planTexts[planKey].map(function(t){ return '✅ ' + t; }).join('<br>');
-    }
-  });
-
-  // Переводим кнопки "Популярный" / "Купить"
-  var popEl = container.querySelector('[data-pricing-popular]');
-  if(popEl) popEl.textContent = _T.pricing_popular || 'Популярный';
-  var perMonthEls = container.querySelectorAll('[data-pricing-month]');
-  perMonthEls.forEach(function(e){ e.textContent = _T.pricing_per_month || '/мес'; });
-
-  // Переводим кнопки покупки
-  var buyProBtn = container.querySelector('[data-plan="pro"] [onclick*="openPlanPayment"]');
-  if(buyProBtn) buyProBtn.textContent = (isGe ? '💳 შეძენა ₾49-ად' : '💳 Купить за ₾49');
-  var buyBizBtn = container.querySelector('[data-plan="business"] [onclick*="openPlanPayment"]');
-  if(buyBizBtn) buyBizBtn.textContent = (isGe ? '💳 შეძენა ₾149-ად' : '💳 Купить за ₾149');
-
-  // Бейдж текущего плана
-  container.querySelectorAll('.plan-current-badge').forEach(function(b){ b.style.display='none'; });
-  var badge = container.querySelector('[data-plan="' + plan + '"] .plan-current-badge');
-  if(badge) { badge.textContent = _T.pricing_current || '✓ Ваш текущий план'; badge.style.display='block'; }
-}
 function showCabinet(){
   var empty = document.getElementById('ordersEmpty');
   var panel = document.getElementById('cabinetPanel');
@@ -3528,7 +3324,6 @@ function renderCabLoads(){
  + '<div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0">'
  + '<button onclick="editMyLoad(' + l.id + ')" class="cab-btn edit">✏️ ' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).btn_edit_short||'Изменить') + '</button>'
  + '<button onclick="deleteMyLoad(' + l.id + ')" class="cab-btn del">✕ ' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).btn_delete||'Удалить') + '</button>'
- + '<button onclick="openPromoteModal(' + (l.serverId||l.id) + ')" class="cab-btn" style="background:#fff8e1;color:#b8860b;border:1px solid #f7b731;font-size:11px;padding:5px 8px;white-space:nowrap">'+((TRANSLATIONS[lang]||TRANSLATIONS['ru']).btn_promote_top||'⭐ Поднять в топ')+'</button>'
  + '</div></div>'
  + '<div class="cab-load-footer" style="margin-top:10px">' + respBadge + '</div>'
  + respBlock
@@ -4103,24 +3898,19 @@ const TRANSLATIONS = {
     cab_analytics: '📊 Моя аналитика',
     cab_settings: '⚙️ Настройки аккаунта',
     cab_notifications: '🔔 Уведомления',
-    cab_pricing: '💳 Тарифы и подписка',
-    pw_title: 'Тарифные планы',
-    pw_free: 'Бесплатно',
-    pw_standard: 'Стандарт',
-    pw_pro: 'Про',
-    pw_proplus: 'Про+',
-    pw_best: '⭐ ЛУЧШИЙ ВЫБОР',
-    pw_per_month: '/мес',
-    pw_current_plan: 'Текущий план',
-    pw_subscribe: 'Подключить',
-    pw_free_features: '✅ Просмотр грузов\n✅ Регистрация\n✅ Добавить транспорт\n❌ Отклики\n❌ Контакты',
-    pw_standard_features: '✅ 50 откликов/мес\n✅ Контакты грузовладельца\n✅ Верификация компании\n❌ Приоритет\n❌ Мари бот',
-    pw_pro_features: '✅ Безлимит откликов\n✅ Контакты грузовладельца\n✅ Приоритет в выдаче\n✅ Срочные грузы первым\n✅ AI диспетчер Мари',
-    pw_proplus_features: '✅ Всё из Про\n✅ Мари мониторит биржу\n✅ Уведомления по маршрутам\n✅ AI менеджер Мари 24/7',
-    pw_free_now: 'Просмотр объявлений и регистрация доступны без подписки.',
-    pw_coming_soon: 'Перед оплатой уточните условия подключения платного плана у поддержки.',
+    cab_pricing: '💳 Условия доступа',
+    free_access: 'Сейчас доступ к CaucasHub бесплатный',
+    free_info: '📊 Как работает платформа →',
+    free_listing_title: 'Объявления и отклики',
+    free_listing: 'Размещайте грузы и транспорт, откликайтесь на объявления и общайтесь в чате бесплатно.',
+    free_routes_title: 'Уведомления по маршрутам',
+    free_routes: 'Подпишитесь в кабинете на нужный маршрут. Уведомления о новых грузах и машинах бесплатны.',
+    free_payment_title: 'Оплата перевозки',
+    free_payment: 'Заказчик согласует цену с перевозчиком и платит ему напрямую. CaucasHub не принимает оплату за перевозку.',
+    free_back: 'Вернуться к регистрации',
+    free_route_limit: 'Достигнут предел подписок на маршруты. Удалите ненужную подписку и попробуйте снова.',
+    free_action_limit: 'Действие временно недоступно. Попробуйте позже или обратитесь в поддержку.',
     ad_label: 'Реклама',
-    contacts_locked: 'Контакты доступны от',
     details_link: 'Подробнее →',
     rules_title: '📋 Правила использования',
     rules_updated: 'Информационная редакция: декабрь 2026',
@@ -4163,7 +3953,6 @@ const TRANSLATIONS = {
     cab_report: '📊 Отчёт',
     cab_payments: '🧾 История',
     cab_subscriptions: '🔔 Подписки',
-    cab_see_rates: '📊 Посмотреть тарифы →',
     cab_transport_offers: '🚛 Мой транспорт',
     cab_transport_requests_in: '📥 Запросы',
     cab_transport_requests_out: '📤 На транспорт',
@@ -4264,7 +4053,21 @@ const TRANSLATIONS = {
     transport_bump_error: 'Не удалось подтвердить поднятие. Повторите попытку.',
     transport_bump_auth: 'Поднятие недоступно. Проверьте вход в аккаунт.',
     transport_bump_unavailable: 'Поднятие недоступно для этого предложения. Обновите список.',
-    transport_bump_expired: 'Срок доступности истёк. Измените даты и подтвердите доступность.',
+    transport_include_expired: 'Показать также объявления с истёкшим сроком',
+    transport_bump_expired: 'Измените даты, если машина свободна в другой день.',
+    transport_today: 'Подтвердить на сегодня',
+    transport_recheck: 'Подтвердить доступность',
+    transport_rechecked: 'Доступность подтверждена. Даты сохранены.',
+    transport_needs_check: 'Подтвердите, если машина ещё свободна',
+    transport_count_one: 'предложение транспорта',
+    transport_count_few: 'предложения транспорта',
+    transport_today_pending: 'Подтверждаем…',
+    transport_today_success: 'Машина доступна до конца дня по Тбилиси.',
+    transport_today_error: 'Не удалось подтвердить доступность. Обновите список и проверьте объявление.',
+    transport_today_duplicate: 'На сегодня уже есть такое объявление.',
+    transport_today_invalid: 'Проверьте маршрут, кузов и грузоподъёмность в редакторе.',
+    transport_today_role: 'Для подтверждения выберите роль перевозчика в профиле.',
+    transport_today_legal: 'Примите актуальные условия платформы в кабинете.',
     transport_bump_demo: 'Демо-предложение нельзя поднять.',
     transport_bump_next: 'Снова можно поднять: ',
     post_transport_sub: 'Укажите маршрут и характеристики машины',
@@ -4367,18 +4170,9 @@ const TRANSLATIONS = {
     login_for_orders: 'Войдите в аккаунт чтобы видеть свои заказы',
     login_for_cab: 'Войдите чтобы видеть свои грузы, отклики и сделки',
     no_notifs: 'Уведомлений нет',
-    sub_all_standard: '✅ Всё из Стандарта',
-    sub_50resp: '✅ 50 откликов в месяц',
-    sub_unlimited: '✅ Безлимитные отклики',
-    sub_verify: '✅ Верификация компании',
-    sub_contacts: '✅ Видите контакты грузовладельца',
-    sub_priority: '✅ Приоритет в выдаче',
-    sub_urgent_first: '✅ Срочные грузы первым',
-    sub_ai: '✅ AI диспетчер без лимитов',
     sub_loads_find: 'Грузы находят тебя сами',
     notif_my_routes: 'Грузы по моим маршрутам',
     notif_rate_changes: 'Изменение ставок на маршрутах',
-    per_month: '/мес',
     loading_text: 'Загрузка...',
     added: 'Добавлен',
     added_today: 'Добавлен сегодня',
@@ -4400,6 +4194,7 @@ const TRANSLATIONS = {
     th_body: 'КУЗОВ',
     th_date_short: 'ДАТА',
     transport_loading: '⏳ Загружаем предложения...',
+    transport_timeout: 'Запрос занял слишком долго',
     unit_capacity: 'вмест.',
     cabinet_title: 'Личный кабинет',
     auth_tab_register: 'Регистрация',
@@ -4427,16 +4222,6 @@ const TRANSLATIONS = {
     err_fill_cities: 'Заполните города Откуда и Куда',
     err_network: 'Ошибка сети',
     btn_edit: '✏️ Редактировать',
-    btn_promote_top: '⭐ Поднять в топ',
-    btn_buy: '💳 Купить за',
-    promote_modal_title: '⭐ Поднять груз в топ',
-    promote_modal_desc: 'Ваш груз будет показываться первым в ленте.',
-    promote_close: 'Закрыть',
-    pricing_title: '💳 Тарифные планы',
-    pricing_subtitle: 'Выберите подходящий план для вашего бизнеса',
-    pricing_popular: 'Популярный',
-    pricing_per_month: '/мес',
-    pricing_current: '✓ Ваш текущий план',
     lbl_rate_modal: 'Ставка',
     lbl_distance: 'По дороге',
     pay_cash_short: 'Наличные',
@@ -4807,24 +4592,19 @@ const TRANSLATIONS = {
     cab_analytics: '📊 ჩემი ანალიტიკა',
     cab_settings: '⚙️ ანგარიშის პარამეტრები',
     cab_notifications: '🔔 შეტყობინებები',
-    cab_pricing: '💳 ტარიფები და გამოწერა',
-    pw_title: 'ტარიფული გეგმები',
-    pw_free: 'უფასო',
-    pw_standard: 'სტანდარტი',
-    pw_pro: 'პრო',
-    pw_proplus: 'პრო+',
-    pw_best: '⭐ საუკეთესო არჩევანი',
-    pw_per_month: '/თვეში',
-    pw_current_plan: 'მიმდინარე გეგმა',
-    pw_subscribe: 'გამოწერა',
-    pw_free_features: '✅ ტვირთების ნახვა\n✅ რეგისტრაცია\n✅ ტრანსპორტის დამატება\n❌ გამოხმაურება\n❌ კონტაქტები',
-    pw_standard_features: '✅ 50 გამოხმაურება/თვეში\n✅ დამქირავებლის კონტაქტები\n✅ კომპანიის ვერიფიკაცია\n❌ პრიორიტეტი\n❌ მარი ბოტი',
-    pw_pro_features: '✅ შეუზღუდავი გამოხმაურება\n✅ დამქირავებლის კონტაქტები\n✅ პრიორიტეტი გამოცემაში\n✅ სასწრაფო ტვირთები პირველი\n✅ AI დისპეჩერი მარი',
-    pw_proplus_features: '✅ პრო-ს ყველაფერი\n✅ მარი მონიტორინგს უწევს ბირჟას\n✅ შეტყობინებები მარშრუტებზე\n✅ AI მენეჯერი მარი 24/7',
-    pw_free_now: 'განცხადებების ნახვა და რეგისტრაცია ხელმისაწვდომია გამოწერის გარეშე.',
-    pw_coming_soon: 'გადახდამდე მხარდაჭერასთან დააზუსტეთ ფასიანი გეგმის ჩართვის პირობები.',
+    cab_pricing: '💳 წვდომის პირობები',
+    free_access: 'CaucasHub-ზე წვდომა ამჟამად უფასოა',
+    free_info: '📊 როგორ მუშაობს პლატფორმა →',
+    free_listing_title: 'განცხადებები და გამოხმაურებები',
+    free_listing: 'განათავსეთ ტვირთისა და ტრანსპორტის განცხადებები, გამოეხმაურეთ შეთავაზებებს და ისარგებლეთ ჩატით უფასოდ.',
+    free_routes_title: 'შეტყობინებები მარშრუტებზე',
+    free_routes: 'პირად გვერდზე გამოიწერეთ სასურველი მარშრუტი. ახალი ტვირთისა და ტრანსპორტის შესახებ შეტყობინებები უფასოა.',
+    free_payment_title: 'გადაზიდვის საფასური',
+    free_payment: 'დამკვეთი ფასს გადამზიდავთან ათანხმებს და მას პირდაპირ უხდის. CaucasHub გადაზიდვის საფასურს არ იღებს.',
+    free_back: 'რეგისტრაციაზე დაბრუნება',
+    free_route_limit: 'მარშრუტების გამოწერების მაქსიმალურ რაოდენობას მიაღწიეთ. წაშალეთ არასაჭირო გამოწერა და სცადეთ ხელახლა.',
+    free_action_limit: 'მოქმედება დროებით მიუწვდომელია. სცადეთ მოგვიანებით ან დაუკავშირდით მხარდაჭერის გუნდს.',
     ad_label: 'რეკლამა',
-    contacts_locked: 'კონტაქტები ხელმისაწვდომია',
     details_link: 'დეტალურად →',
     rules_title: '📋 გამოყენების წესები',
     rules_updated: 'საინფორმაციო რედაქცია: დეკემბერი 2026',
@@ -4867,7 +4647,6 @@ const TRANSLATIONS = {
     cab_report: '📊 ანგარიში',
     cab_payments: '🧾 ისტორია',
     cab_subscriptions: '🔔 გამოწერები',
-    cab_see_rates: '📊 ტარიფების ნახვა →',
     this_month: 'ამ თვეში',
     earned_march: 'გამომუშავებული (მარ)',
     analytics_note: 'სრული ანალიტიკა ხელმისაწვდომი იქნება პლატფორმაზე პირველი რეალური გარიგებების შემდეგ',
@@ -4943,18 +4722,9 @@ const TRANSLATIONS = {
     login_for_orders: 'შედით ანგარიშში შეკვეთების სანახავად',
     login_for_cab: 'შედით ტვირთების სანახავად',
     no_notifs: 'შეტყობინება არ არის',
-    sub_all_standard: '✅ სტანდარტის ყველაფერი',
-    sub_50resp: '✅ 50 გამოხმაურება თვეში',
-    sub_unlimited: '✅ ულიმიტო გამოხმაურებები',
-    sub_verify: '✅ კომპანიის ვერიფიკაცია',
-    sub_contacts: '✅ ტვირთის მფლობელის კონტაქტები',
-    sub_priority: '✅ პრიორიტეტი',
-    sub_urgent_first: '✅ სასწრაფო ტვირთები პირველი',
-    sub_ai: '✅ AI დისპეტჩერი',
     sub_loads_find: 'ტვირთები თავად გიპოვიან',
     notif_my_routes: 'ტვირთები ჩემს მარშრუტებზე',
     notif_rate_changes: 'ტარიფების ცვლილება',
-    per_month: '/თვე',
     loading_text: 'იტვირთება...',
     added: 'დამატებულია',
     added_today: 'დამატებულია დღეს',
@@ -4968,16 +4738,6 @@ const TRANSLATIONS = {
     respond_sent: '✅ განაცხადი გაგზავნილია',
     btn_cancel: '✕ გაუქმება',
     btn_edit: '✏️ რედაქტირება',
-    btn_promote_top: '⭐ ტოპში ასვლა',
-    btn_buy: '💳 ყიდვა',
-    promote_modal_title: '⭐ ტვირთის ტოპში ასვლა',
-    promote_modal_desc: 'თქვენი ტვირთი პირველი გამოჩნდება სიაში.',
-    promote_close: 'დახურვა',
-    pricing_title: '💳 სატარიფო გეგმები',
-    pricing_subtitle: 'აირჩიეთ თქვენი ბიზნესისთვის შესაფერი გეგმა',
-    pricing_popular: 'პოპულარული',
-    pricing_per_month: '/თვე',
-    pricing_current: '✓ თქვენი მიმდინარე გეგმა',
     lbl_rate_modal: 'ტარიფი',
     lbl_distance: 'საავტომობილო მანძილი',
     pay_cash_short: 'ნაღდი',
@@ -5049,6 +4809,7 @@ const TRANSLATIONS = {
     th_route_transport: 'მარშრუტი',
     th_carrier: 'გადამზიდველი',
     transport_loading: '⏳ იტვირთება...',
+    transport_timeout: 'მოთხოვნას ძალიან დიდი დრო დასჭირდა',
     // ── ADR-016: ტრანსპორტის ბირჟა ──────────────────────────────────────
     cab_transport_offers: '🚛 ჩემი ტრანსპორტი',
     cab_transport_requests_in: '📥 მოთხოვნები',
@@ -5194,7 +4955,19 @@ const TRANSLATIONS = {
     transport_bump_error: 'აწევა ვერ დადასტურდა. სცადეთ ხელახლა.',
     transport_bump_auth: 'აწევა მიუწვდომელია. შეამოწმეთ ანგარიშში შესვლა.',
     transport_bump_unavailable: 'ამ შეთავაზების აწევა მიუწვდომელია. განაახლეთ სია.',
-    transport_bump_expired: 'ხელმისაწვდომობის ვადა ამოიწურა. შეცვალეთ თარიღები და დაადასტურეთ ხელმისაწვდომობა.',
+    transport_include_expired: 'ვადაგასული განცხადებების ჩვენებაც',
+    transport_bump_expired: 'თუ მანქანა სხვა დღეს არის თავისუფალი, შეცვალეთ თარიღები.',
+    transport_today: 'დღეს თავისუფალი ვარ',
+    transport_recheck: 'ხელმისაწვდომობის დადასტურება',
+    transport_rechecked: 'ხელმისაწვდომობა დადასტურებულია. თარიღები უცვლელია.',
+    transport_needs_check: 'თუ მანქანა ჯერ კიდევ თავისუფალია, დაადასტურეთ',
+    transport_today_pending: 'დასტურდება…',
+    transport_today_success: 'მანქანა ხელმისაწვდომია დღის ბოლომდე თბილისის დროით.',
+    transport_today_error: 'ხელმისაწვდომობა ვერ დადასტურდა. განაახლეთ სია და შეამოწმეთ განცხადება.',
+    transport_today_duplicate: 'დღევანდელი თარიღით ასეთი განცხადება უკვე არსებობს.',
+    transport_today_invalid: 'რედაქტირებისას შეამოწმეთ მარშრუტი, ძარის ტიპი და ტვირთამწეობა.',
+    transport_today_role: 'დასადასტურებლად პროფილში აირჩიეთ გადამზიდავის როლი.',
+    transport_today_legal: 'პირად კაბინეტში დაეთანხმეთ პლატფორმის განახლებულ პირობებს.',
     transport_bump_demo: 'დემო-შეთავაზების აწევა შეუძლებელია.',
     transport_bump_next: 'ხელახლა აწევა შესაძლებელი იქნება: ',
     post_transport_sub: 'მიუთითეთ მარშრუტი და თქვენი მანქანის მახასიათებლები',
@@ -5288,8 +5061,6 @@ function applyLang(l) {
     if (m) fcount.textContent = m[1] + ' ' + (T.fcount_suffix || 'грузов');
   }
   // Semantic document language is synchronized in setLang; both languages share one font stack.
-  // Локализация alert для paywall кнопок
-  window._pwSoon = T['pw_coming_soon'] || 'Скоро!';
   // БАГ-8: переключение опций формы организации по языку (полная замена innerHTML)
   // Функция замены опций org type по языку
   var _setOrgOptions = function(sel, lang) {
@@ -5312,8 +5083,6 @@ function applyLang(l) {
   };
   _setOrgOptions(document.getElementById('sOrgTypeAll'), l);
   _setOrgOptions(document.getElementById('regOrgType'), l);
-  // Refresh dynamic tariff content independently of cabinet rendering.
-  _applyPaywallLang();
   // Рендер грузов и транспорта перенесён в setLang→setTimeout(0)
   // чтобы не дублировать вызовы и не нагружать синхронный поток applyLang
 }
@@ -5364,7 +5133,6 @@ function setLang(l, btn) {
     if(_tab === 'subscriptions' && typeof loadSubscriptions === 'function') loadSubscriptions();
     else if(_tab === 'my-transport' && typeof renderMyTransportOffers === 'function') renderMyTransportOffers(_myTransportOffers);
     else if(_tab === 'transport-subs' && typeof loadMyTransportSubs === 'function') loadMyTransportSubs();
-    else if(_tab === 'pricing' && typeof renderPricingTab === 'function') renderPricingTab();
     else if(_tab === 'payments' && typeof loadMyPayments === 'function') loadMyPayments();
     else if(_tab === 'loads' && typeof renderCabLoads === 'function') renderCabLoads();
     else if(_tab === 'responses' && typeof renderCabResponses === 'function') renderCabResponses();
@@ -5822,15 +5590,12 @@ window.admLoadUsers = async function(search){
     }
     var html=users.map(function(u){
       var initials=(u.email||'').substring(0,2).toUpperCase();
-      var plan=u.plan||'free';
       return '<div style="background:#fff;border-radius:12px;margin-bottom:10px;border:0.5px solid #e0ddd6;padding:12px">'
         +'<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">'
         +'<div style="width:38px;height:38px;border-radius:50%;background:#1a1a2e;color:#f7b731;font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0">'+initials+'</div>'
         +'<div><div style="font-size:12px;font-weight:500;color:#1a1a2e;word-break:break-all">'+u.email+'</div>'
         +'<div style="font-size:10px;color:#888;margin-top:2px">'+(u.role||'—')+' · id:'+u.id+(u.tg_chat_id?' · ✓ TG':'')+'</div></div></div>'
-        +'<div><select onchange="admSetPlan('+u.id+',this.value)" style="border:0.5px solid #e0e0e0;border-radius:7px;padding:6px 8px;font-size:13px;background:#f8f7f3;color:#1a1a2e;width:100%;cursor:pointer">'
-        +['free','pro','pro_plus','business'].map(function(p){return '<option value="'+p+'"'+(plan===p?' selected':'')+'>'+p+'</option>';}).join('')
-        +'</select></div></div>';
+        +'</div>';
     }).join('');
     if(mList)mList.innerHTML=html; if(dList)dList.innerHTML=html;
   }catch(e){
@@ -5838,13 +5603,6 @@ window.admLoadUsers = async function(search){
     if(mList)mList.innerHTML=err; if(dList)dList.innerHTML=err;
   }
 };
-window.admSetPlan = async function(userId,plan){
-  try{
-    var r=await fetch(ADMIN_API+'/api/admin/users/'+userId+'/plan',{method:'PATCH',headers:{'X-Admin-Secret':_admToken(),'Content-Type':'application/json'},body:JSON.stringify({plan:plan})});
-    if(!r.ok)alert('Ошибка: '+r.status);
-  }catch(e){alert('Ошибка сети');}
-};
-
 // ── OPEN/CLOSE ────────────────────────────────────────────────────────────────
 (function(){
   if(window.location.pathname==='/admin'||window.location.hash==='#admin'){
@@ -6788,7 +6546,16 @@ if(document.readyState==='loading'){
 function openPlansModal(e){
   if(e) e.stopPropagation();
   closeModal('authOverlay');
-  setTimeout(function(){ openPaywall(); }, 150);
+  openPaywall();
+}
+
+function resumeFreeRegistration(){
+  closeModal('paywallOverlay');
+  if(user) return;
+  // Сохраняем уже выбранную роль и шаг регистрации.
+  const auth = document.getElementById('authOverlay');
+  auth.classList.add('on');
+  trapFocus(auth.querySelector('.modal'));
 }
 
 // ═══ DEALS (Мои сделки) ═══
@@ -7062,7 +6829,6 @@ window.showForgotForm = showForgotForm;
 window.closeModal = closeModal;
 window.closeOverlay = closeOverlay;
 window.openPaywall = openPaywall;
-window.choosePlan = choosePlan;
 window.showPhone = showPhone;
 window.callTruck = callTruck;
 window.deleteMyTruck = deleteMyTruck;
@@ -7651,8 +7417,10 @@ window.createSubscription = async function() {
       await loadSubscriptions();
       pushNotif('✅ ' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).sub_created||'Подписка создана'), fromCity+' → '+toCity, []);
     } else {
-      if(r.status===403 && d.detail && d.detail.error==='limit_exceeded') {
-        if(typeof showLimitModal==='function') showLimitModal(d.detail);
+      if((r.status===400 && typeof d.detail==='string' && d.detail.startsWith('Превышен лимит подписок')) ||
+         (r.status===403 && d.detail?.error==='limit_exceeded')) {
+        if(errEl){ errEl.textContent=(TRANSLATIONS[lang]||TRANSLATIONS.ru).free_route_limit; errEl.style.display='block'; }
+        else showLimitModal({resource:'subscriptions'});
       } else {
         var msg = d.detail || ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).err_create_sub||'Ошибка создания подписки');
         if(typeof msg==='object') msg = JSON.stringify(msg);
@@ -7700,6 +7468,7 @@ window.deleteSubscription = async function(subId) {
 
 var _transportOffers = [];
 var _transportTotal  = 0;
+var _transportErrorKey = null;
 var _transportFetchCtrl = null; // AbortController для отмены предыдущего fetch
 var _transportRendering = false; // guard против concurrent renders
 var _transportRequestRevision = 0;
@@ -7718,14 +7487,18 @@ window.loadTransportOffers = async function(fromCity, toCity, truckType, offset)
   var controller=typeof AbortController!=='undefined'?new AbortController():null;
   _transportFetchCtrl=controller;
   _transportLoading=true;
+  _transportErrorKey=null;
   _cancelTransportRender();
   var section=document.getElementById('sec-trucks');
   var isCurrent=function(){return request===_transportRequestRevision;};
   var isVisible=function(){return !section||section.classList.contains('active');};
   var list=document.getElementById('transportList');
   var cnt=document.getElementById('transportCount');
-  if(list&&isVisible()) list.innerHTML='<div style="text-align:center;padding:40px;color:#aaa">⏳ Загружаем...</div>';
+  if(cnt&&isVisible()) cnt.textContent='';
+  if(list&&isVisible()) list.innerHTML='<div style="text-align:center;padding:40px;color:#aaa">'+esc((TRANSLATIONS[lang]||TRANSLATIONS.ru).transport_loading||'⏳ Загружаем...')+'</div>';
   var params=new URLSearchParams({limit:50,offset:offset||0,scope:typeof scope!=='undefined'&&scope==='intl'?'intl':'local'});
+  var includeExpired=document.getElementById('tIncludeExpired')?.checked===true;
+  params.set('available_only',String(!includeExpired));
   function addCityFilter(side,value){
     var input=document.getElementById(side==='from'?'tFilterFrom':'tFilterTo');
     var cityText=value!=null?String(value):(input?.value||'');
@@ -7737,16 +7510,16 @@ window.loadTransportOffers = async function(fromCity, toCity, truckType, offset)
   }
   addCityFilter('from',fromCity);
   addCityFilter('to',toCity);
+  if(truckType==null) truckType=document.getElementById('tFilterType')?.value;
   if(truckType) params.set('truck_type',truckType);
   var timer;
-  function showError(message){
-    if(!isCurrent()||!isVisible()||!list) return;
-    var T=TRANSLATIONS[lang]||TRANSLATIONS.ru;
-    list.innerHTML='<div class="cab-empty" style="padding:40px 20px"><div class="cab-empty-icon">⚠️</div>'+
-      '<div class="cab-empty-title">'+esc(message||T.transport_load_err||'Не удалось загрузить транспорт')+'</div>'+
-      '<div class="cab-empty-sub" style="margin-bottom:16px">'+esc(T.transport_load_err_sub||'Проверьте интернет и попробуйте снова')+'</div>'+
-      '<button onclick="filterAndLoadTransport()" style="background:#1a1a2e;color:#f7b731;border:none;padding:10px 24px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer">🔄 '+esc(T.btn_retry||'Повторить')+'</button></div>';
-    if(cnt) cnt.textContent='';
+  function showError(key){
+    if(!isCurrent()) return;
+    // A later language switch must not restore offers from the previous filter.
+    _transportOffers=[];
+    _transportTotal=0;
+    _transportErrorKey=key||'transport_load_err';
+    if(isVisible()) renderTransportOffers();
   }
   try {
     var result=await Promise.race([
@@ -7765,7 +7538,7 @@ window.loadTransportOffers = async function(fromCity, toCity, truckType, offset)
     ]);
     if(!isCurrent()) return;
     var response=result.response,data=result.data;
-    if(response.status===401){showError((TRANSLATIONS[lang]||TRANSLATIONS.ru).warn_login||'Войдите в аккаунт');return;}
+    if(response.status===401){showError('warn_login');return;}
     if(!response.ok){showError();return;}
     if(!data||!Array.isArray(data.offers)||data.offers.some(function(o){return !o||typeof o!=='object'||Array.isArray(o);})){
       showError();return;
@@ -7775,8 +7548,7 @@ window.loadTransportOffers = async function(fromCity, toCity, truckType, offset)
     if(isVisible()) renderTransportOffers();
   } catch(error) {
     if(!isCurrent()) return;
-    showError(error&&error.name==='TimeoutError'
-      ?((TRANSLATIONS[lang]||TRANSLATIONS.ru).transport_timeout||'Запрос занял слишком долго'):null);
+    showError(error&&error.name==='TimeoutError'?'transport_timeout':null);
   } finally {
     clearTimeout(timer);
     if(isCurrent()){
@@ -7790,12 +7562,25 @@ function renderTransportOffers() {
   var revision=_cancelTransportRender();
   var section=document.getElementById('sec-trucks');
   if(section&&!section.classList.contains('active')) return;
-  var formatter=renderTransportOffers._dateFormat||(renderTransportOffers._dateFormat=new Intl.DateTimeFormat('ru',{day:'2-digit',month:'2-digit'}));
-  var formatDate=function(value){var date=new Date(value);return Number.isNaN(date.getTime())?'':formatter.format(date);};
+  var formatter=renderTransportOffers._dateFormat||(renderTransportOffers._dateFormat=new Intl.DateTimeFormat('ru',{day:'2-digit',month:'2-digit',timeZone:'Asia/Tbilisi'}));
+  var formatDate=function(value){var date=new Date(/[zZ]$|[+-]\d\d:\d\d$/.test(value)?value:value+'Z');return Number.isNaN(date.getTime())?'':formatter.format(date);};
   var count = document.getElementById('transportCount');
-  if(count) count.textContent = _transportTotal + ' ' + ((TRANSLATIONS[lang]||TRANSLATIONS.ru).transport_count_suffix);
   var list = document.getElementById('transportList');
   if(!list) return;
+  if(typeof _transportErrorKey!=='undefined' && _transportErrorKey){
+    var T=TRANSLATIONS[lang]||TRANSLATIONS.ru;
+    list.innerHTML='<div class="cab-empty" style="padding:40px 20px"><div class="cab-empty-icon">⚠️</div>'+
+      '<div class="cab-empty-title">'+esc(T[_transportErrorKey]||T.transport_load_err||'Не удалось загрузить транспорт')+'</div>'+
+      '<div class="cab-empty-sub" style="margin-bottom:16px">'+esc(T.transport_load_err_sub||'Проверьте интернет и попробуйте снова')+'</div>'+
+      '<button onclick="filterAndLoadTransport()" style="background:#1a1a2e;color:#f7b731;border:none;padding:10px 24px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer">🔄 '+esc(T.btn_retry||'Повторить')+'</button></div>';
+    if(count) count.textContent='';
+    return;
+  }
+  if(count){
+    var words=TRANSLATIONS[lang]||TRANSLATIONS.ru;
+    var form=lang==='ru'?new Intl.PluralRules('ru').select(_transportTotal):'other';
+    count.textContent=_transportTotal+' '+(words['transport_count_'+form]||words.transport_count_suffix);
+  }
   if(!_transportOffers.length) {
     list.innerHTML = publicListingEmpty('transport');
     return;
@@ -8104,20 +7889,42 @@ function transportBumpControls(offer){
   var expired=offer.dates_expired===true||offer.availability_status==='expired';
   var eligible=offer.can_bump===true&&!offer.is_demo&&!expired;
   var feedback=state?.key?transportOfferText(state.key,''):'';
-  if(expired)feedback=transportOfferText('transport_bump_expired',lang==='ge'?'შეცვალეთ თარიღები და დაადასტურეთ ხელმისაწვდომობა.':'Измените даты и подтвердите доступность.');
+  // A reload or another tab can replace the schedule under the same listing id.
+  if(state?.confirmedAt&&(state.confirmedAt!==offer.last_confirmed_at||offer.availability_status!=='confirmed'||
+      state.from!==offer.available_from||state.to!==offer.available_to))feedback='';
+  if(expired&&!offer.is_demo){
+    var canConfirm=offer.capacity_valid!==false;
+    if(!canConfirm)feedback=transportOfferText('transport_today_invalid','');
+    else if(!state?.today||state.key==='transport_today_success')feedback=transportOfferText('transport_bump_expired','Измените даты, если машина свободна в другой день.');
+    var label=transportOfferText(pending?'transport_today_pending':'transport_today','Подтвердить на сегодня');
+    return (canConfirm?'<button type="button" class="cab-btn edit" style="white-space:normal" data-transport-today-id="'+offer.id+'" onclick="confirmMyTransportToday('+offer.id+')"'+(pending?' disabled aria-busy="true"':'')+'>'+esc(label)+'</button>':'')+
+      '<div data-transport-bump-feedback="'+offer.id+'" role="status" aria-live="polite" style="font-size:11px;color:#666;max-width:200px;text-align:right">'+esc(feedback)+'</div>';
+  }
   else if(offer.is_demo)feedback=transportOfferText('transport_bump_demo',lang==='ge'?'დემო-შეთავაზების აწევა შეუძლებელია.':'Демо-предложение нельзя поднять.');
   else if(!eligible&&next)feedback+=(feedback?' ':'')+transportOfferText('transport_bump_next',lang==='ge'?'ხელახლა აწევა: ':'Снова можно поднять: ')+next;
   else if(!eligible&&!pending&&!feedback)feedback=transportOfferText('transport_bump_unavailable',lang==='ge'?'აწევა მიუწვდომელია.':'Поднятие недоступно.');
-  return '<button type="button" class="cab-btn edit" data-transport-bump-id="'+offer.id+'" onclick="bumpMyTransportOffer('+offer.id+')"'+(!eligible||pending?' disabled':'')+(pending?' aria-busy="true"':'')+'>'+esc(transportOfferText(pending?'transport_bump_pending':'transport_bump',pending?(lang==='ge'?'იწევა…':'Поднимаем…'):(lang==='ge'?'↑ აწევა':'↑ Поднять')))+'</button>'+
+  var recheck=!offer.is_demo&&offer.capacity_valid!==false&&['stale','unconfirmed'].includes(offer.availability_status);
+  var recheckButton=recheck?'<button type="button" class="cab-btn edit" data-transport-recheck-id="'+offer.id+'" onclick="recheckMyTransport('+offer.id+')"'+(pending?' disabled':'')+'>'+esc(transportOfferText(pending&&state.recheck?'transport_today_pending':'transport_recheck','Подтвердить доступность'))+'</button>':'';
+  return recheckButton+'<button type="button" class="cab-btn edit" data-transport-bump-id="'+offer.id+'" onclick="bumpMyTransportOffer('+offer.id+')"'+(!eligible||pending?' disabled':'')+(pending?' aria-busy="true"':'')+'>'+esc(transportOfferText(pending&&!state.recheck?'transport_bump_pending':'transport_bump',pending?(lang==='ge'?'იწევა…':'Поднимаем…'):(lang==='ge'?'↑ აწევა':'↑ Поднять')))+'</button>'+
     '<div data-transport-bump-feedback="'+offer.id+'" role="status" aria-live="polite" style="font-size:11px;color:#666;max-width:200px;text-align:right">'+esc(feedback)+'</div>';
 }
-window.bumpMyTransportOffer=async function(offerId){
+window.bumpMyTransportOffer=function(offerId){return submitTransportOwnerAction(offerId,'bump');};
+window.confirmMyTransportToday=function(offerId){return submitTransportOwnerAction(offerId,'today');};
+window.recheckMyTransport=function(offerId){return submitTransportOwnerAction(offerId,'recheck');};
+async function submitTransportOwnerAction(offerId,action){
+  var today=action==='today',recheck=action==='recheck',confirmation=today||recheck;
+  if(!confirmation&&action!=='bump')return;
   var id=Number(offerId),owner=typeof user==='undefined'?null:user,tk=typeof getToken==='function'?getToken():null;
   if(!owner||!tk||!Number.isSafeInteger(id)||id<=0)return;
   var offer=_myTransportOffers.find(row=>row.id===id),ownerId=Number(owner.userId??owner.id??(typeof currentUserId==='undefined'?null:currentUserId));
-  if(!offer||offer.status!=='active'||offer.is_demo||offer.dates_expired===true||offer.availability_status==='expired'||offer.can_bump!==true||
+  var expired=offer?.dates_expired===true||offer?.availability_status==='expired';
+  if(recheck&&(expired||!['stale','unconfirmed'].includes(offer?.availability_status)))return;
+  if(!offer||offer.status!=='active'||offer.is_demo||(confirmation?(today!==expired||offer.capacity_valid===false):(expired||offer.can_bump!==true))||
     (Number.isSafeInteger(ownerId)&&ownerId>0&&offer.user_id!=null&&Number(offer.user_id)!==ownerId)||transportBumpState(id)?.pending)return;
-  var state={owner,ownerId,token:tk,epoch:_transportBumpEpoch,pending:true,key:'transport_bump_pending',nextBumpAt:null};_transportBumpStates[id]=state;
+  if(confirmation&&typeof ensureActionRole==='function'&&!ensureActionRole('carrier'))return;
+  if(confirmation&&window.CaucasLegal?.allowAction?.()===false)return;
+  var state={owner,ownerId,token:tk,epoch:_transportBumpEpoch,today,recheck,pending:true,key:confirmation?'transport_today_pending':'transport_bump_pending',nextBumpAt:null};
+  _transportBumpStates[id]=state;
   var current=()=>user===owner&&getToken()===tk&&transportBumpState(id)===state;
   _myTransportReadSequence++;renderMyTransportOffers(_myTransportOffers);
   var controller=typeof AbortController==='function'?new AbortController():null,timer,cancel;
@@ -8126,18 +7933,45 @@ window.bumpMyTransportOffer=async function(offerId){
   try{
     var result=await Promise.race([
       (async function(){
-        var response=await fetch(API_BASE+'/api/transport/'+id+'/bump',{method:'POST',credentials:'omit',redirect:'error',cache:'no-store',headers:{Authorization:'Bearer '+tk,Accept:'application/json'},...(controller?{signal:controller.signal}:{})});
+        var headers={Authorization:'Bearer '+tk,Accept:'application/json'};
+        var options={method:confirmation?'PATCH':'POST',credentials:'omit',redirect:'error',cache:'no-store',headers,...(controller?{signal:controller.signal}:{})};
+        if(confirmation){headers['Content-Type']='application/json';options.body=JSON.stringify(today?{confirm_today:true}:{confirm_availability:true});}
+        var response=await fetch(API_BASE+'/api/transport/'+id+(confirmation?'':'/bump'),options);
         var data=await response.json();return{response,data};
       })(),
       new Promise((_,reject)=>{timer=setTimeout(()=>{controller?.abort();reject(Error('timeout'));},15000);}),cancellation
     ]);
     if(!current())return;
     var response=result.response,data=result.data;
-    if(response.status===200&&data?.ok===true&&data.offer?.id===id&&typeof data.offer.can_bump==='boolean'&&transportBumpDate(data.offer.bumped_at)&&transportBumpDate(data.offer.next_bump_at)&&
+    var resultOffer=data?.offer;
+    var verified=confirmation
+      ?resultOffer?.status==='active'&&resultOffer.dates_expired===false&&resultOffer.availability_status==='confirmed'&&
+       !!resultOffer.available_from&&!!transportBumpDate(resultOffer.last_confirmed_at)&&
+       (today?resultOffer.available_to===null:
+         resultOffer.available_from===offer.available_from&&resultOffer.available_to===offer.available_to)
+      :transportBumpDate(resultOffer?.bumped_at)&&transportBumpDate(resultOffer?.next_bump_at);
+    if(response.status===200&&data?.ok===true&&resultOffer?.id===id&&typeof resultOffer.can_bump==='boolean'&&verified&&
       !(Number.isSafeInteger(ownerId)&&ownerId>0&&data.offer.user_id!=null&&Number(data.offer.user_id)!==ownerId)){
-      confirmed=true;state.pending=false;state.key='transport_bump_success';state.nextBumpAt=data.offer.next_bump_at;
+      if(confirmation)Object.assign(state,{confirmedAt:resultOffer.last_confirmed_at,from:resultOffer.available_from,to:resultOffer.available_to});
+      confirmed=true;state.pending=false;state.key=recheck?'transport_rechecked':today?'transport_today_success':'transport_bump_success';state.nextBumpAt=data.offer.next_bump_at;
       renderMyTransportOffers(_myTransportOffers.map(row=>row.id===id?data.offer:row));
       Promise.allSettled([loadMyTransportOffers,loadTransportOffers].map(async refresh=>{if(current())await refresh();}));return;
+    }
+    if(confirmation){
+      state.key='transport_today_error';
+      if(data?.detail?.code==='duplicate_transport_offer')state.key='transport_today_duplicate';
+      else if(data?.detail?.code==='carrier_role_required'){
+        state.key='transport_today_role';
+        if(typeof ensureActionRole==='function')ensureActionRole('carrier',true);
+      }
+      else if(data?.detail?.code==='platform_legal_acceptance_required'){
+        state.key='transport_today_legal';
+        window.CaucasLegal?.handleError?.(data.detail);
+      }
+      else if(response.status===422)state.key='transport_today_invalid';
+      else if(response.status===401)state.key='warn_login';
+      else if(response.status===409||response.status===400)loadMyTransportOffers();
+      return;
     }
     state.key=response.status===401||response.status===403?'transport_bump_auth':'transport_bump_error';
     if(response.status===429&&data?.detail?.code==='bump_cooldown'&&transportBumpDate(data.detail.next_bump_at)){
@@ -8146,9 +7980,9 @@ window.bumpMyTransportOffer=async function(offerId){
     }else if(response.status===409&&data?.detail?.code==='transport_offer_not_bumpable'){
       state.key='transport_bump_unavailable';_myTransportOffers=_myTransportOffers.map(row=>row.id===id?{...row,can_bump:false}:row);
     }
-  }catch(error){if(current()&&!confirmed)state.key='transport_bump_error';}
+  }catch(error){if(current()&&!confirmed)state.key=confirmation?'transport_today_error':'transport_bump_error';}
   finally{clearTimeout(timer);state.cancel=null;if(current()){state.pending=false;renderMyTransportOffers(_myTransportOffers);}}
-};
+}
 function transportOfferFormValues(){
   var result={};
   for(const [key,id] of Object.entries({from_city:'ptFrom',to_city:'ptTo',truck_type:'ptTruckType',capacity_kg:'ptCapacity',available_from:'ptDateFrom',available_to:'ptDateTo',price:'ptPrice',notes:'ptNotes'})){
@@ -8439,19 +8273,24 @@ function renderMyTransportOffers(offers) {
     list.innerHTML = '<div class="cab-empty"><div class="cab-empty-icon">🚛</div><div class="cab-empty-title">' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).my_transport_empty||'Нет предложений') + '</div></div>';
     return;
   }
-  var statusLabels = {active:'🟢 ' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).transport_status_active||'Активно'), taken:'🔵 ' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).transport_status_taken||'Занято'), completed:'✅ ' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).transport_status_completed||'Завершено'), canceled:'⛔ ' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).transport_status_canceled||'Снято')};
+  var labels=TRANSLATIONS[lang]||TRANSLATIONS.ru;
+  var statusLabels={active:labels.transport_status_active||'Активно',taken:labels.transport_status_taken||'Занято',
+    completed:labels.transport_status_completed||'Завершено',canceled:labels.transport_status_canceled||'Снято'};
   list.innerHTML = offers.map(function(o) {
     var cap = o.capacity_kg ? Number(o.capacity_kg/1000).toLocaleString(lang==='ge'?'ka-GE':'ru-RU',{maximumFractionDigits:6}) + ((TRANSLATIONS[lang]||TRANSLATIONS.ru).unit_t||' т') : '';
     var price = o.price ? o.price + ' ₾' : '';
-    var status = statusLabels[o.status] || o.status;
-    var dateFrom = o.available_from ? new Date(o.available_from).toLocaleDateString('ru',{day:'2-digit',month:'2-digit'}) : '';
+    var expired=o.status==='active'&&(o.dates_expired===true||o.availability_status==='expired');
+    var recheck=o.status==='active'&&['stale','unconfirmed'].includes(o.availability_status)&&!o.is_demo&&o.capacity_valid!==false;
+    var status=expired?(labels.transport_expired||'Срок доступности истёк'):recheck?labels.transport_needs_check:(statusLabels[o.status]||o.status);
+    var dateFrom=o.available_from?new Date(/[zZ]$|[+-]\d\d:\d\d$/.test(o.available_from)?o.available_from:o.available_from+'Z').toLocaleDateString('ru',{day:'2-digit',month:'2-digit',timeZone:'Asia/Tbilisi'}):'';
+    if(o.available_to)dateFrom+=' – '+new Date(/[zZ]$|[+-]\d\d:\d\d$/.test(o.available_to)?o.available_to:o.available_to+'Z').toLocaleDateString('ru',{day:'2-digit',month:'2-digit',timeZone:'Asia/Tbilisi'});
     return '<div'+(Number.isSafeInteger(o.id)&&o.id>0?' data-transport-offer-id="'+o.id+'"':'')+' style="padding:14px 16px;background:#fff;border-bottom:1px solid #f2f2f2;border-left:3px solid #2ecc71">' +
       '<div style="display:flex;justify-content:space-between;align-items:flex-start">' +
         '<div><div style="font-weight:700">' + esc(typeof translateCity==='function'?translateCity(o.from_city,o.from_location):o.from_city) + ' → ' + esc(typeof translateCity==='function'?translateCity(o.to_city,o.to_location):o.to_city) + '</div>' +
           '<div style="font-size:12px;color:#888;margin-top:2px">' + esc(typeof getTypeLabel==="function"?getTypeLabel(o.truck_type||''):o.truck_type||'') + (cap?' · '+cap:'') + (price?' · '+price:'') + (dateFrom?' · '+dateFrom:'') + '</div>' +
         '</div>' +
         '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">' +
-          '<span style="font-size:11px">' + status + '</span>' +
+          '<span style="font-size:11px">' + esc(status) + '</span>' +
           (typeof transportBumpControls==='function'?transportBumpControls(o):'') +
           (o.status === 'active' && Number.isSafeInteger(o.id) && o.id>0 ? '<button onclick="editMyTransportOffer(' + o.id + ')" class="cab-btn edit">' + esc(transportOfferText('btn_edit','✏️ Редактировать')) + '</button><button onclick="deleteMyTransportOffer(' + o.id + ')" style="background:#fee;border:1px solid #fcc;color:#e74c3c;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer">' + esc(transportOfferText('transport_offer_btn_remove','Снять')) + '</button>' : '') +
         '</div>' +
@@ -8713,8 +8552,10 @@ window.createTransportSub = async function() {
       await loadMyTransportSubs();
       pushNotif('✅ ' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).sub_created||'Подписка создана'), from+' → '+to, []);
     } else {
-      if(r.status===403 && d.detail && d.detail.error==='limit_exceeded') {
-        if(typeof showLimitModal==='function') showLimitModal(d.detail);
+      if((r.status===400 && typeof d.detail==='string' && d.detail.startsWith('Превышен лимит подписок')) ||
+         (r.status===403 && d.detail?.error==='limit_exceeded')) {
+        if(errEl){ errEl.textContent=(TRANSLATIONS[lang]||TRANSLATIONS.ru).free_route_limit; errEl.style.display='block'; }
+        else showLimitModal({resource:'subscriptions'});
       } else {
         var msg=d.detail||'Ошибка'; if(typeof msg==='object') msg=JSON.stringify(msg);
         if(errEl){errEl.textContent=msg;errEl.style.display='block';}
@@ -8873,37 +8714,11 @@ function showToastWarn(msg) {
 }
 window.showToastWarn = showToastWarn;
 
-// ── Обработка лимитов тарифного плана ─────────────────────────────────────
+// Защитные ограничения и ответы старых версий API. Не показываем сырой ответ сервера.
 function showLimitModal(errData) {
-  // errData: {error, resource, plan, limit, current, upgrade_url}
-  var _T = TRANSLATIONS[lang] || TRANSLATIONS['ru'];
-  var isGe = lang === 'ge';
-  var resourceMap = isGe
-    ? {loads:'ტვირთი', responses:'გამოხმაურება', subscriptions:'გამოწერა'}
-    : {loads:'грузов', responses:'откликов', subscriptions:'подписок'};
-  var resourceName = resourceMap[errData.resource] || errData.resource;
-  var planName = (errData.plan||'free').toUpperCase();
-
-  var title = isGe
-    ? 'გეგმის ლიმიტი ' + planName
-    : 'Лимит плана ' + planName;
-  var body = isGe
-    ? 'თქვენ მიაღწიეთ ლიმიტს <b>' + errData.limit + ' ' + resourceName + '</b> ' + planName + ' გეგმაზე.<br>გადადით Pro ან Business-ზე ლიმიტების გასაფართოებლად.'
-    : 'Вы достигли лимита <b>' + errData.limit + ' ' + resourceName + '</b> на плане ' + planName + '.<br>Перейдите на Pro или Business для расширения лимитов.';
-  var btnPricing = isGe ? '💳 ტარიფების ნახვა' : '💳 Смотреть тарифы';
-  var btnClose   = isGe ? 'დახურვა' : 'Закрыть';
-
-  var modal = document.createElement('div');
-  modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
-  modal.innerHTML = '<div style="background:#fff;border-radius:16px;padding:24px;max-width:340px;width:100%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.3)">' +
-    '<div style="font-size:36px;margin-bottom:12px">🔒</div>' +
-    '<div style="font-size:17px;font-weight:800;color:#1a1a2e;margin-bottom:8px">' + title + '</div>' +
-    '<div style="font-size:13px;color:#666;margin-bottom:20px;line-height:1.5">' + body + '</div>' +
-    '<button onclick="this.closest(\'[style*=fixed]\').remove();showSection(\'cabinet\',document.querySelector(\'[onclick*=cabinet]\')); setTimeout(function(){switchCabTab(\'pricing\',document.querySelector(\'[onclick*=pricing]\'));},100)" style="width:100%;background:#f7b731;color:#1a1a2e;border:none;padding:12px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:8px">' + btnPricing + '</button>' +
-    '<button onclick="this.closest(\'[style*=fixed]\').remove()" style="width:100%;background:#f0f2f5;color:#666;border:none;padding:10px;border-radius:10px;font-size:13px;cursor:pointer">' + btnClose + '</button>' +
-    '</div>';
-  document.body.appendChild(modal);
-  modal.addEventListener('click', function(e){ if(e.target===modal) modal.remove(); });
+  const t = TRANSLATIONS[lang] || TRANSLATIONS.ru;
+  const routes = ['subscriptions','transport_subscriptions'].includes(errData?.resource);
+  showToastWarn(routes ? t.free_route_limit : t.free_action_limit);
 }
 window.showLimitModal = showLimitModal;
 
@@ -8919,123 +8734,6 @@ async function handleApiLimitError(response) {
   } catch(e) {}
   return false;
 }
-
-// ── Продвижение груза в топ ──────────────────────────────────────────────────
-
-// ── payments_disabled_toast ──────────────────────────────────────────────────
-function _showPaymentsDisabledToast() {
-  var existing = document.getElementById('_payDisabledToast');
-  if(existing) { existing.remove(); }
-  var _isGe = (typeof lang !== 'undefined' && lang === 'ge');
-  var t = document.createElement('div');
-  t.id = '_payDisabledToast';
-  t.style.cssText = 'position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#1a1a2e;color:#fff;padding:14px 22px;border-radius:12px;font-size:14px;font-weight:600;z-index:99999;text-align:center;max-width:320px;box-shadow:0 4px 20px rgba(0,0,0,0.3);';
-  t.innerHTML = _isGe
-    ? '💳 გადახდა დროებით მიუწვდომელია.<br><span style="font-weight:400;font-size:13px;">მალე ჩართავთ — გამოიწერეთ განახლებები.</span>'
-    : '💳 Оплата временно недоступна.<br><span style="font-weight:400;font-size:13px;">Мы скоро её включим — следите за обновлениями.</span>';
-  document.body.appendChild(t);
-  setTimeout(function(){ if(t.parentNode) t.parentNode.removeChild(t); }, 4000);
-}
-
-window.openPromoteModal = function(loadId) {
-  var PROMOTE_PRICES = {'24':'5','72':'12','168':'25'};
-  var _T = TRANSLATIONS[lang] || TRANSLATIONS['ru'];
-  var isGe = lang === 'ge';
-  // Переводы вариантов срока
-  var HOUR_LABELS = isGe
-    ? {'24':'24 საათი','72':'3 დღე','168':'7 დღე'}
-    : {'24':'24 часа','72':'3 дня','168':'7 дней'};
-  var modal = document.createElement('div');
-  modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
-  modal.innerHTML = '<div style="background:#fff;border-radius:16px;padding:24px;max-width:340px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.3)">'
-    + '<div style="font-size:17px;font-weight:800;color:#1a1a2e;margin-bottom:8px">'+(_T.promote_modal_title||'⭐ Поднять груз в топ')+'</div>'
-    + '<div style="font-size:12px;color:#666;margin-bottom:20px;line-height:1.5">'+(_T.promote_modal_desc||'Ваш груз будет показываться первым в ленте.')+'</div>'
-    + '<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:20px">'
-    + '<label style="display:flex;align-items:center;justify-content:space-between;border:2px solid #e8eaf0;border-radius:10px;padding:12px;cursor:pointer">'
-    + '<div><input type="radio" name="promoteHours" value="24" checked> <b>'+HOUR_LABELS['24']+'</b></div><div style="color:#f7b731;font-weight:700">₾5</div></label>'
-    + '<label style="display:flex;align-items:center;justify-content:space-between;border:2px solid #e8eaf0;border-radius:10px;padding:12px;cursor:pointer">'
-    + '<div><input type="radio" name="promoteHours" value="72"> <b>'+HOUR_LABELS['72']+'</b></div><div style="color:#f7b731;font-weight:700">₾12</div></label>'
-    + '<label style="display:flex;align-items:center;justify-content:space-between;border:2px solid #e8eaf0;border-radius:10px;padding:12px;cursor:pointer">'
-    + '<div><input type="radio" name="promoteHours" value="168"> <b>'+HOUR_LABELS['168']+'</b></div><div style="color:#f7b731;font-weight:700">₾25</div></label>'
-    + '</div>'
-    + '<button id="promoteTgBtn" style="width:100%;background:#f7b731;color:#1a1a2e;border:none;padding:12px;border-radius:10px;font-weight:700;font-size:14px;cursor:pointer;margin-bottom:8px">'+(isGe?'💳 ყიდვა ₾5':'💳 Купить за ₾5')+'</button>'
-    + '<button onclick="this.closest(\'[style*=fixed]\').remove()" style="width:100%;background:#f0f2f5;color:#666;border:none;padding:10px;border-radius:10px;font-size:13px;cursor:pointer">'+(_T.promote_close||'Закрыть')+'</button>'
-    + '</div>';
-  document.body.appendChild(modal);
-  modal.addEventListener('click', function(e){ if(e.target===modal) modal.remove(); });
-
-  // Обновляем текст кнопки при смене срока
-  modal.querySelectorAll('input[name="promoteHours"]').forEach(function(radio) {
-    radio.addEventListener('change', function() {
-      var p = PROMOTE_PRICES[this.value] || '5';
-      var btn = modal.querySelector('#promoteTgBtn');
-      if(btn) btn.textContent = (lang==='ge' ? '💳 ყიდვა ₾' : '💳 Купить за ₾') + p;
-    });
-  });
-
-  // Кнопка создаёт payment record, потом открывает Telegram
-  modal.querySelector('#promoteTgBtn').addEventListener('click', async function() {
-    var btn = this;
-    var hours = (modal.querySelector('input[name="promoteHours"]:checked')||{}).value || '24';
-    var price = PROMOTE_PRICES[hours] || '5';
-    var payType = 'promote_' + hours + 'h';
-    btn.disabled = true; btn.textContent = '⏳ Создаём заявку...';
-    var tk = typeof getToken==='function' ? getToken() : null;
-    var paymentId = null;
-    if(tk) {
-      try {
-        var r = await fetch(API_BASE + '/api/payments/create', {
-          method:'POST',
-          headers:{'Authorization':'Bearer '+tk,'Content-Type':'application/json'},
-          body: JSON.stringify({type: payType, payload: {load_id: parseInt(loadId)}})
-        });
-        var d = await r.json();
-        if(getToken()!==tk)return;
-        if(!r.ok&&typeof window!=='undefined'&&window.CaucasLegal?.handleError?.(d?.detail))return;
-        if(d.enabled === false) { _showPaymentsDisabledToast(); return; }
-        paymentId = d.payment_id;
-        if(paymentId) localStorage.setItem('pending_payment_' + paymentId, JSON.stringify({type:payType, load_id:loadId, created:Date.now()}));
-        // Если TBC вернул pay_url — открываем его
-        if(d.pay_url) { window.open(d.pay_url, '_blank'); modal.remove(); return; }
-      } catch(e) {}
-    }
-    // Открываем Telegram с деталями
-    var text = encodeURIComponent('Хочу поднять груз #' + loadId + ' на ' + hours + ' ч за ₾' + price + (paymentId ? '. Payment ID: ' + paymentId : ''));
-    window.open('https://t.me/caucashub_bot', '_blank');
-    btn.textContent = '✅ Telegram открыт';
-    setTimeout(function(){ modal.remove(); }, 1500);
-  });
-};
-
-// ── Покупка тарифного плана ──────────────────────────────────────────────────
-window.openPlanPayment = async function(planType) {
-  var PLAN_PRICES = {'plan_pro': '49', 'plan_business': '149'};
-  var PLAN_NAMES  = {'plan_pro': 'Pro', 'plan_business': 'Business'};
-  var price = PLAN_PRICES[planType] || '49';
-  var name  = PLAN_NAMES[planType]  || 'Pro';
-
-  var tk = typeof getToken==='function' ? getToken() : null;
-  if(!tk) { openAuth('login'); return; }
-
-  var paymentId = null;
-  try {
-    var r = await fetch(API_BASE + '/api/payments/create', {
-      method:'POST',
-      headers:{'Authorization':'Bearer '+tk,'Content-Type':'application/json'},
-      body: JSON.stringify({type: planType, payload: {}})
-    });
-    var d = await r.json();
-    if(getToken()!==tk)return;
-    if(!r.ok&&typeof window!=='undefined'&&window.CaucasLegal?.handleError?.(d?.detail))return;
-    if(d.enabled === false) { _showPaymentsDisabledToast(); return; }
-    paymentId = d.payment_id;
-    if(paymentId) localStorage.setItem('pending_payment_' + paymentId, JSON.stringify({type:planType, created:Date.now()}));
-    if(d.pay_url) { window.open(d.pay_url, '_blank'); return; }
-  } catch(e) {}
-
-  var text = encodeURIComponent('Хочу подключить план ' + name + ' за ₾' + price + '/мес' + (paymentId ? '. Payment ID: ' + paymentId : ''));
-  window.open('https://t.me/caucashub_bot', '_blank');
-};
 
 // ── Страница /payment/success ─────────────────────────────────────────────────
 (function() {
@@ -9064,7 +8762,7 @@ window.openPlanPayment = async function(planType) {
           if(d.status === 'paid') {
             showResult(true, d.type);
           } else if(d.status === 'failed' || d.status === 'cancelled') {
-            showResult(false, 'Оплата не прошла. Попробуйте снова или напишите @caucashub_bot');
+            showResult(false, 'Оплата не прошла. Обратитесь в поддержку.');
           } else if(attempts >= maxAttempts) {
             showResult(false, 'Время ожидания истекло. Напишите нам: @caucashub_bot (укажите Payment ID: ' + pid + ')');
           } else {

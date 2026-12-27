@@ -179,7 +179,8 @@ if LEGAL_ENABLED:
                  "app/services/order_pdf.py", "app/routers/auth.py", "app/routers/deals.py"]:
         APPLICATION_DIGESTS[name] = sha256((REPOSITORY / name).read_bytes()).hexdigest()
 
-from fastapi import FastAPI, HTTPException, Depends
+from fastapi import HTTPException, Depends
+from app.privacy_headers import CaucasHubAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 import uvicorn
@@ -228,7 +229,7 @@ async def lifespan(application):
         await engine.dispose()
 
 
-app = FastAPI(lifespan=lifespan)
+app = CaucasHubAPI(lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[ORIGIN, f"http://localhost:{PORT}"],
@@ -242,7 +243,8 @@ async def local_fixture_headers(request, call_next):
     response = await call_next(request)
     response.headers["X-Carrier-Test-Only"] = "1"
     cache_control = response.headers.get("Cache-Control", "")
-    if "no-store" not in [item.strip().lower() for item in cache_control.split(",")]:
+    if (not request.url.path.startswith("/api/") and
+            "no-store" not in [item.strip().lower() for item in cache_control.split(",")]):
         response.headers["Cache-Control"] = (cache_control + ", " if cache_control else "") + "no-store"
     if MOCK_MAPS_ENABLED or LEGAL_ENABLED:
         response.headers["Content-Security-Policy"] = ("default-src 'self' data: blob:; "

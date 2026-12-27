@@ -60,8 +60,8 @@ async def test_create_subscription(client):
     assert r.status_code == 201, r.text
     d = r.json()
     assert d["ok"] is True
-    assert d["subscription"]["from_city"] == "тбилиси"  # нормализован в lowercase
-    assert d["subscription"]["to_city"]   == "батуми"
+    assert d["subscription"]["from_city"] == "Тбилиси"  # Preserve the display spelling for RU/KA.
+    assert d["subscription"]["to_city"]   == "Батуми"
     assert d["subscription"]["is_active"] is True
     assert d["subscription"]["notify_tg"] is True
 
@@ -167,12 +167,17 @@ async def test_subscription_limit(client):
 @pytest.mark.asyncio
 async def test_unauthenticated_blocked(client):
     r = await client.get("/api/subscriptions/")
-    assert r.status_code == 401
+    # HTTPBearer rejects absent credentials before require_user verifies the token.
+    assert r.status_code == 403
+    assert "subscriptions" not in r.json()
+    invalid = await client.get("/api/subscriptions/", headers={"Authorization": "Bearer invalid"})
+    assert invalid.status_code == 401
+    assert "subscriptions" not in invalid.json()
 
 
 @pytest.mark.asyncio
 async def test_city_normalization(client):
-    """from_city / to_city нормализуются в lowercase."""
+    """Trim whitespace, preserve spelling on both POST and GET, deduplicate by identity."""
     token = await _register(client, "009")
     r = await client.post("/api/subscriptions/", json={
         "from_city": "  ТБИЛИСИ  ",
@@ -180,5 +185,12 @@ async def test_city_normalization(client):
     }, headers={"Authorization": f"Bearer {token}"})
     assert r.status_code == 201
     sub = r.json()["subscription"]
-    assert sub["from_city"] == "тбилиси"
-    assert sub["to_city"]   == "батуми"
+    assert sub["from_city"] == "ТБИЛИСИ"
+    assert sub["to_city"]   == "БАТУМИ"
+    headers = {"Authorization": f"Bearer {token}"}
+    saved = await client.get("/api/subscriptions/", headers=headers)
+    assert saved.json()["subscriptions"] == [sub]
+    duplicate = await client.post("/api/subscriptions/", json={
+        "from_city": "თბილისი", "to_city": "ბათუმი"
+    }, headers=headers)
+    assert duplicate.status_code == 409
