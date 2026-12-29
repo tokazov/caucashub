@@ -1,4 +1,5 @@
 /* Real two-party chat UI against the disposable loopback trade fixture only. */
+const siteHeader = require('./header_steps.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -28,8 +29,8 @@ async function account(role,label,suffix){
 }
 async function login(page,person,mobile=false){
  await page.goto(BASE+'/',{waitUntil:'domcontentloaded'});
- await page.getByRole('button',{name:'RU',exact:true}).click();
- await page.locator('#btnLogin').click();
+ await siteHeader.language(page, 'ru');
+ await siteHeader.login(page);
  await page.locator('#loginEmail').fill(person.email);await page.locator('#loginPass').fill(PASSWORD);
  await page.locator('#formLogin button[onclick="doLogin()"]').click();
  await page.locator('#authOverlay').waitFor({state:'hidden'});
@@ -115,9 +116,9 @@ async function send(page,text){
   await composerLayout(recipient,'390x844-empty-first-open',{mobile:true});
   await recipient.setViewportSize({width:394,height:760});
   await composerLayout(recipient,'394x760-empty-first-open',{mobile:true});
-  await recipient.getByRole('button',{name:'GE',exact:true}).click();
+  await siteHeader.language(recipient, 'ge');
   await composerLayout(recipient,'394x760-ge-empty-before-input',{mobile:true});
-  await recipient.getByRole('button',{name:'RU',exact:true}).click();
+  await siteHeader.language(recipient, 'ru');
   await recipient.setViewportSize({width:390,height:844});
   // Leave the thread so the incoming-message unread assertion remains genuine.
   await recipient.locator('.bitem[onclick*="showSection(\'loads\'"]').first().click();
@@ -149,7 +150,7 @@ async function send(page,text){
   await composerLayout(recipient,'390x844-mobile-before-first-input',{mobile:true});
   await recipient.locator('[data-message-id="'+first.id+'"]').getByText(question,{exact:true}).waitFor();
   await recipient.locator('#cabMessagesBadge').waitFor({state:'hidden'});
-  await recipient.getByRole('button',{name:'GE',exact:true}).click();
+  await siteHeader.language(recipient, 'ge');
   await composerLayout(recipient,'390x844-ge-before-first-input',{mobile:true});
   const answer='გამარჯობა! მსურს ავეჯის გადაზიდვა თბილისიდან ბათუმში.';
   const second=await send(recipient,answer);assert.equal(second.conversation_id,conversationId);

@@ -1,4 +1,5 @@
 /* Notification UI and provider assertions, restricted to the localhost fixture. */
+const siteHeader = require('./header_steps.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -62,8 +63,8 @@ async function inbox(page){
 }
 async function openPanel(page,expected,unread){
  const panel=page.locator('#notifPanel');
- if((await panel.getAttribute('class')||'').split(/\s+/).includes('open'))await page.locator('#notifBtn').click();
- await page.locator('#notifBtn').click();
+ if((await panel.getAttribute('class')||'').split(/\s+/).includes('open'))await siteHeader.click(page, '#notifBtn');
+ await siteHeader.click(page, '#notifBtn');
  await panel.waitFor({state:'visible'});
  await page.waitForFunction(ids=>{
   const actual=[...document.querySelectorAll('#notifPanel .notif-item[data-notification-key^="server:"]')]
@@ -82,14 +83,14 @@ async function openPanel(page,expected,unread){
 }
 async function logout(page){
  const panel=page.locator('#notifPanel');
- if((await panel.getAttribute('class')||'').split(/\s+/).includes('open'))await page.locator('#notifBtn').click();
- await page.locator('#userAvatar').click();
+ if((await panel.getAttribute('class')||'').split(/\s+/).includes('open'))await siteHeader.click(page, '#notifBtn');
+ await siteHeader.click(page, '#userAvatar');
  await page.locator('#profileOverlay button[onclick="doLogout()"]').click();
- await page.locator('#btnLogin').waitFor({state:'visible'});
+ await siteHeader.waitForGuest(page);
  await page.waitForFunction(()=>document.querySelectorAll('.notif-item[data-notification-key^="server:"]').length===0);
 }
 async function login(page,account,password){
- await page.locator('#btnLogin').click();
+ await siteHeader.login(page);
  await page.locator('#loginEmail').fill(account.email);
  await page.locator('#loginPass').fill(password);
  const pending=page.waitForResponse(r=>r.url().split('?')[0]===ORIGIN+'/api/auth/login'&&r.request().method()==='POST');
@@ -166,7 +167,7 @@ async function finish(options){
  }
  const selected=before.shipper.notifications.find(row=>row.type==='deal_completed'&&row.data.source==='transport');
  assert.ok(selected&&selected.data.deal_number);
- if((await shipper.locator('#notifPanel').getAttribute('class')||'').split(/\s+/).includes('open'))await shipper.locator('#notifBtn').click();
+ if((await shipper.locator('#notifPanel').getAttribute('class')||'').split(/\s+/).includes('open'))await siteHeader.click(shipper, '#notifBtn');
  await tab(shipper,configuration,'trucks');
  await openPanel(shipper,before.shipper.notifications,7);
  const mark=shipper.waitForResponse(r=>r.url().split('?')[0]===ORIGIN+'/api/notifications/'+selected.id+'/read'&&r.request().method()==='POST');

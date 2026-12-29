@@ -1,4 +1,5 @@
 /* Explicit marketplace intent and persisted business roles; loopback fixture only. */
+const siteHeader = require('./header_steps.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -25,8 +26,8 @@ async function account(label,role,suffix){
  assert.ok(login.token);assert.equal(login.role,role);return {email,token:login.token,id:login.user_id};
 }
 async function login(page,person){
- await page.goto(BASE+'/',{waitUntil:'domcontentloaded'});await page.getByRole('button',{name:'RU',exact:true}).click();
- await page.locator('#btnLogin').click();await page.locator('#loginEmail').fill(person.email);await page.locator('#loginPass').fill(PASSWORD);
+ await page.goto(BASE+'/',{waitUntil:'domcontentloaded'});await siteHeader.language(page, 'ru');
+ await siteHeader.login(page);await page.locator('#loginEmail').fill(person.email);await page.locator('#loginPass').fill(PASSWORD);
  await page.locator('#formLogin button[onclick="doLogin()"]').click();await page.locator('#authOverlay').waitFor({state:'hidden'});
 }
 async function transport(page,mobile){
@@ -58,12 +59,12 @@ async function saveRole(page,role){
   }
   const mobile=await view(true);let requestPosts=0;
   mobile.on('request',r=>{if(r.method()==='POST'&&r.url().split('?')[0]===BASE+'/api/transport/'+offer.id+'/request')requestPosts++;});
-  await login(mobile,actor);await mobile.getByRole('button',{name:'GE',exact:true}).click();await transport(mobile,true);await openOffer(mobile,offer.id);
+  await login(mobile,actor);await siteHeader.language(mobile, 'ge');await transport(mobile,true);await openOffer(mobile,offer.id);
   await mobile.locator('#transportDetailsOverlay').waitFor({state:'visible'});assert.equal(requestPosts,0);assert.equal(await mobile.locator('#transportRequestOverlay').isVisible(),false);
   await mobile.locator('#transportDetailsOverlay [data-marketplace-action="find-load"]').click();await mobile.locator('#sec-loads.active').waitFor({state:'visible'});
   assert.equal(requestPosts,0);assert.equal((await api('/api/users/me',{token:actor.token})).role,'carrier');
   result.checks.push('carrier-request-blocked-by-server-and-mobile-intent-routes-to-loads-without-post-or-role-change');
-  await transport(mobile,true);await openOffer(mobile,offer.id);await mobile.locator('#transportDetailsClose').click();await mobile.locator('#userAvatar').click();await mobile.locator('#profileOverlay [onclick="openSettings()"]').click();
+  await transport(mobile,true);await openOffer(mobile,offer.id);await mobile.locator('#transportDetailsClose').click();await siteHeader.click(mobile, '#userAvatar');await mobile.locator('#profileOverlay [onclick="openSettings()"]').click();
   await mobile.locator('#settingsOverlay').waitFor({state:'visible'});assert.equal(await mobile.locator('#sRole').inputValue(),'carrier','Opening settings must not silently select both');
   await saveRole(mobile,'both');assert.equal((await api('/api/users/me',{token:actor.token})).role,'both');
   await mobile.reload({waitUntil:'domcontentloaded'});await transport(mobile,true);await mobile.locator('#marketplaceTaskBar [data-marketplace-mode="shipper"]').click();await openOffer(mobile,offer.id);await mobile.locator('#transportDetailsOverlay [data-marketplace-action="request-transport"]').click();await mobile.locator('#transportRequestOverlay').waitFor({state:'visible'});

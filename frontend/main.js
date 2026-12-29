@@ -3588,7 +3588,10 @@ function showSection(name, el){
 // ── SCOPE ─────────────────────────────────────────────
 function setScope(s, el){
   scope=s;
-  document.querySelectorAll('.scope-tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.scope-tab').forEach(t=>{
+    t.classList.remove('active');
+    t.setAttribute?.('aria-pressed',String(t===el));
+  });
   el.classList.add('active');
   const data=s==='local'?LOCAL:INTL;
   // statLoads updated by syncLoadsFromServer
@@ -3687,6 +3690,10 @@ const TRANSLATIONS = {
     load_search_reset: 'Сбросить фильтры',
     load_search_empty: 'Грузов не найдено',
     tab_local: 'Локальные',
+    header_local: 'По Грузии',
+    header_code: 'RU', header_language: 'Язык', header_profile: 'Мой профиль',
+    header_notifications: 'Уведомления', header_read: 'Прочитать все',
+    header_continue: 'Выберите, как продолжить', header_close: 'Закрыть',
     tab_intl: 'Международные',
     btn_respond: 'Предложить перевозку',
     btn_login: 'Войти',
@@ -4359,6 +4366,10 @@ const TRANSLATIONS = {
     load_search_reset: 'ფილტრების გასუფთავება',
     load_search_empty: 'ტვირთები ვერ მოიძებნა',
     tab_local: 'ადგილობრივი',
+    header_local: 'საქართველოში',
+    header_code: 'GE', header_language: 'ენა', header_profile: 'ჩემი პროფილი',
+    header_notifications: 'შეტყობინებები', header_read: 'ყველას წაკითხულად მონიშვნა',
+    header_continue: 'აირჩიეთ, როგორ გააგრძელოთ', header_close: 'დახურვა',
     tab_intl: 'საერთაშორისო',
     btn_respond: 'გადაზიდვის შეთავაზება',
     btn_login: 'შესვლა',
@@ -5103,10 +5114,15 @@ function setLang(l, btn) {
   if(document.documentElement&&document.documentElement.lang!==(l==='ge'?'ka':'ru'))document.documentElement.lang=l==='ge'?'ka':'ru';
   window.__currentLang = l;
   localStorage.setItem('ch_lang', l);
-  document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.lang-btn').forEach(b => {
+    b.classList.remove('active');
+    b.setAttribute?.('aria-pressed', String(b===btn));
+  });
   if (btn) btn.classList.add('active');
   console.log('[T] setLang start:', l);
   applyLang(l);
+  document.getElementById('userAvatar')?.setAttribute?.('aria-label',TRANSLATIONS[l].header_profile);
+  document.getElementById('mobileAuthClose')?.setAttribute?.('aria-label',TRANSLATIONS[l].header_close);
   window.CaucasLocations?.refreshLanguage?.();
   window.CaucasPublicProfile?.refreshLanguage?.();
   if(typeof renderRoleIntent==='function')renderRoleIntent();
@@ -6529,6 +6545,98 @@ if(_dateInput){
 // Язык восстанавливается ниже через setLang() вместе с рендером
 
 // Гарантируем рендер после загрузки DOM
+// The desktop and mobile controls share the same language, auth and notification state.
+function initMobileHeader(){
+  const language=document.getElementById('mobileLangBtn');
+  if(!language || typeof window.matchMedia!=='function')return;
+  const menu=document.getElementById('mobileLangMenu');
+  const auth=document.getElementById('mobileAuthChoice');
+  const bell=document.getElementById('notifBtn');
+  const notifications=document.getElementById('notifPanel');
+  const mobile=window.matchMedia('(max-width:768px)');
+  const expanded=()=>language.getAttribute('aria-expanded')==='true';
+  function closeLanguage(restore=false){
+    if(!expanded())return;
+    language.setAttribute('aria-expanded','false');
+    if(restore)language.focus({preventScroll:true});
+  }
+  language.addEventListener('click',()=>{
+    if(expanded()){closeLanguage();return;}
+    language.setAttribute('aria-expanded','true');
+    menu.querySelector('.active')?.focus({preventScroll:true});
+  });
+  menu.addEventListener('click',()=>closeLanguage(true));
+  function dismissLanguage(event){
+    if(expanded()&&!language.parentElement.contains(event.target))closeLanguage();
+  }
+  document.addEventListener('click',dismissLanguage);
+  document.addEventListener('focusin',dismissLanguage);
+  document.addEventListener('keydown',event=>{
+    if(!mobile.matches)return;
+    if(event.key==='Tab')document.body.classList.remove('header-compact');
+    if(event.key!=='Escape')return;
+    if(expanded())closeLanguage(true);
+    else if(notifications.classList.contains('open')){
+      notifications.classList.remove('open');
+      bell.focus({preventScroll:true});
+    }
+  });
+  new MutationObserver(()=>{
+    bell.setAttribute('aria-expanded',String(notifications.classList.contains('open')));
+  }).observe(notifications,{attributes:true,attributeFilter:['class']});
+
+  document.getElementById('mobileAuthBtn').addEventListener('click',()=>{
+    if(typeof auth.showModal==='function')auth.showModal();
+    else openAuth('login');
+  });
+  auth.addEventListener('click',event=>{
+    if(event.target===auth)auth.close();
+  });
+  for(const [id,tab] of [['mobileSignIn','login'],['mobileRegister','register']]){
+    document.getElementById(id).addEventListener('click',()=>{
+      auth.close();
+      openAuth(tab);
+    });
+  }
+
+  // Measure actual page movement, not changes to the height of the mobile browser chrome.
+  const body=document.body;
+  let anchor=0;
+  function onScroll(){
+    if(!mobile.matches)return;
+    const y=Math.max(0,Math.min(window.scrollY,document.documentElement.scrollHeight-window.innerHeight));
+    const compact=body.classList.contains('header-compact');
+    if(y<24 || body.classList.contains('platform-chat-mobile-active')){
+      body.classList.remove('header-compact');
+      anchor=y;
+      return;
+    }
+    if(auth.open || notifications.classList.contains('open') || document.querySelector('.overlay.on')){
+      anchor=y;
+      return;
+    }
+    if(compact && anchor-y>=10){
+      body.classList.remove('header-compact');
+      anchor=y;
+    }else if(!compact && y>64 && y-anchor>=16){
+      closeLanguage();
+      body.classList.add('header-compact');
+      anchor=y;
+    }else anchor=compact?Math.max(anchor,y):Math.min(anchor,y);
+  }
+  window.addEventListener('scroll',onScroll,{passive:true});
+  function resetHeader(){
+    closeLanguage();
+    if(auth.open)auth.close();
+    body.classList.remove('header-compact');
+    anchor=window.scrollY;
+  }
+  if(mobile.addEventListener)mobile.addEventListener('change',resetHeader);
+  else mobile.addListener?.(resetHeader);
+  window.addEventListener('pageshow',resetHeader);
+}
+initMobileHeader();
+
 // Always restore a supported language, including RU on a returning visit.
 (function() {
   const saved = localStorage.getItem('ch_lang');

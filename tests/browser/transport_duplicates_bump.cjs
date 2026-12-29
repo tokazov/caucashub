@@ -1,4 +1,5 @@
 /* Actual transport controls; disposable literal-loopback fixture only. */
+const siteHeader = require('./header_steps.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -31,8 +32,8 @@ async function cabinet(page,mobile){
 }
 async function login(page,person,mobile){
  await page.goto(BASE+'/',{waitUntil:'domcontentloaded'});
- await page.getByRole('button',{name:'RU',exact:true}).click();
- await page.locator('#btnLogin').click();await page.locator('#loginEmail').fill(person.email);await page.locator('#loginPass').fill(PASSWORD);
+ await siteHeader.language(page, 'ru');
+ await siteHeader.login(page);await page.locator('#loginEmail').fill(person.email);await page.locator('#loginPass').fill(PASSWORD);
  await page.locator('#formLogin button[onclick="doLogin()"]').click();await page.locator('#authOverlay').waitFor({state:'hidden'});await cabinet(page,mobile);
 }
 async function clickPost(page,selector,endpoint,status){
@@ -66,7 +67,7 @@ async function clickPost(page,selector,endpoint,status){
   const cooldown=await api('/api/transport/'+first.id+'/bump',{method:'POST',token:owner.token,status:429});assert.equal(cooldown.detail.code,'bump_cooldown');
   await api('/api/transport/'+first.id+'/bump',{method:'POST',token:other.token,status:403});
   await desktop.screenshot({path:path.join(ARTIFACTS,'desktop-ru-bump.jpg'),type:'jpeg',fullPage:true});result.checks.push('owner-bump-reorders-without-changing-publication-or-availability; server-cooldown-and-owner-guard');
-  const mobile=await view(true);await login(mobile,owner,true);await mobile.getByRole('button',{name:'GE',exact:true}).click();
+  const mobile=await view(true);await login(mobile,owner,true);await siteHeader.language(mobile, 'ge');
   const mobileButton='[data-transport-bump-id="'+mobileOffer.id+'"]';await mobile.locator(mobileButton).waitFor({state:'visible'});await clickPost(mobile,mobileButton,'/api/transport/'+mobileOffer.id+'/bump',200);await mobile.locator(mobileButton+':disabled').waitFor({state:'visible'});
   await mobile.locator('#cabTab-my-transport button[onclick*="openPostTransport"]').click();
   await mobile.locator('#postTransportOverlay').waitFor({state:'visible'});

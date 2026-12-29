@@ -1,5 +1,6 @@
 /* CI-only: explicit legal acknowledgements and two-party order snapshots.
  * The only permitted host is a disposable marked fixture on literal loopback. */
+const siteHeader = require('./header_steps.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -52,8 +53,8 @@ async function cabinet(page,mobile,tab){
  await section(page,mobile,'orders');await page.locator('.cab-tab[onclick*="switchCabTab(\''+tab+'\'"]').first().click();await page.locator('#cabTab-'+tab).waitFor({state:'visible'});
 }
 async function login(page,person,locale){
- await page.goto(BASE+'/',{waitUntil:'domcontentloaded'});await page.getByRole('button',{name:locale==='ge'?'GE':'RU',exact:true}).click();
- await page.locator('#btnLogin').click();await page.locator('#loginEmail').fill(person.email);await page.locator('#loginPass').fill(PASSWORD);
+ await page.goto(BASE+'/',{waitUntil:'domcontentloaded'});await siteHeader.language(page, locale);
+ await siteHeader.login(page);await page.locator('#loginEmail').fill(person.email);await page.locator('#loginPass').fill(PASSWORD);
  await page.locator('#formLogin button[onclick="doLogin()"]' ).click();await page.locator('#authOverlay').waitFor({state:'hidden'});await page.locator('#userAvatar').waitFor({state:'visible'});
 }
 async function openOrder(page,mobile,id){
@@ -90,7 +91,7 @@ async function downloadVersion(page,id,version,locale,label){
   const mobile=await view(true),desktop=await view(false);let registrationPosts=0,offerPosts=0;
   mobile.on('request',request=>{if(request.url()===BASE+'/api/auth/register'&&request.method()==='POST')registrationPosts++;});
   desktop.on('request',request=>{if(request.url()===BASE+'/api/transport/'&&request.method()==='POST')offerPosts++;});
-  await mobile.goto(BASE+'/',{waitUntil:'domcontentloaded'});await mobile.getByRole('button',{name:'RU',exact:true}).click();await mobile.locator('#btnReg').click();await mobile.locator('#rtCargoOwner').click();await mobile.locator('#rtShipperCo').click();
+  await mobile.goto(BASE+'/',{waitUntil:'domcontentloaded'});await siteHeader.language(mobile, 'ru');await siteHeader.register(mobile);await mobile.locator('#rtCargoOwner').click();await mobile.locator('#rtShipperCo').click();
   const shipperEmail='legal.shipper.'+randomUUID()+'@example.test';
   for(const[id,value]of Object.entries({regName:'Isolated legal shipper',regPhone:'+995555719001',regEmail:shipperEmail,regInn:'000000004',regCity:'Тбилиси',regPass:PASSWORD}))await mobile.locator('#'+id).fill(value);
   await mobile.locator('#regOrgType').selectOption('ООО');await mobile.locator('#regPrivacyAckRow').waitFor({state:'visible'});

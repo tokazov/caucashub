@@ -1,4 +1,5 @@
 /* Navigation while the external map SDK is pending; isolated localhost only. */
+const siteHeader = require('./header_steps.cjs');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
@@ -18,7 +19,7 @@ module.exports = async function searchMapSteps(page, { name, artifacts }) {
   });
   try {
     for (const language of ['ru', 'ge']) {
-      await page.getByRole('button', { name: language.toUpperCase(), exact: true }).click();
+      await siteHeader.language(page, language);
       await section('loads');
       for (const [id, city] of [['fFrom', 'Тбилиси'], ['fTo', 'Батуми']]) {
         await page.locator('#' + id).click();
@@ -51,7 +52,7 @@ module.exports = async function searchMapSteps(page, { name, artifacts }) {
       window.loadYmapsLazy = window.__searchMapTest.loader;
       delete window.__searchMapTest;
     });
-    await page.getByRole('button', { name: 'RU', exact: true }).click();
+    await siteHeader.language(page, 'ru');
   }
   console.log(name + ': pending load map stays within Loads, route survives navigation, publication colors match in RU/GE');
 };

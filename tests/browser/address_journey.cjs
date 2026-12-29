@@ -3,6 +3,7 @@
  * CARRIER_BROWSER_CHROMIUM_EXECUTABLE_PATH set. Never reuses a user profile.
  * Default port8892 is independent of the review fixture on8765.
  */
+const siteHeader = require('./header_steps.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -70,7 +71,7 @@ async function context(configuration,{sdk=true,reverseFails=false,reverseAddress
  return{context,page};
 }
 async function register(page,configuration){
- await page.goto(BASE.href,{waitUntil:'domcontentloaded'});await page.locator('#btnReg').click();await page.locator('#rtCarrier').click();
+ await page.goto(BASE.href,{waitUntil:'domcontentloaded'});await siteHeader.register(page);await page.locator('#rtCarrier').click();
  await page.locator('#regName').fill('Isolated address '+configuration.name);
  await page.locator('#regPhone').fill(configuration.mobile?'+995599930002':'+995599930001');
  await page.locator('#regEmail').fill('address.'+configuration.name+'.'+Date.now()+'@example.test');
@@ -331,10 +332,9 @@ async function localApiQuiet(page){
 }
 async function flipLanguageWithoutRequests(page,language){
  await localApiQuiet(page);const trace=pageTraces.get(page),before=diagnostics.localApiRequests.filter(row=>row.context===trace).length,geocodes=await page.locator('html').getAttribute('data-test-geocode-calls'),roads=await page.locator('html').getAttribute('data-test-road-calls');
- const button=page.getByRole('button',{name:language==='ge'?'GE':'RU',exact:true});
  // Header controls are covered by dialogs. Exercise their real DOM handler to
  // verify an already-open view's refresh; never mutate app state directly.
- if(await page.locator('#cargoOverlay.on,#postOverlay.on,#locationPickerOverlay:not([hidden])').count())await button.dispatchEvent('click');else await button.click();await delay(150);await localApiQuiet(page);
+ if(await page.locator('#cargoOverlay.on,#postOverlay.on,#locationPickerOverlay:not([hidden])').count())await siteHeader.languageButton(page,language).dispatchEvent('click');else await siteHeader.language(page,language);await delay(150);await localApiQuiet(page);
  assert.equal(diagnostics.localApiRequests.filter(row=>row.context===trace).length,before,'Changing language must use saved presentation data without HTTP');assert.equal(await page.locator('html').getAttribute('data-test-geocode-calls'),geocodes,'Changing language must not geocode');assert.equal(await page.locator('html').getAttribute('data-test-road-calls'),roads,'Changing language must reuse road results');
 }
 async function section(page,configuration,name){await page.locator((configuration.mobile?'.bitem':'.nav-tab')+'[onclick*="showSection(\''+name+'\'"]').first().click();await page.locator('#sec-'+name+'.active').waitFor({state:'visible'});}
@@ -417,7 +417,7 @@ async function run(configuration){
   await page.reload({waitUntil:'domcontentloaded'});await page.locator('#userAvatar').waitFor({state:'visible'});const persisted=await ownCargo(page,pointLoad.id);assert.deepEqual(persisted.from_location,pointLoad.from_location);const edited=await editCargo(page,configuration,pointLoad.id,pinLabel);assert.deepEqual(edited.center,[pin.lat,pin.lon]);assert.equal(edited.result.from_location.label,pinLabel+' edited');assert.equal(edited.result.from_location.lat,edited.saved.lat);assert.equal(edited.result.from_location.lon,edited.saved.lon);out.scenarios.push({kind:'arbitrary_pin',id:pointLoad.id,persisted:true,edited:true,cancelUnchanged:true,location:edited.result.from_location});console.log(configuration.name+': map exactpoint publish, reload, cancel and edit passed');
   out.scenarios.push(await transportPoint(page,configuration));out.scenarios.push(await transportInternational(page,configuration));
   const storage=await env.context.storageState();out.scenarios.push(...await nativePoiJourney(configuration,storage));console.log(configuration.name+': native monastery/store names, roadkm, exact persistence, reload and moved auto/custom edit passed');out.scenarios.push(await roadDistanceFailure(configuration,storage,pointLoad.id));out.scenarios.push(...await reverseAddressLabelJourney(configuration,storage));console.log(configuration.name+': reverse-address autofill and custom-label preservation publish/reload passed');out.scenarios.push(...await bilingualCargoCases(configuration,storage));out.scenarios.push(await bilingualTransportCase(configuration,storage));out.scenarios.push(await legacyPresentationCase(configuration,storage));out.scenarios.push(await rapidAndFailedLocalityCase(configuration,storage));console.log(configuration.name+': bilingual cargo/transport, custom nearby, old-record fallback and stale/failing locality passed');out.scenarios.push(await providerFailure(configuration,storage));out.scenarios.push(await mapUnavailable(configuration,storage));
-  await page.getByRole('button',{name:'GE',exact:true}).click();await openCargo(page,configuration);await openPicker(page,'pFrom');
+  await siteHeader.language(page, 'ge');await openCargo(page,configuration);await openPicker(page,'pFrom');
   assert.equal(await page.locator('#locationPickerTitle').textContent(),'გაგზავნის ადგილი');assert.equal(await page.locator('#locationPickerConfirm').textContent(),'ამ წერტილის არჩევა');
   await page.screenshot({path:path.join(ARTIFACTS,configuration.name+'-georgian-picker.png')});await page.locator('#locationPickerCancel').click();out.georgianPicker=true;
 

@@ -2,6 +2,7 @@
  * node tests/browser/public_profile_journey.cjs --spawn-server
  * Optional: --seed-review against an already verified mock-map fixture on8895.
  */
+const siteHeader = require('./header_steps.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{spawn}=require('node:child_process');
 const ROOT=path.resolve(process.env.CARRIER_PROFILE_REPO_ROOT||path.join(__dirname,'../..'));
 const PORT=Number(process.env.PUBLIC_PROFILE_BROWSER_PORT||8896);assert.ok(Number.isInteger(PORT)&&PORT>=1024&&PORT<=65535);
@@ -66,7 +67,7 @@ async function context(configuration){
 }
 async function tab(page,cfg,name){await page.locator((cfg.mobile?'.bitem':'.nav-tab')+'[onclick*="showSection(\''+name+'\'"]').first().click();await page.locator('#sec-'+name+'.active').waitFor({state:'visible'});}
 async function login(page,actor){
- await page.goto(BASE+'/',{waitUntil:'domcontentloaded'});await page.locator('#btnLogin').click();await page.locator('#loginEmail').fill(actor.email);await page.locator('#loginPass').fill(PASSWORD);const response=page.waitForResponse(r=>r.url()===BASE+'/api/auth/login'&&r.request().method()==='POST');await page.locator('#formLogin .btn-primary').click();assert.equal((await response).status(),200);await page.locator('#authOverlay').waitFor({state:'hidden'});await page.locator('#userAvatar').waitFor({state:'visible'});
+ await page.goto(BASE+'/',{waitUntil:'domcontentloaded'});await siteHeader.login(page);await page.locator('#loginEmail').fill(actor.email);await page.locator('#loginPass').fill(PASSWORD);const response=page.waitForResponse(r=>r.url()===BASE+'/api/auth/login'&&r.request().method()==='POST');await page.locator('#formLogin .btn-primary').click();assert.equal((await response).status(),200);await page.locator('#authOverlay').waitFor({state:'hidden'});await page.locator('#userAvatar').waitFor({state:'visible'});
 }
 async function dealCard(page,cfg,id){
  await tab(page,cfg,'orders');await page.locator('.cab-tab[onclick*="switchCabTab(\'deals\'"]').first().click();
@@ -89,7 +90,7 @@ async function privateReviewUI(cfg,index){
 }
 async function openName(page,id,scope){const link=page.locator((scope?scope+' ':'')+'[data-public-profile-id="'+id+'"]:visible').first();await link.waitFor({state:'visible'});await link.click();await page.locator('#publicProfileOverlay').waitFor({state:'visible'});await page.locator('#publicProfileBody [data-public-profile-role]').waitFor({state:'visible'});return link;}
 async function closeProfile(page){await page.locator('#publicProfileClose').click();await page.locator('#publicProfileOverlay').waitFor({state:'hidden'});}
-async function changeLanguage(page,language){const count=diagnostics.profileRequests.length;await page.getByRole('button',{name:language==='ge'?'GE':'RU',exact:true}).dispatchEvent('click');await wait(120);assert.equal(diagnostics.profileRequests.length,count,'Language refresh must not refetch profiles');}
+async function changeLanguage(page,language){const count=diagnostics.profileRequests.length;await siteHeader.languageButton(page,language).dispatchEvent('click');await wait(120);assert.equal(diagnostics.profileRequests.length,count,'Language refresh must not refetch profiles');}
 async function publicBrowser(cfg){
  const env=await context(cfg),out={viewport:cfg.name,scenarios:[]};try{const page=env.page;await page.goto(BASE+'/',{waitUntil:'domcontentloaded'});await tab(page,cfg,'loads');
   await openName(page,setupData.shipper.id,'#cargoList');assert.equal(await page.locator('#cargoOverlay').isVisible(),false,'Name click must not open cargo');assert.equal(await page.locator('#authOverlay').isVisible(),false);assert.equal(await page.locator('[data-public-profile-role]').getAttribute('data-public-profile-role'),'shipper');assert.equal((await page.locator('#publicProfileBody').textContent()).includes('PRIVATE NOTE'),false);await closeProfile(page);out.scenarios.push('anonymous shipper/name-click isolation');

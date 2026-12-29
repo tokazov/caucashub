@@ -1,4 +1,5 @@
 /* Driver intent, task selection and transport details on the disposable fixture. */
+const siteHeader = require('./header_steps.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -30,12 +31,12 @@ async function section(page,mobile,name){
  await page.locator('#sec-'+name+'.active').waitFor({state:'visible'});
 }
 async function login(page,person){
- await page.goto(BASE+'/',{waitUntil:'domcontentloaded'});await page.getByRole('button',{name:'RU',exact:true}).click();
- await page.locator('#btnLogin').click();await page.locator('#loginEmail').fill(person.email);await page.locator('#loginPass').fill(PASSWORD);
+ await page.goto(BASE+'/',{waitUntil:'domcontentloaded'});await siteHeader.language(page, 'ru');
+ await siteHeader.login(page);await page.locator('#loginEmail').fill(person.email);await page.locator('#loginPass').fill(PASSWORD);
  await page.locator('#formLogin button[onclick="doLogin()"]').click();await page.locator('#authOverlay').waitFor({state:'hidden'});await page.locator('#userAvatar').waitFor({state:'visible'});
 }
 async function logout(page){
- await page.locator('#userAvatar').click();await page.locator('#profileOverlay [onclick="doLogout()"]').click();await page.locator('#btnLogin').waitFor({state:'visible'});
+ await siteHeader.click(page, '#userAvatar');await page.locator('#profileOverlay [onclick="doLogout()"]').click();await siteHeader.waitForGuest(page);
 }
 async function details(page,mobile,id){
  await section(page,mobile,'trucks');const card=page.locator('#transportList .transport-card[data-offer-id="'+id+'"]');await card.waitFor({state:'visible'});
@@ -48,8 +49,8 @@ async function choose(page,mode){
  await page.waitForFunction(expected=>window.CaucasMarketplace?.mode()===expected,mode);
 }
 async function registerDriver(page,mobile){
- await page.goto(BASE+'/',{waitUntil:'domcontentloaded'});await page.getByRole('button',{name:'RU',exact:true}).click();await section(page,mobile,'trucks');
- await page.locator('#btnReg').click();await page.locator('#rtCarrier').click();
+ await page.goto(BASE+'/',{waitUntil:'domcontentloaded'});await siteHeader.language(page, 'ru');await section(page,mobile,'trucks');
+ await siteHeader.register(page);await page.locator('#rtCarrier').click();
  const email='driver.registered.'+randomUUID()+'@example.test';
  for(const [id,value]of Object.entries({regName:'Journey Registered Driver',regPhone:syntheticPhone(),regEmail:email,regInn:'404123456',regCity:'Тбилиси',regTonnage:'3.5',regPass:PASSWORD}))await page.locator('#'+id).fill(value);
  await page.locator('#regOrgType').selectOption('ООО');await page.locator('#regTruckType').selectOption('gazel');await page.locator('#regAgree').check();
@@ -88,7 +89,7 @@ async function registerDriver(page,mobile){
   await details(mobile,true,offer.id);assert.equal(await mobile.locator('#transportDetailsOverlay [data-marketplace-action="request-transport"]').count(),0);
   await mobile.locator('#transportDetailsOverlay [data-marketplace-action="find-load"]').waitFor({state:'visible'});
   await mobile.locator('#transportDetailsOverlay [data-marketplace-action="post-transport"]').waitFor({state:'visible'});assert.equal(requestPosts,0);assert.equal(profileWrites,0);
-  await closeDetails(mobile);await mobile.getByRole('button',{name:'GE',exact:true}).click();await details(mobile,true,offer.id);
+  await closeDetails(mobile);await siteHeader.language(mobile, 'ge');await details(mobile,true,offer.id);
   const localized=await mobile.locator('#transportDetailsActions').innerText();assert.equal(/[А-Яа-яЁё]/.test(localized),false,'GE marketplace actions must be translated');
   await mobile.screenshot({path:path.join(ARTIFACTS,'mobile-driver-vehicle-details-ge.jpg'),type:'jpeg'});await closeDetails(mobile);
   result.checks.push('vehicle-card-shows-details-only-and-driver-actions-on-mobile-ru-ge');
