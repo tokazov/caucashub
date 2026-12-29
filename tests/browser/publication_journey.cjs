@@ -132,17 +132,38 @@ async function publishLoad(page,configuration,label){
  assert.ok(mine.loads.some(row=>row.id===load.id));
  return load;
 }
+async function searchByTruckType(page,configuration,kind,truckType){
+ const transport=kind==='transport';
+ const field=page.locator(transport?'#tFilterType':'#fType');
+ const edit=page.locator(transport?'#transportSearchEdit':'#loadSearchEdit');
+ if(configuration.mobile){
+  const prefix=transport?'#transport':'#load';
+  await page.locator(prefix+'FiltersOpen').click();
+  await page.locator(prefix+'FiltersType').selectOption(truckType);
+  await page.locator(prefix+'FiltersApply').click();
+  await edit.waitFor({state:'visible'});
+  assert.equal(await field.inputValue(),truckType,'Applying mobile filters must commit the selected truck type');
+  await edit.click();
+ }else{
+  await field.selectOption(truckType);
+ }
+ await page.locator(transport?'#btnFindTransport':'#loadSearchBtn').click();
+ if(configuration.mobile)await edit.waitFor({state:'visible'});
+ assert.equal(await field.inputValue(),truckType,'Resubmitting a route must retain its truck type');
+}
 async function searchLoadAndRespond(page,configuration,load,label){
  await page.reload({waitUntil:'domcontentloaded'});
  await page.locator('#userAvatar').waitFor({state:'visible'});
- if(pilotEnabled)diagnostics.pilotSearchResults.push({viewport:configuration.name,kind:'loads',
-  aliases:await require('./pilot_search_steps.cjs').searchAliases(page,{kind:'loads',id:load.id})});
+ if(pilotEnabled){
+  diagnostics.pilotSearchResults.push({viewport:configuration.name,kind:'loads',
+   aliases:await require('./pilot_search_steps.cjs').searchAliases(page,{kind:'loads',id:load.id})});
+  if(configuration.mobile)await page.locator('#loadSearchEdit').click();
+ }
  await page.locator('#fFrom').click();
  await page.locator('#fFrom').fill('თბილისი');
  await page.locator('#fTo').click();
  await page.locator('#fTo').fill('Батуми');
- await page.locator('#fType').selectOption('tent');
- await page.locator('#loadSearchBtn').click();
+ await searchByTruckType(page,configuration,'loads','tent');
  const card=page.locator('#cargoList .card-load').first();
  await card.waitFor({state:'visible'});await card.locator(configuration.mobile?'.card-route-new':'.route').click();
  await page.locator('#cargoOverlay').waitFor({state:'visible'});
@@ -205,8 +226,7 @@ async function transportPath(shipper,carrier,configuration,accounts,label){
  await tab(shipper,configuration,'trucks');
  await shipper.locator('#tFilterFrom').fill('Тбилиси');
  await shipper.locator('#tFilterTo').fill('Батуми');
- await shipper.locator('#tFilterType').selectOption('tent');
- await shipper.locator('#btnFindTransport').click();
+ await searchByTruckType(shipper,configuration,'transport','tent');
  const card=shipper.locator('#transportList .transport-card:visible, #transportList .tr-row:visible, #transportList .tr-card:visible')
   .filter({hasText:accounts.carrier.company_name}).first();
  await card.waitFor({state:'visible'});
