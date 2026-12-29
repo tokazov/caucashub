@@ -6,6 +6,8 @@ const path = require('node:path');
 module.exports = async function searchMapSteps(page, { name, artifacts }) {
   const map = page.locator('#mapWrap');
   const canvas = page.locator('#routeMap');
+  const mobile = page.viewportSize().width <= 768;
+  const edit = page.locator('#loadSearchEdit');
   const section = async tab => {
     const selector = `[onclick^="showSection('${tab}',"]`;
     const desktop = page.locator('.nav-tab' + selector);
@@ -26,6 +28,10 @@ module.exports = async function searchMapSteps(page, { name, artifacts }) {
         await page.locator('#' + id).fill(city);
       }
       await page.locator('#loadSearchBtn').click();
+      if (mobile) {
+        await edit.waitFor({ state: 'visible' });
+        if (!await map.isVisible()) await page.locator('#loadSearchMap').click();
+      }
       await map.waitFor({ state: 'visible' });
       assert.ok(await page.evaluate(() => window.__searchMapTest.pending > 0));
       await page.mouse.move(0, 0);
@@ -44,6 +50,7 @@ module.exports = async function searchMapSteps(page, { name, artifacts }) {
       await map.waitFor({ state: 'visible' });
       assert.equal(await page.locator('#fFrom').inputValue(), 'Тбилиси');
       assert.equal(await page.locator('#fTo').inputValue(), 'Батуми');
+      if (mobile) await edit.click();
       await page.locator('.load-search-reset').click();
       await map.waitFor({ state: 'hidden' });
     }

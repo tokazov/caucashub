@@ -1,0 +1,171 @@
+/* Mobile only. Keep the existing submitted fields and one shared results list. */
+.ms-ready .ms-row, .ms-trucks { padding:0 !important; gap:0 !important; margin:0 !important; border:0; }
+.ms-row > :is(.filter-date-wrap,.fsel,.load-post-btn,#tFilterType),
+.ms-trucks .ms-summary > label, .ms-summary .load-search-result > [data-i18n],
+.ms-ready #marketplaceTaskBar > :is(h2,p),
+.ms-ready #marketplaceTaskBar:not(:has(button)) { display:none !important; }
+.ms-ready .marketplace-task-choices, .ms-ready .marketplace-task-actions { margin-top:0; }
+.ms-ready .marketplace-task-choices + .marketplace-task-actions { margin-top:6px; }
+.ms-post { padding:12px 16px; text-align:center; }
+.ms-post .transport-post-btn { min-height:44px; padding:10px 16px; border:0; border-radius:12px; font:inherit; font-weight:600; }
+.ms-panel, .ms-summary, .ms-dialog {
+  --ink:#1a1a2e; --sun:#f7b731; --soft:#f2f4f8; --line:#dce0e8; --muted:#5d687e;
+  color:var(--ink); font-family:inherit; min-width:0; width:100%;
+}
+.ms-panel { background:#fff; padding:0 16px 16px; border-bottom:1px solid #dfe3ea; }
+:is(.ms-panel,.ms-dialog,.ms-summary) button, :is(.ms-panel,.ms-dialog,.ms-summary) input, :is(.ms-panel,.ms-dialog,.ms-summary) select { font:inherit;color:inherit;min-width:0 }
+:is(.ms-panel,.ms-dialog,.ms-summary) button { display:inline-flex;align-items:center;justify-content:center;background:none;border:0;cursor:pointer;padding:0;gap:7px;font-weight:600;touch-action:manipulation;-webkit-tap-highlight-color:transparent }
+:is(.ms-panel,.ms-dialog,.ms-summary) button:disabled { cursor:default }
+:is(.ms-panel,.ms-dialog,.ms-summary) button:focus-visible, :is(.ms-panel,.ms-dialog,.ms-summary) input:focus-visible, :is(.ms-panel,.ms-dialog,.ms-summary) select:focus-visible, :is(.ms-panel,.ms-dialog,.ms-summary) [tabindex]:focus-visible { outline:3px solid #377bcf;outline-offset:1px }
+:is(.ms-panel,.ms-dialog,.ms-summary) svg { width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;pointer-events:none }
+:is(.ms-panel,.ms-dialog,.ms-summary) [hidden] { display:none!important }
+:is(.ms-panel,.ms-dialog,.ms-summary) .formtitle, :is(.ms-panel,.ms-dialog,.ms-summary) .sheethead, :is(.ms-panel,.ms-dialog,.ms-summary) .resulthead, :is(.ms-panel,.ms-dialog,.ms-summary) .horizontal { display:flex;align-items:center;justify-content:space-between;gap:10px }
+:is(.ms-panel,.ms-dialog,.ms-summary) h2 { font-size:20px;letter-spacing:-.55px;font-weight:730;line-height:1.23 }
+:is(.ms-panel,.ms-dialog,.ms-summary) .minor { min-height:44px;font-size:13px;color:#5c667d;font-weight:550;flex:none;gap:5px }
+:is(.ms-panel,.ms-dialog,.ms-summary) .minor svg { width:15px;height:15px }
+:is(.ms-panel,.ms-dialog,.ms-summary) .outline, :is(.ms-panel,.ms-dialog,.ms-summary) .primary { display:flex;align-items:center;justify-content:center;min-height:48px;line-height:1.2;padding:5px 8px;border-radius:14px;letter-spacing:-.1px;gap:8px }
+:is(.ms-panel,.ms-dialog,.ms-summary) .primary { background:var(--sun);font-weight:700;font-size:15px }
+:is(.ms-panel,.ms-dialog,.ms-summary) .primary svg { stroke-width:2.1 }
+.ms-panel .formtitle { min-height:53px;gap:6px }
+.ms-panel .path { position:relative;background:#f6f7fa;border-radius:17px;border:1px solid #dfe3eb }
+.ms-panel .node { position:absolute;left:13px;width:21px;height:21px;display:grid;place-items:center;font-size:0 }
+.ms-panel .node.start:before { content:"";width:9px;height:9px;border:2.5px solid #26283d;border-radius:50%;background:#fff }
+.ms-panel .node.finish svg { width:20px;height:20px;fill:var(--sun);stroke:var(--sun) }
+.ms-panel .node.finish circle { fill:white;stroke:white }
+.ms-panel .path:before { content:"";width:2px;position:absolute;top:37px;left:22.5px;height:32px;background:radial-gradient(circle,#9199ab 1px,transparent 1.2px) center top/2px 5px }
+.ms-panel .path:after { content:"";position:absolute;top:50%;left:45px;right:64px;height:1px;background:#dce1e9;pointer-events:none }
+.ms-panel .swap { width:44px;height:44px;position:absolute;right:10px;top:50%;margin-top:-22px;background:white;box-shadow:0 2px 5px #1a1a2e0a;border:1px solid #dce0e8;border-radius:50% }
+.ms-panel .swap svg { width:21px;height:21px;stroke-width:2 }
+.ms-panel .buttons { display:grid;grid-template-columns:minmax(119px,38%) 1fr;gap:9px;margin-top:12px }
+.ms-panel .outline { border:1px solid #cdd3de;background:white;font-size:14px;font-weight:600;gap:6px }
+.ms-panel .outline svg { width:19px;height:19px }
+.ms-panel .num { min-width:19px;height:19px;background:var(--ink);color:white;display:grid;place-items:center;border-radius:12px;font-size:11px;line-height:1;font-weight:650 }
+.ms-panel .applied { display:flex;flex-wrap:wrap;gap:0 6px;margin:5px 0 -9px }
+.ms-panel .applied button { min-height:42px;max-width:100%;border-radius:10px }
+.ms-panel .applied span { display:flex;align-items:center;gap:7px;font-size:12.5px;color:#3b455e;background:#eff2f7;min-height:30px;border-radius:9px;padding:5px 9px 5px 11px;line-height:1.25;font-weight:550 }
+.ms-panel .applied svg { color:#5e6981;width:14px;height:14px;stroke-width:2.1 }
+.ms-panel .mini .edit { flex:auto;min-height:48px;align-items:flex-start;flex-direction:column;line-height:1.25;gap:2px;text-align:left }
+.ms-panel .mini small { font-size:12px;color:var(--muted) }
+.ms-panel .mini strong { font-size:16px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;letter-spacing:-.2px }
+.ms-panel .mini .outline { flex:none;height:44px;min-height:44px;font-size:13px;padding:4px 12px }
+.ms-panel .path:focus-within { border-color:#b3bdce; }
+.ms-panel .city-input-wrap { width:100%; max-width:100% !important; height:55px; }
+.ms-panel .city-input-wrap input {
+  display:block; width:100%; height:55px; padding:16px 63px 0 45px !important;
+  color:var(--ink); background:transparent; border:0; border-radius:16px;
+  font-size:16.5px !important; font-weight:650; letter-spacing:-.23px; text-overflow:ellipsis;
+}
+.ms-panel .city-input-wrap input:placeholder-shown { padding-top:0 !important; font-weight:500; }
+.ms-panel .city-input-wrap input::placeholder { color:#68748a; opacity:1; }
+.ms-panel .city-input-wrap input:focus-visible { outline:2px solid #c18414; outline-offset:-1px; }
+.ms-panel .city-input-wrap label {
+  position:absolute; top:7px; left:45px; font-size:11.8px; line-height:1.2;
+  font-weight:500; color:var(--muted); pointer-events:none;
+}
+.ms-panel input:placeholder-shown ~ label { display:none; }
+.ms-panel .node { top:17px; pointer-events:none; }
+.ms-panel .swap { z-index:1; }
+.ms-panel .city-dropdown { border:1px solid #d7dce6; border-radius:14px; max-height:min(240px,36dvh); }
+.ms-panel button.city-option { display:flex; justify-content:flex-start; width:100%; min-height:46px; padding:8px 14px; font-size:15px; border-bottom:1px solid #eef0f4; text-align:left; }
+.ms-panel .buttons .primary { white-space:normal; margin:0; width:100%; background:var(--sun); color:var(--ink); }
+.ms-panel .buttons .primary > span:first-child { display:contents; }
+.ms-panel .minor { text-decoration:none; }
+.ms-panel .applied:empty, .ms-panel:not(.is-compact) .mini,
+.ms-panel.is-compact > :is(.formtitle,.buttons,.path) { display:none; }
+.ms-panel.is-compact { padding-block:12px; }
+.ms-panel .mini { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.ms-panel .mini strong { overflow-wrap:anywhere; }
+.ms-panel .mini strong svg { width:17px; height:17px; color:#b47404; }
+.ms-summary { display:flex; justify-content:space-between; align-items:center; gap:7px; padding:4px 16px; background:#f2f4f8; min-height:50px; font-weight:650; }
+.ms-summary > :first-child { color:#283049; font-size:14px; line-height:1.3; }
+.ms-summary button { font-size:13px; min-height:44px; gap:5px; color:#4d5871; }
+.ms-summary button svg { width:17px; height:17px; }
+#transportFreshness { max-width:54%; text-align:right; }
+#transportFreshness svg { color:#16734d; }
+html:has(.ms-dialog[open]) { overflow:hidden; }
+.ms-dialog { background:transparent; margin:auto auto 0; position:fixed; inset:0; border:0; padding:0; max-width:min(100%,500px); max-height:100%; }
+.ms-dialog::backdrop { background:rgba(16,19,39,.46); }
+.ms-dialog .sheet { background:#fff;border-radius:24px 24px 0 0;box-shadow:0 -5px 36px #10132722;width:100%;max-height:94vh;max-height:94dvh;position:relative;display:flex;flex-direction:column;overflow:hidden; }
+.ms-dialog .sheet:before { content:'';background:#d1d6df;display:block;height:4px;flex:none;width:39px;border-radius:8px;margin:10px auto 0 }
+.ms-dialog .sheethead { min-height:57px;padding:4px 9px 6px 18px;border-bottom:1px solid #e8ebf1;flex:none }
+.ms-dialog .sheethead h3 { font-size:20px;font-weight:700;letter-spacing:-.48px;line-height:1.25;flex:1 }
+.ms-dialog .sheethead button { height:44px;width:44px;position:relative;z-index:1 }
+.ms-dialog .sheethead button:before { content:'';position:absolute;inset:6px;border-radius:50%;background:var(--soft);z-index:-1 }
+.ms-dialog .sheetcontent { padding:0 18px 18px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#d8dce4 transparent }
+.ms-dialog .sheetfoot { display:flex;flex:none;align-items:center;justify-content:space-between;gap:10px;padding:10px 18px max(13px,env(safe-area-inset-bottom));border-top:1px solid #e3e6ee }
+.ms-dialog .sheetfoot .minor { padding-right:5px;color:#404c63;min-width:82px }
+.ms-dialog .sheetfoot .primary { flex:1 }
+.ms-dialog .group { margin-top:13px }
+.ms-dialog .group h4, .ms-dialog .fieldname { font-weight:650;font-size:14px;line-height:1.35;margin:0 0 7px;display:block }
+.ms-dialog .tags { display:flex;flex-wrap:wrap;gap:7px }
+.ms-dialog .tags button { min-height:44px;border:1px solid var(--line);border-radius:12px;padding:6px 7px;background:white;font-size:13px;font-weight:550;line-height:1.2 }
+.ms-dialog .tags:not(.dates) { display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) }
+.ms-dialog .tags:not(.dates):has(>:nth-child(5):last-child) { grid-template-columns:repeat(6,minmax(0,1fr)) }
+.ms-dialog .tags:not(.dates):has(>:nth-child(5):last-child) button { grid-column:span 2 }
+.ms-dialog .tags:not(.dates):has(>:nth-child(5):last-child) button:nth-child(n+4) { grid-column:span 3 }
+.ms-dialog .group.fieldname { margin-top:13px }
+.ms-dialog .tags button[aria-pressed=true] { border-color:#edb129;background:#fff4d9;font-weight:625 }
+.ms-dialog .tags button svg { width:14px;height:14px;stroke-width:2.3 }
+.ms-dialog .tags.dates { display:grid;grid-template-columns:1fr 1fr }
+.ms-dialog .tags.dates button { min-height:44px }
+.ms-dialog .tags.dates button:last-child { grid-column:1/-1 }
+.ms-dialog .selectbox { display:flex;align-items:center;border:1px solid #d1d6e0;min-height:48px;padding:0 13px;border-radius:13px;gap:8px;position:relative }
+.ms-dialog .selectbox select { border:0;outline:none;flex:1;width:100%;height:46px;background:none;font-size:16px }
+.ms-dialog .selectbox select { appearance:none;position:relative;z-index:1;background:transparent;font-size:16px;font-weight:550;padding:0 36px 0 42px }
+.ms-dialog .selectbox svg { position:absolute;left:13px }
+.ms-dialog .selectbox svg:last-child { left:auto;right:12px }
+.ms-dialog .selectbox { padding:0 }
+.ms-dialog .selectbox:focus-within { box-shadow:0 0 0 2px #ffc342 }
+.ms-dialog .expire { display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #e8ebf1;min-height:50px;text-align:left;font-size:15px;width:100%;font-weight:550;padding:8px 0 }
+.ms-dialog .expire small { display:block;font-size:13px;color:var(--muted);font-weight:400;line-height:1.45 }
+.ms-dialog .expire { margin-top:16px;padding-top:16px;border-top:1px solid #e8ebf1;font-size:14px;cursor:pointer }
+.ms-dialog .expire input { appearance:none;cursor:pointer;width:45px;height:26px;flex:none;border-radius:18px;background:#c3cad6;margin:0;padding:3px }
+.ms-dialog .expire input:before { content:"";display:block;width:20px;height:20px;border-radius:50%;background:white;box-shadow:0 1px 2px #15193621;transition:transform .2s }
+.ms-dialog .expire input:checked { background:#d49207 }
+.ms-dialog .expire input:checked:before { transform:translateX(19px) }
+.ms-dialog .period { display:flex;gap:6px;flex-wrap:wrap;margin-top:8px }
+.ms-dialog .period label { flex:1;min-width:120px;font-size:13px }
+.ms-dialog .period input { display:block;background:white;border:1px solid var(--line);border-radius:10px;width:100%;padding:6px;font-size:14px;height:44px }
+html[lang=ka] .ms-panel .formtitle h2 { font-size:16px;letter-spacing:-.48px }
+html[lang=ka] .ms-panel .formtitle .minor { font-size:12px }
+html[lang=ka] .ms-panel .formtitle .minor svg { display:none }
+html[lang=ka] .ms-panel .buttons { grid-template-columns:137px 1fr }
+html[lang=ka] .ms-panel .buttons button { padding-inline:4px }
+html[lang=ka] .ms-dialog .sheethead h3 { font-size:17px }
+html[lang=ka] .ms-dialog .tags button { font-size:12.5px }
+html[lang=ka] .ms-dialog .sheetfoot .primary { font-size:13px }
+html[lang=ka] .ms-panel .primary { font-size:13.5px;gap:5px }
+html[lang=ka] .ms-panel .outline { font-size:13px;gap:5px }
+.ms-dialog h3, .ms-panel h2 { margin:0; }
+.ms-dialog .period input { font-size:16px; }
+.ms-dialog .expire input { height:26px; min-width:45px; border:0; }
+.ms-dialog .sheetfoot .primary { white-space:normal; }
+.ms-dialog .sheethead button { flex:none; }
+@media(max-width:380px) {
+  html[lang=ka] .ms-panel .formtitle .minor { width:44px; gap:0; }
+  html[lang=ka] .ms-panel .formtitle .minor span { display:none; }
+  html[lang=ka] .ms-panel .formtitle .minor svg { display:block; width:18px; height:18px; }
+  html[lang=ka] .ms-panel .buttons { grid-template-columns:115px 1fr; }
+  html[lang=ka] .ms-panel .buttons .outline:has(.num) svg { display:none; }
+}
+@media(max-width:360px) {
+  .ms-panel { padding:0 12px 14px; }
+  .ms-panel .buttons { gap:7px; grid-template-columns:minmax(111px,38%) 1fr; }
+  .ms-panel .buttons .primary { font-size:14px; gap:6px; }
+  .ms-panel .outline { font-size:13px; gap:4px; }
+  .ms-panel .formtitle h2 { font-size:18px; }
+  .ms-panel .minor, .ms-summary button { font-size:12px; }
+  html[lang=ka] .ms-panel .formtitle h2 { font-size:15px; }
+  html[lang=ka] .ms-panel .buttons button { font-size:12.5px; padding:4px; }
+  html[lang=ka] .ms-panel .buttons .primary svg { display:none; }
+  .ms-dialog .sheetcontent { padding:0 14px 13px; }
+  .ms-dialog .sheetfoot { padding-left:14px; padding-right:14px; }
+  .ms-dialog .sheetfoot .minor { min-width:65px; }
+  .ms-dialog .tags button { padding:6px 4px; }
+}
+@media(max-width:334px) {
+  .ms-panel .formtitle h2 { font-size:17px; }
+  .ms-panel .minor svg, .ms-panel .buttons .outline:has(.num) svg { display:none; }
+  .ms-panel .buttons .primary { font-size:13px; }
+  html[lang=ka] .ms-panel .formtitle h2 { font-size:14px; }
+}

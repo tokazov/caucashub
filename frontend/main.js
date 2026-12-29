@@ -590,6 +590,7 @@ function _dirToDropId(dir){ return dir==='from'?'dropFrom': dir==='to'?'dropTo':
 function _dirToInputId(dir){ return dir==='from'?'fFrom': dir==='to'?'fTo': dir==='subFrom'?'subFromCity': dir==='subTo'?'subToCity': dir==='tsFrom'?'tsSubFrom': dir==='tsTo'?'tsSubTo': dir; }
 
 function filterCity(dir, val){
+  if(typeof window!=='undefined' && window.CaucasMobileSearch?.suggest(dir,val)) return;
   const q=val.trim();
   const id=_dirToDropId(dir);
   const drop=document.getElementById(id);
@@ -739,6 +740,7 @@ function selectCity(dir, name, lat, lng, isCountry, nameRu, cityId, cityKey){
 let ymap=null, ymapRoute=null;
 
 function showRouteMap(){
+  if(typeof window!=='undefined' && window.CaucasMobileSearch?.deferMap()) return;
   const wrap=document.getElementById('mapWrap');
   wrap.classList.add('open');
   const f=selectedFrom, t=selectedTo;
@@ -801,6 +803,7 @@ function showRouteMap(){
 
 function closeMap(){
   document.getElementById('mapWrap').classList.remove('open');
+  if(typeof window!=='undefined' && window.CaucasMobileSearch?.hideMap()) return;
   selectedFrom=null; selectedTo=null;
   document.getElementById('fFrom').value='';
   document.getElementById('fTo').value='';
@@ -3083,8 +3086,8 @@ function _loadSelectionMatches(selected,query){
     ...(Array.isArray(selected.aliases)?selected.aliases:[])];
   return names.some(name=>name&&_loadFilterKey(String(name).split(',')[0])===expected);
 }
-function filterLoadData(data,countryCode){
-  const value=id=>document.getElementById(id)?.value||'';
+function filterLoadData(data,countryCode,draft){
+  const value=id=>draft?.[id]??document.getElementById(id)?.value??'';
   const from=value('fFrom').split(',')[0].trim(),to=value('fTo').split(',')[0].trim();
   const type=value('fType'),weightRange=value('fWeight'),priceRange=value('fPrice');
   let result=(data||[]).filter(d=>d&&d.status!=='taken');
@@ -3107,7 +3110,7 @@ function filterLoadData(data,countryCode){
     const [min,max]=priceRange.split('-').map(Number);
     result=result.filter(d=>d.price>=min&&d.price<=max);
   }
-  return filterLoadingDates(result,loadingDateRange());
+  return filterLoadingDates(result,draft?searchDateRange(draft):loadingDateRange());
 }
 
 function submitLoadSearch(){
@@ -3122,6 +3125,7 @@ function filterLoads(){
   renderLoads(data);
   document.getElementById('fcount').textContent=data.length+' '+((TRANSLATIONS[lang]||TRANSLATIONS.ru).fcount_suffix||'грузов');
 
+  if(typeof window!=='undefined' && window.CaucasMobileSearch?.deferMap()) return;
   const routeScope=scope;
   const sameRoute=()=>scope===routeScope&&(document.getElementById('fFrom')?.value||'')===fromVal&&
     (document.getElementById('fTo')?.value||'')===toVal;
@@ -3143,6 +3147,7 @@ function filterLoads(){
           if(rt&&rt[0]){ selectedTo={name:toCity,inputLabel:toCity,lat:rt[0].lat,lng:rt[0].lon,
             city_id:rt[0].city_id??null,canonical_key:rt[0].canonical_key||null}; }
           if(selectedFrom&&selectedTo&&selectedFrom.lat&&selectedTo.lat) showRouteMap();
+          else if(typeof window!=='undefined') window.CaucasMobileSearch?.mapUnavailable();
         });
       });
     }
@@ -3623,6 +3628,7 @@ function setScope(s, el){
   ['tFilterFrom','tFilterTo'].forEach(function(id){var input=document.getElementById(id);if(input){input.value='';if(input.dataset){delete input.dataset.cityId;delete input.dataset.cityKey;delete input.dataset.cityLabel;}}});
   var transportSection=document.getElementById('sec-trucks');
   if(transportSection&&transportSection.classList.contains('active')&&typeof filterAndLoadTransport==='function')filterAndLoadTransport();
+  if(typeof window!=='undefined')window.CaucasMobileSearch?.scopeChanged();
 }
 
 // ── LANG / i18n ───────────────────────────────────────
@@ -5128,6 +5134,7 @@ function setLang(l, btn) {
   if(typeof renderRoleIntent==='function')renderRoleIntent();
   if(typeof window!=='undefined')window.CaucasMessages?.refreshLanguage?.();
   if(typeof window!=='undefined')window.CaucasMarketplace?.refreshLanguage?.();
+  if(typeof window!=='undefined')window.CaucasMobileSearch?.sync();
   if(typeof window!=='undefined')window.CaucasLegal?.refreshLanguage?.();
   if(typeof refreshDocumentNameLanguage==='function')refreshDocumentNameLanguage();
   refreshOpenCargoAddresses();
@@ -5732,14 +5739,17 @@ function updateFormForIntl(){
 // ── DATE FILTER ────────────────────────────────────────
 
 function loadingDateRange(){
-  const value=document.getElementById('fDate')?.value || '';
+  return searchDateRange();
+}
+function searchDateRange(draft){
+  const value=draft?.fDate??document.getElementById('fDate')?.value??'';
   const today=loadingDayToday();
   if(value==='today') return [today,today];
   if(value==='tomorrow') { const day=shiftLoadingDay(today,1); return [day,day]; }
   if(value==='week') return [today,shiftLoadingDay(today,6)];
   if(value==='pick_range') return [
-    document.getElementById('fDateFrom')?.value || null,
-    document.getElementById('fDateTo')?.value || null
+    (draft?.fDateFrom??document.getElementById('fDateFrom')?.value) || null,
+    (draft?.fDateTo??document.getElementById('fDateTo')?.value) || null
   ];
   return null;
 }
@@ -7613,22 +7623,7 @@ window.loadTransportOffers = async function(fromCity, toCity, truckType, offset)
   var cnt=document.getElementById('transportCount');
   if(cnt&&isVisible()) cnt.textContent='';
   if(list&&isVisible()) list.innerHTML='<div style="text-align:center;padding:40px;color:#aaa">'+esc((TRANSLATIONS[lang]||TRANSLATIONS.ru).transport_loading||'⏳ Загружаем...')+'</div>';
-  var params=new URLSearchParams({limit:50,offset:offset||0,scope:typeof scope!=='undefined'&&scope==='intl'?'intl':'local'});
-  var includeExpired=document.getElementById('tIncludeExpired')?.checked===true;
-  params.set('available_only',String(!includeExpired));
-  function addCityFilter(side,value){
-    var input=document.getElementById(side==='from'?'tFilterFrom':'tFilterTo');
-    var cityText=value!=null?String(value):(input?.value||'');
-    var identity=input?.dataset;
-    var same=identity&&identity.cityLabel===cityText.trim();
-    if(same&&/^\d+$/.test(identity.cityId||''))params.set(side+'_city_id',identity.cityId);
-    else if(same&&identity.cityKey)params.set(side+'_city_key',identity.cityKey);
-    else if(cityText)params.set(side+'_city',cityText);
-  }
-  addCityFilter('from',fromCity);
-  addCityFilter('to',toCity);
-  if(truckType==null) truckType=document.getElementById('tFilterType')?.value;
-  if(truckType) params.set('truck_type',truckType);
+  var params=transportSearchParams(fromCity,toCity,truckType,offset);
   var timer;
   function showError(key){
     if(!isCurrent()) return;
@@ -7674,6 +7669,27 @@ window.loadTransportOffers = async function(fromCity, toCity, truckType, offset)
     }
   }
 };
+
+// The preview and the listing must query the same route, scope and expiry rules.
+function transportSearchParams(fromCity,toCity,truckType,offset,includeExpired){
+  var params=new URLSearchParams({limit:50,offset:offset||0,scope:typeof scope!=='undefined'&&scope==='intl'?'intl':'local'});
+  if(includeExpired==null) includeExpired=document.getElementById('tIncludeExpired')?.checked===true;
+  params.set('available_only',String(!includeExpired));
+  function addCityFilter(side,value){
+    var input=document.getElementById(side==='from'?'tFilterFrom':'tFilterTo');
+    var cityText=value!=null?String(value):(input?.value||'');
+    var identity=input?.dataset;
+    var same=identity&&identity.cityLabel===cityText.trim();
+    if(same&&/^\d+$/.test(identity.cityId||''))params.set(side+'_city_id',identity.cityId);
+    else if(same&&identity.cityKey)params.set(side+'_city_key',identity.cityKey);
+    else if(cityText)params.set(side+'_city',cityText);
+  }
+  addCityFilter('from',fromCity);
+  addCityFilter('to',toCity);
+  if(truckType==null) truckType=document.getElementById('tFilterType')?.value;
+  if(truckType) params.set('truck_type',truckType);
+  return params;
+}
 
 function renderTransportOffers() {
   var revision=_cancelTransportRender();

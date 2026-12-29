@@ -5,9 +5,12 @@ async function searchAliases(page,{kind,label,id}){
  assert.equal(new URL(page.url()).origin,'http://127.0.0.1:8765');
  const transport=kind==='transport',from=transport?'tFilterFrom':'fFrom',to=transport?'tFilterTo':'fTo';
  const submit=transport?'btnFindTransport':'loadSearchBtn',list=transport?'transportList':'cargoList';
+ const edit=page.locator(transport?'#transportSearchEdit':'#loadSearchEdit');
  let expected;
  const results=[];
  for(const [origin,destination]of pairs){
+  // The transport pilot starts with a completed search. Each subsequent route starts collapsed as well.
+  if(page.viewportSize().width<=768&&(transport||results.length))await edit.click();
   await page.locator('#'+from).click();await page.locator('#'+from).fill(origin);
   await page.locator('#'+to).click();await page.locator('#'+to).fill(destination);
   await page.locator('#'+submit).click();
