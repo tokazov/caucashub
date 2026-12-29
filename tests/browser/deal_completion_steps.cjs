@@ -1,4 +1,5 @@
 /* Real UI completion checks. Called only by the verified localhost trade fixture. */
+const siteHeader = require('./header_steps.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -56,7 +57,7 @@ module.exports=async function completeDeal(options){
  }
  async function downloadAct(role,language){
   const page=pages[role];
-  await page.getByRole('button',{name:language==='ge'?'GE':'RU',exact:true}).click();
+  await siteHeader.language(page, language);
   const view=await show(role);
   assert.ok(['completed','rated'].includes(view.deal.status));
   const link=view.card.locator('.cab-btn.pdf');
@@ -81,7 +82,7 @@ module.exports=async function completeDeal(options){
   manifest.push({file:filename,language,source,deal_number:view.deal.deal_number,
    from:expectedRoute.from,to:expectedRoute.to,description:view.deal.load_desc,weight:view.deal.load_kg,
    shipper:participantNames.shipper,carrier:participantNames.carrier,registration_shipper:accounts.shipper.company_name,registration_carrier:accounts.carrier.company_name,price:Number(view.deal.price)});
-  if(language!=='ru')await page.getByRole('button',{name:'RU',exact:true}).click();
+  if(language!=='ru')await siteHeader.language(page, 'ru');
  }
  async function rate(role,score,comment){
   const view=await show(role);

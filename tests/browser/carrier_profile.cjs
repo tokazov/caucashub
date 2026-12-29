@@ -1,4 +1,5 @@
 /* Isolated, real-browser carrier profile regression. Never run against production. */
+const siteHeader = require('./header_steps.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -84,7 +85,7 @@ async function waitForCachedProfile(page, profile) {
 
 async function openSettings(page) {
   await page.locator('#userAvatar').waitFor({ state: 'visible' });
-  await page.locator('#userAvatar').click();
+  await siteHeader.click(page, '#userAvatar');
   await page.locator('#profileOverlay button[onclick="openSettings()"]').click();
   await page.locator('#settingsOverlay').waitFor({ state: 'visible' });
 }
@@ -100,15 +101,15 @@ async function closeSettings(page) {
 }
 
 async function logout(page) {
-  await page.locator('#userAvatar').click();
+  await siteHeader.click(page, '#userAvatar');
   await page.locator('#profileOverlay button[onclick="doLogout()"]').click();
-  await page.locator('#btnLogin').waitFor({ state: 'visible' });
+  await siteHeader.waitForGuest(page);
   assert.equal(await page.evaluate(() => localStorage.getItem('ch_token')), null);
   assert.equal(await page.evaluate(() => localStorage.getItem('ch_user')), null);
 }
 
 async function login(page, email, password) {
-  await page.locator('#btnLogin').click();
+  await siteHeader.login(page);
   await page.locator('#loginEmail').fill(email);
   await page.locator('#loginPass').fill(password);
   const hydrated = page.waitForResponse(response =>
@@ -182,7 +183,7 @@ async function journey(configuration, index) {
     assert.equal(new URL(page.url()).origin, BASE.origin);
     await require('./tariff_steps.cjs')(page, { name: configuration.name, artifacts: ARTIFACTS });
     await require('./search_map_steps.cjs')(page, { name: configuration.name, artifacts: ARTIFACTS });
-    await page.locator('#btnReg').click();
+    await siteHeader.register(page);
     await page.locator('#rtCarrier').click();
     await page.locator('#regName').fill('Isolated carrier ' + configuration.name);
     await page.locator('#regPhone').fill('+99559991000' + index);

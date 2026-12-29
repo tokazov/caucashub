@@ -3,6 +3,7 @@
  * CARRIER_PROFILE_REPO_ROOT=/path/to/checkout node publication_journey.cjs --spawn-server
  * --audit-contacts records the known UI gap without claiming contacts passed.
  */
+const siteHeader = require('./header_steps.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -68,7 +69,7 @@ async function readApi(page,endpoint){
 }
 async function register(page,role,label,number){
  await page.goto(BASE.href,{waitUntil:'domcontentloaded'});
- await page.locator('#btnReg').click();
+ await siteHeader.register(page);
  if(role!=='carrier')await page.locator('#rtCargoOwner').click();
  await page.locator(role==='carrier'?'#rtCarrier':'#rtShipperCo').click();
  const email='journey.'+label+'.'+Date.now()+'@example.test';

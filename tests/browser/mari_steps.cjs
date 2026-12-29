@@ -1,4 +1,5 @@
 /* Runs only in the existing disposable localhost carrier fixture. */
+const siteHeader = require('./header_steps.cjs');
 const assert=require('node:assert/strict');
 const path=require('node:path');
 
@@ -57,16 +58,16 @@ module.exports=async function mariSteps(page, options){
   assert.ok(!(await page.locator('#aiMessages').innerText()).includes('STALE MARI RESULT'));
 
   await page.locator('.ai-close').click();
-  await page.getByRole('button',{name:'GE',exact:true}).click();
+  await siteHeader.language(page, 'ge');
   await open();reply='მარი მზად არის';await send('ქართული ძებნა',reply);
   assert.equal(requests.at(-1).lang,'ge');
   await page.screenshot({path:path.join(artifacts,name+'-mari-ge.png')});
   await page.locator('.ai-close').click();
-  await page.getByRole('button',{name:'RU',exact:true}).click();
+  await siteHeader.language(page, 'ru');
 
   // Only this later draft scenario needs both cargo and transport publication.
   // Keep the earlier registration/search checks on the original carrier role.
-  await page.locator('#userAvatar').click();
+  await siteHeader.click(page, '#userAvatar');
   await page.locator('#profileOverlay button[onclick="openSettings()"]').click();
   await page.locator('#settingsOverlay').waitFor({state:'visible'});
   await page.locator('#sRole').selectOption('both');

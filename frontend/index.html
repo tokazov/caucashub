@@ -188,7 +188,7 @@ window.loadYmapsLazy = function(cb, onError) {
 <title data-i18n-title-ru="CaucasHub.ge — Биржа грузов Кавказа" data-i18n-title-ge="CaucasHub.ge — კავკასიის სატვირთო ბირჟა">CaucasHub.ge — Биржа грузов Кавказа</title>
 
 
-<link rel="stylesheet" href="styles.css?v=20261229-mobile-nav">
+<link rel="stylesheet" href="styles.css?v=20261230-mobile-header">
 </head>
 <body data-document="application">
 
@@ -208,33 +208,55 @@ window.loadYmapsLazy = function(cb, onError) {
 <!-- HEADER -->
 <div class="header">
   <div style="display:flex;align-items:center;gap:8px">
-    <span class="logo" onclick="showSection('loads',document.querySelector('.nav-tab'));" style="cursor:pointer">Caucas<span>Hub</span><span style="font-size:11px;color:#888;font-weight:600;vertical-align:-1px">.ge</span></span>
+    <button type="button" class="logo" onclick="showSection('loads',document.querySelector('.nav-tab'));">Caucas<span>Hub</span><span style="font-size:11px;color:#888;font-weight:600;vertical-align:-1px">.ge</span></button>
   </div>
   <div class="hright">
     <span class="online-dot" id="onlineDot" title="Вы онлайн"></span>
-    <div style="display:flex;gap:2px">
-      <button class="lang-btn active" onclick="setLang('ru',this)">RU</button>
-      <button class="lang-btn" onclick="setLang('ge',this)">GE</button>
-      <!-- <button class="lang-btn" onclick="setLang('en',this)">EN</button> -->
+    <div class="header-language">
+      <button type="button" id="mobileLangBtn" aria-expanded="false" aria-controls="mobileLangMenu">
+        <span data-i18n="header_language" class="header-sr">Язык</span>
+        <span data-i18n="header_code">RU</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+      </button>
+      <div id="mobileLangMenu">
+        <button type="button" class="lang-btn active" lang="ru" onclick="setLang('ru',this)"><span class="header-desktop">RU</span><span class="header-mobile">Русский</span></button>
+        <button type="button" class="lang-btn" lang="ka" onclick="setLang('ge',this)"><span class="header-desktop">GE</span><span class="header-mobile">ქართული</span></button>
+      </div>
     </div>
-    <button class="notif-btn" id="notifBtn" onclick="toggleNotifs()">
-      <span class="notif-icon">🔔</span>
-      <span class="notif-badge" id="notifBadge"></span>
+    <button type="button" class="notif-btn" id="notifBtn" onclick="toggleNotifs()" aria-controls="notifPanel" aria-expanded="false">
+      <span class="header-sr" data-i18n="header_notifications">Уведомления</span>
+      <span class="notif-icon header-desktop" aria-hidden="true">🔔</span>
+      <svg class="header-mobile" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M5.5 10a6.5 6.5 0 0 1 13 0c0 4.5 1.9 4.9 1.9 6.5 0 .85-.7 1.5-1.6 1.5H5.2c-.9 0-1.6-.65-1.6-1.5 0-1.6 1.9-1.9 1.9-6.5Z"></path>
+        <path d="M10 20.7q2 1.85 4 0M12 2v1.5"></path>
+      </svg>
+      <span class="notif-badge" id="notifBadge" aria-live="polite"></span>
     </button>
     <div id="authBtns" style="display:flex;flex-direction:column;gap:3px;align-items:flex-end">
+      <button type="button" id="mobileAuthBtn" aria-haspopup="dialog" aria-controls="mobileAuthChoice">
+        <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M3 12h12m-5-5 5 5-5 5"></path></svg><span data-i18n="btn_login">Войти</span></span>
+      </button>
       <button class="btn-login" id="btnLogin" onclick="openAuth('login')" style="font-size:11px;padding:4px 8px;border-radius:5px"><span data-i18n="btn_login"><span data-i18n="None"><span data-i18n="btn_login_short">Войти</span></span></span></button>
       <button class="btn-reg" id="btnReg" onclick="openAuth('register')" style="font-size:11px;padding:4px 8px;border-radius:5px;background:#f7b731;color:#1a1a2e;border:none;font-weight:700;cursor:pointer"><span data-i18n="btn_register">Регистрация</span></button>
     </div>
-    <div class="user-avatar" id="userAvatar" style="display:none" onclick="openProfile()"></div>
-    <button onclick="openAdminPanel()" title="Admin Panel" style="background:none;border:none;cursor:pointer;font-size:16px;padding:4px 6px;margin-left:4px;border-radius:6px;opacity:.4" onmouseover="this.style.opacity=1;this.style.background='#f0f2f5'" onmouseout="this.style.opacity=.4;this.style.background='none'">⚙️</button>
+    <button type="button" class="user-avatar" id="userAvatar" aria-label="Мой профиль" style="display:none" onclick="openProfile()"></button>
+    <button class="header-desktop" onclick="openAdminPanel()" title="Admin Panel" style="background:none;border:none;cursor:pointer;font-size:16px;padding:4px 6px;margin-left:4px;border-radius:6px;opacity:.4" onmouseover="this.style.opacity=1;this.style.background='#f0f2f5'" onmouseout="this.style.opacity=.4;this.style.background='none'">⚙️</button>
   </div>
 </div>
 
 <!-- STICKY NAV -->
-<div style="position:sticky;top:54px;z-index:190;background:#1a1a2e">
+<div class="market-nav">
   <div class="scope-bar">
-    <div class="scope-tab active" onclick="setScope('local',this)" id="sLocal">🇬🇪 <span data-i18n="tab_local">Локальные</span></div>
-    <div class="scope-tab" onclick="setScope('intl',this)" id="sIntl">🌍 <span data-i18n="tab_intl">Международные</span></div>
+    <button type="button" class="scope-tab active" onclick="setScope('local',this)" id="sLocal" aria-pressed="true">
+      <span class="header-desktop">🇬🇪 <span data-i18n="tab_local">Локальные</span></span>
+      <svg class="header-mobile" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="6" r="2.5"></circle><circle cx="18.5" cy="18" r="2.5"></circle><path d="M8 6h9a3 3 0 0 1 0 6H7a3 3 0 0 0 0 6h9"></path></svg>
+      <span class="header-mobile" data-i18n="header_local">По Грузии</span>
+    </button>
+    <button type="button" class="scope-tab" onclick="setScope('intl',this)" id="sIntl" aria-pressed="false">
+      <span class="header-desktop">🌍 </span>
+      <svg class="header-mobile" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.7"></circle><ellipse cx="12" cy="12" rx="4.3" ry="9.7"></ellipse><path d="M2.5 12h19"></path></svg>
+      <span data-i18n="tab_intl">Международные</span>
+    </button>
   </div>
   <div class="nav-tabs">
     <button class="nav-tab active" aria-controls="sec-loads" onclick="showSection('loads',this)"><span data-i18n="nav_market_loads">📦 Грузы для перевозки</span></button>
@@ -244,6 +266,16 @@ window.loadYmapsLazy = function(cb, onError) {
   </div>
 </div>
 
+<dialog id="mobileAuthChoice" aria-labelledby="mobileAuthTitle">
+  <form method="dialog">
+    <div class="header-choice-title">
+      <h2 id="mobileAuthTitle" data-i18n="header_continue">Выберите, как продолжить</h2>
+      <button type="submit" id="mobileAuthClose" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"></path></svg></button>
+    </div>
+    <button type="button" id="mobileSignIn" data-i18n="btn_login">Войти</button>
+    <button type="button" id="mobileRegister" data-i18n="btn_register2">Зарегистрироваться</button>
+  </form>
+</dialog>
 <section id="marketplaceTaskBar" class="marketplace-task-bar" aria-live="polite" hidden></section>
 
 <!-- FILTERS -->
@@ -1566,7 +1598,7 @@ window.loadYmapsLazy = function(cb, onError) {
 <div class="notif-panel" id="notifPanel">
   <div class="notif-header">
     <span class="notif-title"><span data-i18n="None"><span data-i18n="cab_notifications">🔔 Уведомления</span></span></span>
-    <button class="notif-mark" onclick="clearNotifs()">Прочитать все</button>
+    <button class="notif-mark" data-i18n="header_read" onclick="clearNotifs()">Прочитать все</button>
   </div>
   <div id="notifList"><div class="notif-empty">Нет уведомлений</div></div>
 </div>
@@ -1670,7 +1702,7 @@ window.loadYmapsLazy = function(cb, onError) {
 <script src="route-distance.js?v=20261030-road-distance"></script>
 <script src="location-presentation.js?v=20261030-address-language"></script>
 <script src="public-profile.js?v=20261030-public-profile"></script>
-<script src="main.js?v=20261229-mobile-nav"></script>
+<script src="main.js?v=20261230-mobile-header"></script>
 <script src="marketplace-intent.js?v=20261206-driver-journey"></script>
 <script src="legal-workflow.js?v=20261207-legal-workflow"></script>
 <script src="messages.js?v=20261206-platform-messages"></script>

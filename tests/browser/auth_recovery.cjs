@@ -2,6 +2,7 @@
  * CARRIER_PROFILE_REPO_ROOT=/checkout node tests/browser/auth_recovery.cjs --spawn-server
  * No production accounts, provider messages, or non-loopback traffic are allowed.
  */
+const siteHeader = require('./header_steps.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -127,7 +128,7 @@ async function openLogin(page) {
   if (await page.locator('#authOverlay').isVisible()) {
     await page.locator('#tabLogin').click();
   } else {
-    await page.locator('#btnLogin').click();
+    await siteHeader.login(page);
   }
   await page.locator('#formLogin').waitFor({state: 'visible'});
 }
@@ -155,7 +156,7 @@ async function login(page, email, password, status = 200) {
 }
 
 async function logout(page) {
-  await page.locator('#userAvatar').click();
+  await siteHeader.click(page, '#userAvatar');
   await page.locator('#profileOverlay button[onclick="doLogout()"]').click();
   await loggedOut(page);
 }
@@ -164,7 +165,7 @@ async function register(page, configuration, index, suffix) {
   if (await page.locator('#authOverlay').isVisible()) {
     await page.locator('#tabRegister').click();
   } else {
-    await page.locator('#btnReg').click();
+    await siteHeader.register(page);
   }
   await page.locator('#rtCargoOwner').click();
   await page.locator('#rtShipperCo').click();
@@ -231,7 +232,7 @@ async function publishOwnCargo(page, configuration) {
 }
 
 async function openSettings(page) {
-  await page.locator('#userAvatar').click();
+  await siteHeader.click(page, '#userAvatar');
   await page.locator('#profileOverlay button[onclick="openSettings()"]').click();
   await page.locator('#settingsOverlay').waitFor({state: 'visible'});
 }

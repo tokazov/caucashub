@@ -1,4 +1,5 @@
 /* Real tariff open/close lifecycle, run only by the isolated browser fixture. */
+const siteHeader = require('./header_steps.cjs');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
@@ -8,7 +9,7 @@ module.exports = async function tariffSteps(page, { name, artifacts }) {
   const originalViewport = page.viewportSize();
 
   async function open() {
-    await page.locator('#btnReg').click();
+    await siteHeader.register(page);
     await page.locator('#authOverlay button[onclick="openPlansModal(event)"]').click();
     await overlay.waitFor({ state: 'visible' });
     await page.waitForFunction(() => {
@@ -44,7 +45,7 @@ module.exports = async function tariffSteps(page, { name, artifacts }) {
   for (const width of widths) {
     await page.setViewportSize({ width, height: originalViewport.height });
     for (const language of ['ru', 'ge']) {
-      await page.getByRole('button', { name: language.toUpperCase(), exact: true }).click();
+      await siteHeader.language(page, language);
       let first;
       for (const closeBy of ['button', 'escape', 'backdrop']) {
         const size = await open();
@@ -71,6 +72,6 @@ module.exports = async function tariffSteps(page, { name, artifacts }) {
     }
   }
   await page.setViewportSize(originalViewport);
-  await page.getByRole('button', { name: 'RU', exact: true }).click();
+  await siteHeader.language(page, 'ru');
   console.log(name + ': tariff dimensions stable across close/reopen, RU/GE and narrow screens');
 };
