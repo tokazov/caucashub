@@ -3558,13 +3558,22 @@ function showSection(name, el){
       });
     }
   }
-  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
-  if(el) el.classList.add('active');
+  const sectionId = 'sec-' + (name === 'cabinet' ? 'orders' : name);
+  // Keep the same tab selected when rotating across the mobile breakpoint.
+  document.querySelectorAll('.nav-tab').forEach(tab => {
+    tab.classList.toggle('active', tab.getAttribute('aria-controls') === sectionId);
+  });
   localStorage.setItem('ch_tab', name);
-  document.querySelectorAll('.bitem').forEach(b=>b.classList.remove('active'));
-  const map={loads:0,trucks:1,rates:3,orders:4,cabinet:4};
-  const bnav=document.querySelectorAll('.bitem');
-  if(map[name]!==undefined) bnav[map[name]].classList.add('active');
+  document.querySelectorAll('.bnav .bitem').forEach((button, slot) => {
+    const current = button.getAttribute('aria-controls') === sectionId;
+    button.classList.toggle('active', current);
+    if(current) {
+      button.setAttribute('aria-current', 'page');
+      button.parentElement.style.setProperty('--bnav-slot', slot);
+    } else {
+      button.removeAttribute('aria-current');
+    }
+  });
   if(name==='trucks') renderTrucks();
   if(name==='cabinet' || name==='orders'){
     // sec-orders содержит cabinetPanel — принудительно показываем
@@ -5989,7 +5998,7 @@ async function saveSettings(){
     // Показываем подтверждение прямо на экране
     const toast = document.createElement('div');
     toast.textContent = lang==='ge'?'✅ პარამეტრები შენახულია':'✅ Настройки сохранены';
-    toast.style.cssText = 'position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#2ecc71;color:#fff;padding:12px 24px;border-radius:30px;font-weight:700;font-size:15px;z-index:9999;box-shadow:0 4px 20px rgba(0,0,0,.2)';
+    toast.style.cssText = 'position:fixed;bottom:var(--bnav-clearance,80px);left:50%;transform:translateX(-50%);background:#2ecc71;color:#fff;padding:12px 24px;border-radius:30px;font-weight:700;font-size:15px;z-index:9999;box-shadow:0 4px 20px rgba(0,0,0,.2)';
     document.body.appendChild(toast);
     setTimeout(()=>toast.remove(), 2500);
     pushNotif(toast.textContent, lang==='ge'?'პროფილი განახლებულია':'Профиль обновлён', []);
@@ -8677,7 +8686,7 @@ function showToast(msg, color) {
   color = color || '#1a1a2e';
   var t = document.createElement('div');
   t.style.cssText = [
-    'position:fixed','bottom:90px','left:50%','transform:translateX(-50%)',
+    'position:fixed','bottom:max(90px,var(--bnav-clearance,0px))','left:50%','transform:translateX(-50%)',
     'background:'+color,'color:#fff','padding:13px 22px','border-radius:12px',
     'font-weight:700','font-size:14px','z-index:99999',
     'box-shadow:0 4px 20px rgba(0,0,0,.25)',
@@ -8694,7 +8703,7 @@ function showToastWarn(msg) {
   t.textContent = msg;
   t.style.cssText = [
     'position:fixed',
-    'bottom:90px',
+    'bottom:max(90px,var(--bnav-clearance,0px))',
     'left:50%',
     'transform:translateX(-50%)',
     'background:#e74c3c',

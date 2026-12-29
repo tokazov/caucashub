@@ -421,13 +421,17 @@
     if(!fab) return;
 
     // Восстанавливаем позицию
+    var minFabBottom = 60;
     function clampFab(){
       var w = window.innerWidth;
       var h = window.innerHeight;
+      var nav = document.querySelector('.bnav');
+      var bar = nav && nav.getBoundingClientRect();
+      minFabBottom = bar && bar.height ? Math.ceil(h - bar.top) + 8 : 60;
       if(w <= 600){
         // Мобиль — всегда дефолт, убираем localStorage
         localStorage.removeItem('ch_fab_pos');
-        fab.style.bottom = '80px';
+        fab.style.bottom = Math.max(80, minFabBottom) + 'px';
         fab.style.right = '16px';
       } else {
         try {
@@ -444,6 +448,9 @@
             }
           }
         } catch(e){}
+        if(bar && bar.height && h - fab.getBoundingClientRect().bottom < minFabBottom){
+          fab.style.bottom = minFabBottom + 'px';
+        }
       }
     }
     clampFab();
@@ -470,7 +477,7 @@
       var dy = touch.clientY - startY;
       if(Math.abs(dx) > 5 || Math.abs(dy) > 5) moved = true;
       if(!moved) return;
-      var newBottom = Math.max(60, Math.min(window.innerHeight - 60, startBottom - dy));
+      var newBottom = Math.max(minFabBottom, Math.min(window.innerHeight - 60, startBottom - dy));
       var newRight = Math.max(4, Math.min(window.innerWidth - 60, startRight - dx));
       fab.style.bottom = newBottom + 'px';
       fab.style.right = newRight + 'px';

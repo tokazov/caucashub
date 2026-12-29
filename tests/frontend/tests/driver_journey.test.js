@@ -68,6 +68,34 @@ function harness(t,role='carrier',locale='ru'){
 }
 
 for(const locale of ['ru','ge'])
+test('mobile navigation tracks the active section and keeps posting role-specific in '+locale,t=>{
+ const h=harness(t,'carrier',locale),doc=h.w.document,nav=doc.querySelector('nav.bnav');
+ const buttons=Array.from(nav.querySelectorAll('button'));
+ assert.equal(buttons.length,5);
+ h.w._fetchAd=async()=>null;
+ for(const [slot,section] of [[1,'trucks'],[3,'rates'],[4,'orders'],[0,'loads']]){
+  h.click(buttons[slot]);
+  assert.equal(h.active(),'sec-'+section);
+  assert.equal(nav.querySelectorAll('.active').length,1);
+  assert.equal(nav.querySelectorAll('[aria-current]').length,1);
+  assert.equal(nav.querySelector('.active[aria-current="page"]'),buttons[slot]);
+  assert.equal(nav.style.getPropertyValue('--bnav-slot'),String(slot));
+  assert.equal(doc.querySelector('.nav-tab.active').getAttribute('aria-controls'),h.active());
+ }
+ h.w.showSection('cabinet',null);
+ assert.equal(nav.querySelector('.active'),buttons[4]);
+ const post=buttons[2];
+ assert.equal(post.getAttribute('aria-label'),locale==='ge'?'საკუთარი მანქანის განთავსება':'Разместить свою машину');
+ h.click(post);
+ assert.equal(h.calls.postTransport,1);
+ assert.equal(nav.querySelector('.active'),buttons[4]);
+ h.account(8,'shipper');
+ assert.equal(post.getAttribute('aria-label'),locale==='ge'?'ტვირთის განთავსება':'Разместить груз');
+ h.account(9,'both');
+ assert.equal(post.getAttribute('aria-label'),locale==='ge'?'ამოცანის არჩევა':'Выбрать задачу');
+});
+
+for(const locale of ['ru','ge'])
 test('a carrier registered while browsing trucks lands on cargo, without a cargo request in '+locale,async t=>{
  const h=harness(t,null,locale);h.w.showSection('trucks');await h.register();h.flushTimers();
  assert.equal(h.active(),'sec-loads');assert.equal(h.mode(),'driver');assert.equal(h.w.user.role,'carrier');
