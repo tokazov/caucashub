@@ -5,6 +5,8 @@
   const API = 'https://api-production-f3ea.up.railway.app';
   var _sessionId = 'sess_' + Math.random().toString(36).slice(2);
   var _aiOpen = false;
+  const fab = document.querySelector('.ai-fab');
+  const chat = document.getElementById('aiChat');
   var _aiLoading = false;
   var _chatHistory = []; // {role, text}
   var _aiState = {}; // state от бэкенда (роль, маршрут, etc)
@@ -27,11 +29,11 @@
       status: 'Помощь с перевозками', view: 'Посмотреть →', draft: 'Проверить черновик →', kg: 'кг', tooLong: 'Сократите сообщение до 2000 символов.'
     },
     ge: {
-      welcome: 'გამარჯობა! მე ვარ მარი — თქვენი AI დისპეჩერი 🚛\n\nდაგეხმარებით ტვირთის პოვნაში, მანქანის შერჩევაში ან გადაზიდვასთან დაკავშირებულ ნებისმიერ კითხვაზე. დაწერეთ რა გჭირდებათ!',
-      placeholder: 'დაწერეთ ტვირთის შესახებ...',
+      welcome: 'გამარჯობა! მე ვარ მარი — თქვენი AI დისპეტჩერი 🚛\n\nდაგეხმარებით ტვირთის პოვნაში, მანქანის შერჩევაში ან გადაზიდვასთან დაკავშირებულ ნებისმიერ კითხვაზე. დაწერეთ რა გჭირდებათ!',
+      placeholder: 'მოგვწერეთ…',
       loading: '⏳ ვფიქრობ...',
       error: 'კავშირის შეცდომა. სცადეთ მოგვიანებით.',
-      name: 'მარი — AI დისპეჩერი',
+      name: 'მარი — AI დისპეტჩერი',
       status: 'გადაზიდვაში დახმარება', view: 'ნახვა →', draft: 'მონახაზის შემოწმება →', kg: 'კგ', tooLong: 'შეამცირეთ შეტყობინება 2000 სიმბოლომდე.'
     },
     en: {
@@ -60,50 +62,52 @@
     if(nameEl) nameEl.textContent = _t('name');
     if(statusEl) statusEl.textContent = _t('status');
     if(inp) inp.placeholder = _t('placeholder');
+    if(fab){
+      fab.title = _getLang()==='ge' ? 'მარი · გახსენით ასისტენტი. ღილაკის გადაადგილება შესაძლებელია' : 'Мари · открыть помощника. Кнопку можно перетащить';
+      fab.setAttribute('aria-label',fab.title);
+    }
+    if(chat){
+      const ka = _getLang()==='ge';
+      chat.setAttribute('aria-label',_t('name'));
+      const buttons = [
+        ['.ai-close','Закрыть','დახურვა'],
+        ['.ai-mic','Голосовой ввод','ხმოვანი შეტანა'],
+        ['.ai-send','Отправить','გაგზავნა'],
+        ['button[onclick="aiReset()"]','Начать заново','თავიდან დაწყება']
+      ];
+      for(const [selector,ru,ge] of buttons){
+        const button = chat.querySelector(selector);
+        if(button){
+          button.title = ka ? ge : ru;
+          button.setAttribute('aria-label',button.title);
+        }
+      }
+      const reset = chat.querySelector('.mari-restore');
+      if(reset) reset.textContent = ka ? 'ღილაკის დაბრუნება' : 'Вернуть кнопку на место';
+    }
   }
 
   // ── toggle чата ───────────────────────────────────
   window.toggleAI = function(){
-    var chat = document.getElementById('aiChat');
     if(!chat) return;
-    _aiOpen = !_aiOpen;
-    if(_aiOpen){
-      chat.classList.add('open');
-      chat.style.display = 'flex';
-      // Позиционируем чат над FAB кнопкой
-      // На мобиле чат статичный снизу — не позиционируем
-      if(window.innerWidth > 480){
-        var fab = document.querySelector('.ai-fab');
-        if(fab && !fab.closest('.market-footer')){
-          var fabBottom = parseInt(fab.style.bottom) || 140;
-          var fabRight = parseInt(fab.style.right) || 16;
-          chat.style.bottom = (fabBottom + 70) + 'px';
-          chat.style.right = fabRight + 'px';
-        }
-      } else {
-        // Мобиль — сбрасываем позицию чтобы CSS сработал
-        chat.style.bottom = '';
-        chat.style.right = '';
-        chat.style.left = '';
-      }
-    } else {
-      chat.classList.remove('open');
-      chat.style.display = 'none';
+    if(_aiOpen) return window.closeAI();
+    _aiOpen = true;
+    if(fab) fab.setAttribute('aria-expanded','true');
+    chat.classList.add('open');
+    chat.style.display = 'flex';
+    fitChat();
+    // Показываем приветствие только один раз
+    _updateChatLang();
+    if(_chatHistory.length === 0 && !_welcomeShown){
+      _welcomeShown = true;
+      var welcome = _t('welcome');
+      _appendMsg('ai', welcome);
+      _chatHistory.push({role:'ai', text: welcome});
     }
-    if(_aiOpen){
-      // Показываем приветствие только один раз
-      _updateChatLang();
-      if(_chatHistory.length === 0 && !_welcomeShown){
-        _welcomeShown = true;
-        var welcome = _t('welcome');
-        _appendMsg('ai', welcome);
-        _chatHistory.push({role:'ai', text: welcome});
-      }
-      setTimeout(function(){
-        var inp = document.getElementById('aiInput');
-        if(inp) inp.focus();
-      }, 100);
-    }
+    setTimeout(function(){
+      var inp = document.getElementById('aiInput');
+      if(inp && _aiOpen) inp.focus({preventScroll:true});
+    }, 100);
   };
 
   // ── отправка сообщения ────────────────────────────
@@ -171,7 +175,7 @@
         : 'background:transparent;overflow:hidden;');
     if(role === 'user'){
       var u = _user();
-      avatar.textContent = (u && u.name) ? u.name[0].toUpperCase() : 'Я';
+      avatar.textContent = (u && u.name) ? u.name[0].toUpperCase() : (_getLang()==='ge' ? 'მე' : 'Я');
     } else {
       var img = document.createElement('img');
       img.src = 'mari-avatar-v2.webp';
@@ -291,9 +295,12 @@
 
   // ── closeAI ──────────────────────────────────────
   window.closeAI = function(){
-    var chat = document.getElementById('aiChat');
     if(!chat) return;
     _aiOpen = false;
+    if(fab){
+      fab.setAttribute('aria-expanded','false');
+      if(document.activeElement===chat.querySelector('.ai-close')) fab.focus({preventScroll:true});
+    }
     chat.classList.remove('open');
     chat.style.display = 'none';
   };
@@ -390,7 +397,7 @@
   // ── aiStartVoice ──────────────────────────────────
   window.aiStartVoice = function(){
     if(!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)){
-      alert('Голосовой ввод не поддерживается в вашем браузере');
+      alert(_getLang()==='ge' ? 'თქვენს ბრაუზერს ხმოვანი შეტანის მხარდაჭერა არ აქვს' : 'Голосовой ввод не поддерживается в вашем браузере');
       return;
     }
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -415,106 +422,84 @@
     };
   };
 
-  // ── Draggable FAB кнопка + drag за хедер чата ──────
-  (function(){
-    var fab = document.querySelector('.ai-fab');
-    if(!fab || fab.closest('.market-footer')) return;
+  // Keep the composer above the soft keyboard without repositioning the launcher.
+  function fitChat(){
+    const viewport = window.visualViewport;
+    if(!_aiOpen || !viewport) return;
+    chat.style.setProperty('--mari-covered',Math.max(0,innerHeight - viewport.height - viewport.offsetTop) + 'px');
+    chat.style.setProperty('--mari-inset',Math.max(0,viewport.offsetTop) + 'px');
+  }
 
-    // Восстанавливаем позицию
-    var minFabBottom = 60;
-    function clampFab(){
-      var w = window.innerWidth;
-      var h = window.innerHeight;
-      var nav = document.querySelector('.bnav');
-      var bar = nav && nav.getBoundingClientRect();
-      minFabBottom = bar && bar.height ? Math.ceil(h - bar.top) + 8 : 60;
-      if(w <= 600){
-        // Мобиль — всегда дефолт, убираем localStorage
-        localStorage.removeItem('ch_fab_pos');
-        fab.style.bottom = Math.max(80, minFabBottom) + 'px';
-        fab.style.right = '16px';
-      } else {
-        try {
-          var saved = JSON.parse(localStorage.getItem('ch_fab_pos'));
-          if(saved && saved.bottom && saved.right){
-            var rightVal = parseInt(saved.right);
-            var bottomVal = parseInt(saved.bottom);
-            // Проверяем что кнопка в пределах экрана
-            if(rightVal >= 8 && rightVal <= w - 60 && bottomVal >= 60 && bottomVal <= h - 60){
-              fab.style.bottom = saved.bottom; fab.style.right = saved.right;
-            } else {
-              localStorage.removeItem('ch_fab_pos');
-              fab.style.bottom = '80px'; fab.style.right = '16px';
-            }
-          }
-        } catch(e){}
-        if(bar && bar.height && h - fab.getBoundingClientRect().bottom < minFabBottom){
-          fab.style.bottom = minFabBottom + 'px';
-        }
-      }
+  // Dragging changes only the current page. A tap always opens the same dispatcher.
+  if(fab && chat){
+    fab.setAttribute('aria-controls',chat.id);
+    fab.setAttribute('aria-expanded','false');
+    chat.setAttribute('role','dialog');
+    const reset = document.createElement('button');
+    reset.type = 'button';
+    reset.className = 'mari-restore';
+    chat.querySelector('.ai-input-area').before(reset);
+    _updateChatLang();
+
+    const nav = document.querySelector('.bnav');
+    let drag = null, custom = null, suppress = false;
+    function place(x,y){
+      const bar = nav && nav.getBoundingClientRect();
+      const limit = bar && bar.height ? bar.top : innerHeight;
+      fab.style.left = Math.max(10,Math.min(innerWidth - fab.offsetWidth - 10,x)) + 'px';
+      fab.style.top = Math.max(10,Math.min(limit - fab.offsetHeight - 10,y)) + 'px';
     }
-    clampFab();
-    // При изменении ориентации/размера — пересчитываем позицию
-    window.addEventListener('resize', clampFab);
-    window.addEventListener('orientationchange', function(){ setTimeout(clampFab, 300); });
-
-    var dragging = false, moved = false, startX, startY, startBottom, startRight, dragTarget = null;
-
-    function startDrag(target, e){
-      var touch = e.touches ? e.touches[0] : e;
-      dragging = true; moved = false; dragTarget = target;
-      startX = touch.clientX; startY = touch.clientY;
-      var rect = fab.getBoundingClientRect();
-      startBottom = window.innerHeight - rect.bottom;
-      startRight = window.innerWidth - rect.right;
-      e.preventDefault();
+    reset.addEventListener('click',()=>{
+      document.body.classList.remove('mari-dragged');
+      custom = null;
+      fab.style.left = fab.style.top = '';
+      window.closeAI();
+      fab.focus({preventScroll:true});
+    });
+    fab.addEventListener('pointerdown',e=>{
+      if(!e.isPrimary || e.button!==0) return;
+      suppress = false;
+      const box = fab.getBoundingClientRect();
+      drag = {id:e.pointerId,x:e.clientX,y:e.clientY,dx:e.clientX-box.left,dy:e.clientY-box.top,moved:false};
+      fab.setPointerCapture(e.pointerId);
+    });
+    fab.addEventListener('pointermove',e=>{
+      if(!drag || e.pointerId!==drag.id) return;
+      if(!drag.moved && Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<=5) return;
+      drag.moved = true;
+      document.body.classList.add('mari-dragged');
+      place(e.clientX-drag.dx,e.clientY-drag.dy);
+    });
+    function endDrag(e){
+      if(!drag || e.pointerId!==drag.id) return;
+      suppress = drag.moved || e.pointerType==='touch';
+      if(drag.moved) custom = [fab.offsetLeft,fab.offsetTop];
+      else if(e.type==='pointerup' && e.pointerType==='touch') window.toggleAI();
+      drag = null;
     }
-
-    function onMove(e){
-      if(!dragging) return;
-      var touch = e.touches ? e.touches[0] : e;
-      var dx = touch.clientX - startX;
-      var dy = touch.clientY - startY;
-      if(Math.abs(dx) > 5 || Math.abs(dy) > 5) moved = true;
-      if(!moved) return;
-      var newBottom = Math.max(minFabBottom, Math.min(window.innerHeight - 60, startBottom - dy));
-      var newRight = Math.max(4, Math.min(window.innerWidth - 60, startRight - dx));
-      fab.style.bottom = newBottom + 'px';
-      fab.style.right = newRight + 'px';
-      var chat = document.getElementById('aiChat');
-      if(chat && _aiOpen){
-        chat.style.bottom = (newBottom + 70) + 'px';
-        chat.style.right = newRight + 'px';
-      }
-      e.preventDefault();
-    }
-
-    function onEnd(){
-      if(!dragging) return;
-      if(!moved) { window.toggleAI && window.toggleAI(); }
-      dragging = false; moved = false; dragTarget = null;
-      try { localStorage.setItem('ch_fab_pos', JSON.stringify({bottom: fab.style.bottom, right: fab.style.right})); } catch(e){}
-    }
-
-    // FAB — drag и тап через touch (убираем onclick конфликт)
+    fab.addEventListener('pointerup',endDrag);
+    fab.addEventListener('pointercancel',endDrag);
+    fab.addEventListener('lostpointercapture',endDrag);
+    fab.addEventListener('touchend',e=>{if(e.cancelable)e.preventDefault();},{passive:false});
     fab.removeAttribute('onclick');
-    fab.addEventListener('mousedown', function(e){ startDrag(fab, e); });
-    fab.addEventListener('touchstart', function(e){ startDrag(fab, e); }, {passive:false});
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('touchmove', onMove, {passive:false});
-    document.addEventListener('mouseup', onEnd);
-    document.addEventListener('touchend', onEnd);
-
-    // Drag за хедер чата
-    document.addEventListener('DOMContentLoaded', function(){
-      var header = document.querySelector('.ai-chat-header');
-      if(header){
-        header.style.cursor = 'grab';
-        header.addEventListener('mousedown', function(e){ if(e.target.closest('button')) return; startDrag(header, e); });
-        header.addEventListener('touchstart', function(e){ if(e.target.closest('button')) return; startDrag(header, e); }, {passive:false});
+    fab.addEventListener('click',e=>{
+      if(!suppress || !e.detail) window.toggleAI();
+    });
+    window.addEventListener('resize',()=>{if(custom)place(...custom);});
+    if(window.visualViewport){
+      window.visualViewport.addEventListener('resize',fitChat);
+      window.visualViewport.addEventListener('scroll',fitChat);
+    }
+    document.addEventListener('keydown',e=>{
+      if(_aiOpen && e.key==='Escape'){
+        window.closeAI();
+        fab.focus({preventScroll:true});
       }
     });
-  })();
+    document.addEventListener('pointerdown',e=>{
+      if(_aiOpen && !chat.contains(e.target) && !fab.contains(e.target)) window.closeAI();
+    });
+  }
 
   // ── CSS анимация для лоадера ──────────────────────
   var style = document.createElement('style');

@@ -4,12 +4,9 @@
   if (!footer) return;
 
   const labels = Array.from(footer.querySelectorAll('[data-mf-ka]'), node => [node,node.textContent]);
-  const mari = footer.querySelector('.ai-fab');
   function localize() {
     const ka = document.documentElement.lang === 'ka';
     for (const [node, ru] of labels) node.textContent = ka ? node.dataset.mfKa : ru;
-    mari.title = ka ? 'მარი — AI დისპეტჩერი' : 'Мари — AI-диспетчер';
-    mari.setAttribute('aria-label', mari.title);
   }
   new MutationObserver(localize).observe(document.documentElement, {attributes:true,attributeFilter:['lang']});
   localize();
