@@ -10,6 +10,7 @@ module.exports = async function openCabinetTab(page, tab) {
     // In portrait a conversation occupies the whole cabinet until the user
     // returns to the list. The full menu then lives in a modal sheet.
     const back = panel.locator('.platform-message-back');
+    if (tab === 'messages' && await content.isVisible() && await back.isVisible()) return;
     if (await back.isVisible()) await back.click();
     const menu = panel.locator('[data-cc="menu"]');
     let navigation = panel.locator('.cab-side');

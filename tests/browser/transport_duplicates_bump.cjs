@@ -70,7 +70,7 @@ async function clickPost(page,selector,endpoint,status){
   await desktop.screenshot({path:path.join(ARTIFACTS,'desktop-ru-bump.jpg'),type:'jpeg',fullPage:true});result.checks.push('owner-bump-reorders-without-changing-publication-or-availability; server-cooldown-and-owner-guard');
   const mobile=await view(true);await login(mobile,owner,true);await siteHeader.language(mobile, 'ge');
   const mobileButton='[data-transport-bump-id="'+mobileOffer.id+'"]';await mobile.locator(mobileButton).waitFor({state:'visible'});await clickPost(mobile,mobileButton,'/api/transport/'+mobileOffer.id+'/bump',200);await mobile.locator(mobileButton+':disabled').waitFor({state:'visible'});
-  await mobile.locator('#cabTab-my-transport button[onclick*="openPostTransport"]').click();
+  await mobile.locator('#cabinetPanel [data-cc="newTruck"]:visible, #cabTab-my-transport button[onclick*="openPostTransport"]:visible').click();
   await mobile.locator('#postTransportOverlay').waitFor({state:'visible'});
   for(const[id,value]of Object.entries({ptFrom:'თბილისი',ptTo:'ბათუმი',ptCapacity:'3500',ptDateFrom:date,ptPrice:'999',ptNotes:'Changed note cannot bypass duplicate protection'}))await mobile.locator('#'+id).fill(value);
   await mobile.locator('#ptTruckType').selectOption('gazel');

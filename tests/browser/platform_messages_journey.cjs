@@ -145,11 +145,12 @@ async function send(page,text){
   diagnostics.checks.push('desktop-error-preserves-draft-safe-retry-one-message');
   const inboxBefore=await api('/api/conversations',{token:shipper.token});assert.equal(inboxBefore.unread_total,1);
   await recipient.reload({waitUntil:'domcontentloaded'});await cabinet(recipient,true,'messages');
-  await recipient.locator('#cabMessagesBadge').filter({hasText:/^1$/}).waitFor({state:'visible'});
+  await recipient.locator('#cabMessagesBadge:visible, [data-count="messages"]:visible').filter({hasText:/^1$/}).first().waitFor({state:'visible'});
   await openListed(recipient,conversationId);
   await composerLayout(recipient,'390x844-mobile-before-first-input',{mobile:true});
   await recipient.locator('[data-message-id="'+first.id+'"]').getByText(question,{exact:true}).waitFor();
-  await recipient.locator('#cabMessagesBadge').waitFor({state:'hidden'});
+  await recipient.locator('#cabMessagesBadge[hidden]').waitFor({state:'attached'});
+  await recipient.locator('[data-count="messages"]:visible').first().waitFor({state:'hidden'});
   await siteHeader.language(recipient, 'ge');
   await composerLayout(recipient,'390x844-ge-before-first-input',{mobile:true});
   const answer='გამარჯობა! მსურს ავეჯის გადაზიდვა თბილისიდან ბათუმში.';

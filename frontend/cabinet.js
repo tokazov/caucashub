@@ -358,6 +358,12 @@ function truckIcon(type){
     loadIncomingTransportRequests.revision=(loadIncomingTransportRequests.revision||0)+1;
   }
   panel.addEventListener('click',click);
+  // The public profile handler consumes the click on document capture.
+  window.addEventListener('click',event=>{
+    if(sheet.open&&event.target.closest?.('#cabSheet [data-public-profile-id]')){
+      sheet.close();detail=null;
+    }
+  },true);
   sheet.addEventListener('click',e=>{
     if(e.target===sheet){const rect=sheet.getBoundingClientRect();if(e.clientX<rect.left||e.clientY<rect.top)sheet.close();return;}
     click(e);
