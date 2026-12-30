@@ -2218,6 +2218,7 @@ async function doRegister(){
   if(btn){btn.textContent=(TRANSLATIONS[lang]||TRANSLATIONS['ru']).btn_register_submit||'Создать аккаунт';btn.disabled=false;}
 }
 function resetCabinetState(clearDraft=false){
+  globalThis.CaucasCabinet?.reset();
   if(typeof _roleIntent!=='undefined')_roleIntent=null;
   if(typeof saveSettings==='function'){saveSettings.pending=false;saveSettings.attempt=null;}
   if(typeof _transportRequestEpoch!=='undefined'){_transportRequestEpoch++;_transportRequestSubmitting=false;}
@@ -3187,6 +3188,7 @@ function switchCabTab(tab, el){
  if(tab === 'transport-requests-out') loadMyTransportRequestsOut();
  if(tab === 'transport-subs') { loadMyTransportSubs(); if(typeof applyLang==='function') applyLang(lang); var _T2=TRANSLATIONS[lang]||TRANSLATIONS['ru']; var _f=document.getElementById('tsSubFrom'); if(_f&&_T2.transport_sub_from_ph) _f.placeholder=_T2.transport_sub_from_ph; var _t=document.getElementById('tsSubTo'); if(_t&&_T2.transport_sub_to_ph) _t.placeholder=_T2.transport_sub_to_ph; }
  if(tab === 'payments') { loadMyPayments(); }
+ globalThis.CaucasCabinet?.select(tab);
  if(typeof window!=='undefined'){
   window.CaucasMessages?.visibilityChanged?.();
   if(tab === 'messages')window.CaucasMessages?.show?.();
@@ -3218,9 +3220,11 @@ function showCabinet(){
  }
  }
   // Восстанавливаем последнюю вкладку
-  var savedCabTab = localStorage.getItem('ch_cab_tab') || 'loads';
+  var savedCabTab = localStorage.getItem('ch_cab_tab') || (globalThis.CaucasCabinet?'overview':'loads');
+  if(!/^[a-z-]+$/.test(savedCabTab)||!document.getElementById('cabTab-'+savedCabTab))savedCabTab=globalThis.CaucasCabinet?'overview':'loads';
   var tabBtn = document.querySelector('.cab-tab[onclick*="switchCabTab(\''+savedCabTab+'\'"]');
   switchCabTab(savedCabTab, tabBtn);
+  globalThis.CaucasCabinet?.opened();
   // Грузим данные
   loadCabinetData();
 }
@@ -3245,27 +3249,33 @@ function loadCabinetData(){
   if(!owner||!tk)return;
   const dealsRevision=(loadCabinetData.dealsRevision||0)+1;
   loadCabinetData.dealsRevision=dealsRevision;
+  const currentLoads=()=>current()&&loadCabinetData.dealsRevision===dealsRevision;
+  const loadsFailed=()=>{if(currentLoads())globalThis.CaucasCabinet?.failed('loads');};
   // Мои грузы
   fetch('https://api-production-f3ea.up.railway.app/api/loads/my/loads',{headers:{'Authorization':'Bearer '+tk}})
     .then(r=>r.ok?r.json():null).then(data=>{
-      if(!current()||!data) return;
+      if(!currentLoads())return;
+      if(!Array.isArray(data?.loads))return loadsFailed();
       var loads = data.loads || [];
-      var serverLoads = loads.map(l=>typeof mapServerLoad==='function'?mapServerLoad(l):l);
+      var serverLoads = loads.map(l=>typeof mapServerLoad==='function'?{...mapServerLoad(l),status:l.status}:l);
       // Дедублируем — убираем из localStorage те что уже есть на сервере
       var serverIds = new Set(serverLoads.map(l=>l.id));
       var localOnly = _myLoads.filter(l=>!serverIds.has(l.id) && !l.fromServer);
       _myLoads = [...serverLoads, ...localOnly];
+      globalThis.CaucasCabinet?.loads(loads.length);
       // Отклики на каждый груз
       loads.forEach(l=>{
         fetch('https://api-production-f3ea.up.railway.app/api/responses/load/'+l.id,{headers:{'Authorization':'Bearer '+tk}})
           .then(r=>r.ok?r.json():null).then(d=>{
-            if(!current()||!d) return;
-            _loadResponses[l.id]=(d.responses||[]).map(r=>({id:r.id,userId:r.carrier_id,name:r.carrier_name||(TRANSLATIONS[lang]||TRANSLATIONS['ru']).role_carrier||'Перевозчик',phone:r.carrier_phone||null,message:r.message||null,price:r.price||null,status:r.status||'pending'}));
+            if(!currentLoads())return;
+            if(!Array.isArray(d?.responses))return loadsFailed();
+            _loadResponses[l.id]=d.responses.map(r=>({id:r.id,userId:r.carrier_id,name:r.carrier_name||null,phone:r.carrier_phone||null,message:r.message||null,price:r.price||null,status:r.status||'pending',currency:r.currency,created_at:r.created_at}));
+            globalThis.CaucasCabinet?.responses();
             if(_currentCabTab==='loads') renderCabLoads();
-          }).catch(()=>{});
+          }).catch(loadsFailed);
       });
       if(_currentCabTab==='loads') renderCabLoads();
-    }).catch(()=>{});
+    }).catch(loadsFailed);
   // Мои отклики как перевозчик
   fetch('https://api-production-f3ea.up.railway.app/api/responses/my',{headers:{'Authorization':'Bearer '+tk}})
     .then(r=>r.ok?r.json():null).then(d=>{
@@ -3290,6 +3300,7 @@ function platformChatButton(source,id){
  return '<button type="button" class="cab-btn edit platform-chat-open" data-platform-chat-source="'+source+'" data-platform-chat-id="'+Number(id)+'">💬 '+(lang==='ge'?'მიწერა':'Написать')+'</button>';
 }
 function renderCabLoads(){
+ globalThis.CaucasCabinet?.update();
  var el = document.getElementById('myLoadsList');
  if(!el) return;
  var cabStat = document.getElementById('cabStatLoads');
@@ -3317,7 +3328,7 @@ function renderCabLoads(){
  } else {
  actions = '<span class="cab-status-badge rejected">' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).resp_rejected||'Отклонён') + '</span>';
  }
- return '<div class="cab-inline-resp-row"><div><div class="cab-inline-resp-name">' + publicUserName(r.name,r.userId) + '</div>' + (r.price ? '<div class="cab-inline-resp-price">₾' + r.price + '</div>' : '') + (r.phone ? '<a href="tel:' + r.phone + '" style="font-size:11px;color:#1a6ec0;text-decoration:none;display:block">📞 ' + r.phone + '</a>' : '') + '</div><div class="platform-context-actions">' + (['pending','accepted'].includes(r.status)&&typeof platformChatButton==='function'?platformChatButton('response_id',r.id):'') + actions + '</div></div>';
+ return '<div class="cab-inline-resp-row"><div><div class="cab-inline-resp-name">' + publicUserName(r.name||(lang==='ge'?'გადამზიდავი':'Перевозчик'),r.userId) + '</div>' + (r.price ? '<div class="cab-inline-resp-price">₾' + esc(r.price) + '</div>' : '') + (r.status==='accepted'&&r.phone ? '<a href="tel:' + esc(r.phone) + '" style="font-size:11px;color:#1a6ec0;text-decoration:none;display:block">📞 ' + esc(r.phone) + '</a>' : '') + '</div><div class="platform-context-actions">' + (['pending','accepted'].includes(r.status)&&typeof platformChatButton==='function'?platformChatButton('response_id',r.id):'') + actions + '</div></div>';
  }).join('') + '</div>';
  } else {
  respBlock = '<div style="font-size:12px;color:#ccc;padding:6px 0;text-align:center">' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).no_responses_yet||'Откликов пока нет') + '</div>';
@@ -5154,6 +5165,7 @@ function setLang(l, btn) {
       }
     }
   }, 0);
+  globalThis.CaucasCabinet?.language();
   // Перерисовываем все кабинетные вкладки при смене языка (с защитой от ошибок)
   try { if(typeof renderCabLoads === 'function' && document.getElementById('myLoadsList')) renderCabLoads(); } catch(e) {}
   try { if(typeof renderCabResponses === 'function' && document.getElementById('myResponsesList')) renderCabResponses(); } catch(e) {}
@@ -6349,6 +6361,7 @@ setTimeout(renderNotifs,100);
 
 // Статусы заявок
 function _renderOrders(){
+  globalThis.CaucasCabinet?.update();
   // Новый кабинет с вкладками активен — очищаем старый рендер
   var cab = document.getElementById('cabinetPanel');
   var cabVisible = cab && (cab.style.display === 'block' || getComputedStyle(cab).display !== 'none');
@@ -8400,6 +8413,7 @@ async function loadMyTransportOffers() {
 
 function renderMyTransportOffers(offers) {
   _myTransportOffers=Array.isArray(offers)?offers:[];offers=_myTransportOffers;
+  globalThis.CaucasCabinet?.update();
   var list = document.getElementById('myTransportList');
   if(!list) return;
   if(!offers.length) {
@@ -8445,26 +8459,37 @@ window.deleteMyTransportOffer = async function(offerId) {
 // ── Входящие запросы на мой транспорт ────────────────────────────────────────
 async function loadIncomingTransportRequests() {
   var tk = typeof getToken === 'function' ? getToken() : null;
-  const owner=user,current=()=>user===owner&&getToken()===tk;
+  const revision=loadIncomingTransportRequests.revision=(loadIncomingTransportRequests.revision||0)+1;
+  const owner=user,current=()=>user===owner&&getToken()===tk&&revision===loadIncomingTransportRequests.revision;
+  const fail=()=>{if(current())globalThis.CaucasCabinet?.failed('transport');};
+  const offersRevision=globalThis._myTransportReadSequence;
   if(!owner)return;
   if(!tk) return;
   try {
     // Загружаем активные предложения, потом их запросы
     var r = await fetch(API_BASE + '/api/transport/my', {headers: {'Authorization': 'Bearer ' + tk}});
     var d = await r.json();
-    if(!r.ok||!current())return;
-    var offers = (d.offers || []).filter(function(o){ return o.status === 'active' || o.status === 'taken'; });
+    if(!current())return;
+    if(!r.ok||!Array.isArray(d?.offers))return fail();
+    if(globalThis.CaucasCabinet&&offersRevision===globalThis._myTransportReadSequence)renderMyTransportOffers(d.offers);
+    var offers = d.offers.filter(function(o){ return o.status === 'active' || o.status === 'taken'; });
     var allRequests = [];
+    var partial=false;
     for(var i=0; i<offers.length; i++) {
+      if(!current())return;
       try {
         var rr = await fetch(API_BASE + '/api/transport/' + offers[i].id + '/requests', {headers: {'Authorization': 'Bearer ' + tk}});
         var dd = await rr.json();
-        if(!rr.ok||!current())return;
+        if(!current())return;
+        if(!rr.ok||!Array.isArray(dd?.requests)){partial=true;continue;}
         (dd.requests||[]).forEach(function(req){ req._offer = offers[i]; allRequests.push(req); });
-      } catch(e2) {}
+      } catch(e2) {partial=true;}
     }
-    if(current())renderIncomingTransportRequests(allRequests);
-  } catch(e) {}
+    if(current()){
+      renderIncomingTransportRequests(allRequests);
+      globalThis.CaucasCabinet?.incoming(allRequests,partial);
+    }
+  } catch(e) {fail();}
 }
 
 // Transport request acceptance state belongs to one account/session only.
@@ -8601,14 +8626,15 @@ function renderMyTransportRequestsOut(requests) {
     list.innerHTML = '<div class="cab-empty"><div class="cab-empty-icon">📤</div><div class="cab-empty-title">' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).transport_req_out_empty||'Нет откликов') + '</div></div>';
     return;
   }
-  var statusLabels = {pending:'⏳ Ожидает', accepted:'✅ Принят', rejected:'❌ Отклонён', canceled:'⛔ Отозван'};
+  const ge=lang==='ge';
+  var statusLabels = ge?{pending:"მოლოდინში",accepted:"მიღებულია",rejected:"უარყოფილია",canceled:"გაუქმებულია"}:{pending:'⏳ Ожидает', accepted:'✅ Принят', rejected:'❌ Отклонён', canceled:'⛔ Отозван'};
   list.innerHTML = requests.map(function(req) {
-    var cancelBtn = req.status === 'pending' ? '<button onclick="cancelMyTransportReq(' + req.id + ')" style="margin-top:6px;background:#fee;border:1px solid #fcc;color:#e74c3c;border-radius:6px;padding:5px 12px;font-size:11px;cursor:pointer">Отозвать</button>' : '';
+    var cancelBtn = req.status === 'pending' ? '<button onclick="cancelMyTransportReq(' + req.id + ')" style="margin-top:6px;background:#fee;border:1px solid #fcc;color:#e74c3c;border-radius:6px;padding:5px 12px;font-size:11px;cursor:pointer">'+(ge?'გაუქმება':'Отозвать')+'</button>' : '';
     return '<div style="padding:14px 16px;background:#fff;border-bottom:1px solid #f2f2f2;border-left:3px solid #3498db">' +
-      '<div style="font-weight:700">Предложение #' + req.transport_offer_id + ' <span style="font-size:11px;color:#888">' + (statusLabels[req.status]||req.status) + '</span></div>' +
+      '<div style="font-weight:700">'+(ge?'შეთავაზება':'Предложение')+' #' + esc(req.transport_offer_id) + ' <span style="font-size:11px;color:#888">' + esc(statusLabels[req.status]||req.status) + '</span></div>' +
       (req.cargo_description ? '<div style="font-size:12px;color:#888;margin-top:2px">' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).transport_req_cargo||'Груз:') + ' ' + esc(req.cargo_description) + '</div>' : '') +
       (req.message ? '<div style="font-size:12px;color:#888">' + esc(req.message) + '</div>' : '') +
-      (req.status === 'accepted' ? '<div style="font-size:12px;color:#2ecc71;margin-top:4px">✅ Перевозчик принял — проверьте «Сделки»</div>' : '') +
+      (req.status === 'accepted' ? '<div style="font-size:12px;color:#2ecc71;margin-top:4px">'+(ge?'გადამზიდავმა მოთხოვნა მიიღო. ნახეთ „გარიგებები“.':'Перевозчик принял запрос. Откройте «Сделки».')+'</div>' : '') +
       (['pending','accepted'].includes(req.status)&&typeof platformChatButton==='function'?platformChatButton('transport_request_id',req.id):'') + cancelBtn +
     '</div>';
   }).join('');

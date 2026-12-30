@@ -1,5 +1,6 @@
 /* Explicit marketplace intent and persisted business roles; loopback fixture only. */
 const siteHeader = require('./header_steps.cjs');
+const openCabinetTab = require('./cabinet_steps.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -82,7 +83,7 @@ async function saveRole(page,role){
   // A deliberate later role change must not erase or hide an existing request.
   await api('/api/users/me',{method:'PUT',token:actor.token,body:{role:'carrier'}});
   await mobile.reload({waitUntil:'domcontentloaded'});await mobile.locator('.bitem[onclick*="showSection(\'orders\'"]').first().click();
-  await mobile.locator('.cab-tab[onclick*="switchCabTab(\'transport-requests-out\'"]').click();
+  await openCabinetTab(mobile,'transport-requests-out');
   await mobile.locator('#myTransportRequestsOut [data-platform-chat-source="transport_request_id"][data-platform-chat-id="'+request.id+'"]').waitFor({state:'visible'});
   assert.ok((await api('/api/transport-requests/my',{token:actor.token})).requests.some(r=>r.id===request.id));
   result.checks.push('existing-outgoing-request-and-chat-entry-remain-visible-after-role-change');

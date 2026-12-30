@@ -121,6 +121,28 @@ test('returning to the same mobile thread reveals its composer again without cre
  assert.equal(h.requests().filter(c=>c.options.method==='POST'&&new URL(c.url).pathname==='/api/conversations').length,opens);
 });
 
+test('polling preserves the mounted editor and revoking send rights removes it',async t=>{
+ const h=harness(t,{rows:[conversation()]});await h.open();
+ const el=h.text(),doc=h.w.document;h.type('Мой черновик');el.focus();el.setSelectionRange(1,4);
+ assert.equal(doc.querySelector('.platform-conversation').getAttribute('aria-pressed'),'true');
+ h.state.messages.push(message(1));await h.tick(7000);
+ assert.equal(h.text(),el);assert.equal(doc.activeElement,el);assert.equal(el.selectionEnd,4);
+ assert.equal(doc.getElementById('platformMessageSend').getAttribute('aria-label'),'Отправить');
+ h.w.lang='ge';h.w.CaucasMessages.refreshLanguage();
+ assert.equal(h.text(),el);assert.equal(doc.getElementById('platformMessageSend').getAttribute('aria-label'),'გაგზავნა');
+ h.state.conversation=conversation({can_send:false});await h.tick(7000);
+ assert.equal(h.text(),null);assert.equal(h.sends().length,0);
+ h.w.CaucasMessages.reset();assert.equal(doc.body.classList.contains('platform-chat-active'),false);
+});
+
+test('mobile keyboard resize reveals a thread previously scrolled behind the sticky bars',async t=>{
+ const h=mobileLayout(t);await h.open();
+ h.geometry.scrollY=410;h.geometry.height=h.geometry.visualHeight=430;
+ h.w.dispatchEvent(new h.w.Event('resize'));await settle();
+ const top=h.geometry.rootPageTop-h.geometry.scrollY;
+ assert.ok(top>=110);assert.ok(top+h.height()<=430-64);
+});
+
 test('cabinet boot polls unread only and never creates conversations from list viewing',async t=>{
  const h=harness(t,{rows:[conversation({unread_count:3})]});await settle();
  assert.equal(h.requests().length,1);assert.equal(h.requests()[0].options.method,undefined);assert.equal(h.w.document.getElementById('cabMessagesBadge').textContent,'3');

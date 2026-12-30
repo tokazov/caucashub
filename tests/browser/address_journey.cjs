@@ -4,6 +4,7 @@
  * Default port8892 is independent of the review fixture on8765.
  */
 const siteHeader = require('./header_steps.cjs');
+const openCabinetTab = require('./cabinet_steps.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -115,7 +116,7 @@ async function choosePin(page,configuration,label){
 async function ownCargo(page,id){const r=await api(page,'GET','/api/loads/my/loads');assert.equal(r.status,200);const row=r.data.loads.find(x=>x.id===id);assert.ok(row);return row;}
 async function editCargo(page,configuration,id,label){
  await page.locator((configuration.mobile?'.bitem':'.nav-tab')+'[onclick*="showSection(\'orders\'"]').first().click();
- await page.locator('.cab-tab[onclick*="switchCabTab(\'loads\'"]').first().click();
+ await openCabinetTab(page,'loads');
  await page.locator('button[onclick="editMyLoad('+id+')"]').first().click();await page.locator('#postOverlay').waitFor({state:'visible'});
  await page.waitForFunction(value=>document.getElementById('pDesc').value===value,label);
  await openPicker(page,'pFrom');
@@ -242,7 +243,7 @@ async function reverseAddressLabelJourney(configuration,storageState){
    await page.reload({waitUntil:'domcontentloaded'});await page.locator('#userAvatar').waitFor({state:'visible'});
    const stored=await ownCargo(page,created.id);assert.deepEqual(stored.from_location,created.from_location);
    await page.locator((configuration.mobile?'.bitem':'.nav-tab')+'[onclick*="showSection(\'orders\'"]').first().click();
-   await page.locator('.cab-tab[onclick*="switchCabTab(\'loads\'"]').first().click();
+   await openCabinetTab(page,'loads');
    await page.locator('button[onclick="editMyLoad('+created.id+')"]').first().click();await page.locator('#postOverlay').waitFor({state:'visible'});
    await page.waitForFunction(expected=>document.getElementById('pFromAddr').value===expected,expectedLabel);
    assert.equal(await page.locator('#pFromAddr').inputValue(),expectedLabel,'Reloaded edit form must retain the confirmed label');
@@ -305,7 +306,7 @@ async function nativePoiJourney(configuration,storageState){
    const created=await saveCargo(page),response=await posting,payload=response.request().postDataJSON();assertPoint(payload.from_location,place,label);assertPoint(created.from_location,place,label);assert.equal(payload.from_location.label_mode,place.custom?'custom':'auto');assert.equal(created.from_location.label_mode,place.custom?'custom':'auto');assert.equal(payload.from_address,place.address);assert.equal(created.route_scope||created.scope,'local');assert.equal(created.from_country_iso,'GE');
    await cargoPresentation(page,configuration,label,place.address,{suffix:'native-'+suffix});
    await page.reload({waitUntil:'domcontentloaded'});await page.locator('#userAvatar').waitFor({state:'visible'});const stored=await ownCargo(page,created.id);assert.deepEqual(stored.from_location,created.from_location);
-   await page.locator((configuration.mobile?'.bitem':'.nav-tab')+'[onclick*="showSection(\'orders\'"]').first().click();await page.locator('.cab-tab[onclick*="switchCabTab(\'loads\'"]').first().click();await page.locator('button[onclick="editMyLoad('+created.id+')"]').first().click();await page.locator('#postOverlay').waitFor({state:'visible'});await page.waitForFunction(expected=>document.getElementById('pFromAddr').value===expected,label);
+   await page.locator((configuration.mobile?'.bitem':'.nav-tab')+'[onclick*="showSection(\'orders\'"]').first().click();await openCabinetTab(page,'loads');await page.locator('button[onclick="editMyLoad('+created.id+')"]').first().click();await page.locator('#postOverlay').waitFor({state:'visible'});await page.waitForFunction(expected=>document.getElementById('pFromAddr').value===expected,label);
    await openPicker(page,'pFrom');const restored=JSON.parse(await map.getAttribute('data-test-map-center'));assert.deepEqual(restored,[stored.from_location.lat,stored.from_location.lon]);assert.equal(await page.locator('#locationPickerLabel').inputValue(),label);
    const target=[41.904737,44.600335],moved=await movePickerPoint(page,configuration,target);await page.waitForFunction(address=>document.getElementById('locationPickerAddress').textContent===address,movedAddress);const editedLabel=place.custom?label:movedAddress;assert.equal(await page.locator('#locationPickerLabel').inputValue(),editedLabel,'Only an explicitly custom name may survive moving the saved POI');
    const changed=await clickRequest(page,'#locationPickerConfirm','/api/locations/resolve','POST',200);assert.equal(changed.location.label,editedLabel);assert.equal(changed.location.label_mode,place.custom?'custom':'auto');await page.locator('#locationPickerOverlay').waitFor({state:'hidden'});assert.equal(await page.locator('#pFromAddr').inputValue(),editedLabel);
@@ -347,7 +348,7 @@ function presentationFixture({custom=false,legacy=false,nearby=false}={}){
 }
 async function resolveFixture(page,location){const resolved=await api(page,'POST','/api/locations/resolve',{...location,include_presentation:false});assert.equal(resolved.status,200);assert.equal(resolved.data.location.country_iso,'GE');return resolved.data.location;}
 async function createFixtureCargo(page,location,description){const r=await api(page,'POST','/api/loads/',{from_city:location.label,from_address:location.address,from_location:location,to_city:'Тбилиси',to_address:'Тбилиси',scope:'local',weight_kg:1500,truck_type:'evacuator',cargo_desc:description,price_gel:350,payment_type:'Нал',load_date:day(1)+'T12:00:00Z',load_date_end:day(3)+'T12:00:00Z'});assert.equal(r.status,200,JSON.stringify(r.data));return r.data;}
-async function ownCargoEditForm(page,configuration,load){await section(page,configuration,'orders');await page.locator('.cab-tab[onclick*="switchCabTab(\'loads\'"]').first().click();await page.locator('button[onclick="editMyLoad('+load.id+')"]').first().click();await page.locator('#postOverlay').waitFor({state:'visible'});await page.waitForFunction(desc=>document.getElementById('pDesc').value===desc,load.desc);}
+async function ownCargoEditForm(page,configuration,load){await section(page,configuration,'orders');await openCabinetTab(page,'loads');await page.locator('button[onclick="editMyLoad('+load.id+')"]').first().click();await page.locator('#postOverlay').waitFor({state:'visible'});await page.waitForFunction(desc=>document.getElementById('pDesc').value===desc,load.desc);}
 async function bilingualCargoCases(configuration,storageState){
  const env=await context(configuration,{storageState}),cases=[];
  try{

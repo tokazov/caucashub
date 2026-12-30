@@ -3,6 +3,7 @@
  * Optional: --seed-review against an already verified mock-map fixture on8895.
  */
 const siteHeader = require('./header_steps.cjs');
+const openCabinetTab = require('./cabinet_steps.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{spawn}=require('node:child_process');
 const ROOT=path.resolve(process.env.CARRIER_PROFILE_REPO_ROOT||path.join(__dirname,'../..'));
 const PORT=Number(process.env.PUBLIC_PROFILE_BROWSER_PORT||8896);assert.ok(Number.isInteger(PORT)&&PORT>=1024&&PORT<=65535);
@@ -70,7 +71,7 @@ async function login(page,actor){
  await page.goto(BASE+'/',{waitUntil:'domcontentloaded'});await siteHeader.login(page);await page.locator('#loginEmail').fill(actor.email);await page.locator('#loginPass').fill(PASSWORD);const response=page.waitForResponse(r=>r.url()===BASE+'/api/auth/login'&&r.request().method()==='POST');await page.locator('#formLogin .btn-primary').click();assert.equal((await response).status(),200);await page.locator('#authOverlay').waitFor({state:'hidden'});await page.locator('#userAvatar').waitFor({state:'visible'});
 }
 async function dealCard(page,cfg,id){
- await tab(page,cfg,'orders');await page.locator('.cab-tab[onclick*="switchCabTab(\'deals\'"]').first().click();
+ await tab(page,cfg,'orders');await openCabinetTab(page,'deals');
  const data=await page.evaluate(async origin=>{const r=await fetch(origin+'/api/deals/my',{headers:{Authorization:'Bearer '+localStorage.getItem('ch_token')}});return r.json();},BASE);const deal=data.deals.find(row=>row.id===id);assert.ok(deal);const card=page.locator('#myDealsList .cab-deal-card').filter({hasText:deal.deal_number}).first();await card.waitFor({state:'visible'});return card;
 }
 async function clickResponse(page,selector,path,method){const waiting=page.waitForResponse(r=>r.url().split('?')[0]===BASE+path&&r.request().method()===method);await page.locator(selector).click();const response=await waiting;assert.equal(response.status(),200);assert.equal(response.headers()['x-carrier-test-only'],'1');return response.json();}

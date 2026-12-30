@@ -4,6 +4,7 @@
  * --audit-contacts records the known UI gap without claiming contacts passed.
  */
 const siteHeader = require('./header_steps.cjs');
+const openCabinetTab = require('./cabinet_steps.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -105,7 +106,7 @@ async function tab(page,configuration,name){
 }
 async function cabinetTab(page,configuration,name){
  await tab(page,configuration,'orders');
- await page.locator('.cab-tab[onclick*="switchCabTab(\''+name+'\'"]').first().click();
+ await openCabinetTab(page,name);
  await page.locator('#cabTab-'+name).waitFor({state:'visible'});
 }
 function day(offset){
