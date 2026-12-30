@@ -1,5 +1,6 @@
 /* Real two-party chat UI against the disposable loopback trade fixture only. */
 const siteHeader = require('./header_steps.cjs');
+const openCabinetTab = require('./cabinet_steps.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -38,8 +39,7 @@ async function login(page,person,mobile=false){
 }
 async function cabinet(page,mobile,tab){
  await page.locator((mobile?'.bitem':'.nav-tab')+'[onclick*="showSection(\'orders\'"]').first().click();
- if(tab==='messages')await page.locator('#cabMessagesTab').click();
- else await page.locator('.cab-tab[onclick*="switchCabTab(\''+tab+'\'"]').first().click();
+ await openCabinetTab(page,tab);
  await page.locator('#cabTab-'+tab).waitFor({state:'visible'});
 }
 async function openListed(page,id){

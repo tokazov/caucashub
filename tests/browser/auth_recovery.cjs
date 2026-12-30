@@ -3,6 +3,7 @@
  * No production accounts, provider messages, or non-loopback traffic are allowed.
  */
 const siteHeader = require('./header_steps.cjs');
+const openCabinetTab = require('./cabinet_steps.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -204,7 +205,7 @@ async function section(page, configuration, name) {
 
 async function cabinetLoads(page, configuration) {
   await section(page, configuration, 'orders');
-  await page.locator('.cab-tab[onclick*="switchCabTab"][onclick*="loads"]').first().click();
+  await openCabinetTab(page,'loads');
   await page.locator('#cabTab-loads').waitFor({state: 'visible'});
 }
 

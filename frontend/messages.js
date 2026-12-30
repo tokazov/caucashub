@@ -20,7 +20,8 @@
   ++epoch;++threadSequence;clearTimers();requests.forEach(request=>request.cancel());requests.clear();
   session=null;thread=null;listPending=null;layoutActive=false;++listRevision;conversations=[];total=unread=listOffset=0;listError='';listLoading=false;
   const root=$('platformMessages');if(root)root.replaceChildren();
-  document.body.classList.remove('platform-chat-mobile-active');root?.style.removeProperty('--platform-chat-height');
+  document.body.classList.remove('platform-chat-mobile-active','platform-chat-active');
+  root?.style.removeProperty('--platform-chat-height');root?.style.removeProperty('--platform-chat-desktop-height');
   const badge=$('cabMessagesBadge');if(badge){badge.textContent='';badge.hidden=true;badge.style.display='none';}
  }
  function ensure(){
@@ -31,11 +32,14 @@
  function tabVisible(){return visible()&&$('cabTab-messages')?.style.display!=='none'&&!!$('sec-orders')?.classList.contains('active');}
  function chatVisible(target=thread){return !!target&&tabVisible()&&thread===target;}
  function fitLayout(reveal=false){
-  const root=$('platformMessages'),active=current(session)&&chatVisible()&&window.innerWidth<=768;
+  const root=$('platformMessages'),open=current(session)&&chatVisible(),active=open&&window.innerWidth<=768;
+  document.body.classList.toggle('platform-chat-active',!!open);
   const activating=!!active&&!layoutActive;layoutActive=!!active;
   document.body.classList.toggle('platform-chat-mobile-active',!!active);
   if(!root)return;
-  if(!active){root.style.removeProperty('--platform-chat-height');return;}
+  if(!active)root.style.removeProperty('--platform-chat-height');
+  if(!open||active)root.style.removeProperty('--platform-chat-desktop-height');
+  if(!open||(!active&&!reveal))return;
   const viewport=window.visualViewport,height=viewport?.height||window.innerHeight,top=viewport?.offsetTop||0;
   if(!Number.isFinite(height)||height<=0)return;
   let safeTop=top+8,bottom=top+height;
@@ -48,12 +52,16 @@
    const rect=nav.getBoundingClientRect();if(rect.height>0&&rect.bottom>top&&rect.top<bottom)bottom=Math.min(bottom,rect.top);
   }
   let rect=root.getBoundingClientRect();
-  // Reveal a short mobile viewport on open/resize only; polling never scrolls the page.
-  if((reveal||activating)&&bottom-Math.max(safeTop,rect.top)<260&&rect.top>safeTop+1){
+  // A focused editor can pan the thread behind sticky navigation. Reposition
+  // only on explicit open or resize, never on a background polling interval.
+  const tooShort=bottom-Math.max(safeTop,rect.top)<(active?260:360);
+  if((reveal||activating)&&(rect.top<safeTop-1||(tooShort&&rect.top>safeTop+1))){
    const next=Math.max(0,window.scrollY+rect.top-safeTop);
    if(Math.abs(next-window.scrollY)>1){window.scrollTo({top:next,left:window.scrollX,behavior:'instant'});rect=root.getBoundingClientRect();}
   }
-  root.style.setProperty('--platform-chat-height',Math.max(0,bottom-Math.max(safeTop,rect.top)-8)+'px');
+  const follow=nearBottom();
+  root.style.setProperty(active?'--platform-chat-height':'--platform-chat-desktop-height',Math.max(0,bottom-Math.max(safeTop,rect.top)-8)+'px');
+  const log=$('platformMessageLog');if(follow&&log)log.scrollTop=log.scrollHeight;
  }
  async function api(path,options={},snapshot=session){
   if(!current(snapshot))throw Error('stale');
@@ -79,6 +87,16 @@
  }
  function element(tag,className,text){const el=document.createElement(tag);if(className)el.className=className;if(text!==undefined)el.textContent=String(text);return el;}
  function button(text,action,className='cab-btn'){const el=element('button',className,text);el.type='button';el.addEventListener('click',action);return el;}
+ function avatar(name){
+  const initials=name.trim().split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]||'').join('').toUpperCase();
+  const el=element('span','platform-chat-avatar',initials);el.setAttribute('aria-hidden','true');return el;
+ }
+ function icon(path){
+  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),line=document.createElementNS(ns,'path');
+  svg.setAttribute('aria-hidden','true');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('width','22');svg.setAttribute('height','22');
+  line.setAttribute('d',path);line.setAttribute('fill','none');line.setAttribute('stroke','currentColor');line.setAttribute('stroke-width','1.8');
+  line.setAttribute('stroke-linejoin','round');line.setAttribute('stroke-linecap','round');svg.append(line);return svg;
+ }
  function messageError(error){return error?.message==='forbidden'?tr('Переписка недоступна. Проверьте вход в аккаунт.','მიმოწერა მიუწვდომელია. შეამოწმეთ ანგარიშში შესვლა.'):tr('Не удалось загрузить сообщения. Повторите попытку.','შეტყობინებები ვერ ჩაიტვირთა. სცადეთ ხელახლა.');}
  function date(value){const d=new Date(value);return Number.isFinite(d.getTime())?d.toLocaleString(typeof lang!=='undefined'&&lang==='ge'?'ka-GE':'ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';}
  function conversationValid(row,id){return !!row&&positive(row.id)&&(!id||Number(row.id)===id)&&typeof row.subject==='string'&&!!row.counterparty&&positive(row.counterparty.id)&&typeof row.counterparty.name==='string'&&typeof row.can_send==='boolean'&&Number.isSafeInteger(row.unread_count)&&row.unread_count>=0;}
@@ -88,18 +106,23 @@
   const index=conversations.findIndex(c=>c.id===row.id);if(index<0){conversations.unshift(row);total=Math.max(total,conversations.length);}else conversations[index]=row;
  }
  function renderList(){
-  const el=$('platformConversationList');if(!el||!current(session))return;el.replaceChildren();
+  const el=$('platformConversationList');if(!el||!current(session))return;
+  const focusId=el.contains(document.activeElement)&&document.activeElement.dataset.conversationId;
+  const oldScroll=el.scrollTop;el.replaceChildren();
   for(const row of conversations){
    const item=button('',()=>openId(row.id),'platform-conversation'+(thread?.conversation?.id===row.id?' active':''));item.dataset.conversationId=String(row.id);
-   item.append(element('strong','',row.counterparty.name),element('span','platform-conversation-route',row.subject));
+   item.setAttribute('aria-pressed',String(item.classList.contains('active')));
+   item.append(avatar(row.counterparty.name),element('strong','',row.counterparty.name),element('span','platform-conversation-route',row.subject));
    if(row.last_message)item.append(element('span','platform-conversation-preview',row.last_message.text));
    if(row.unread_count)item.append(element('span','cab-tab-badge',row.unread_count));
    el.append(item);
   }
   if(!conversations.length&&!listLoading&&!listError)el.append(element('p','platform-message-hint',tr('Переписки пока нет. Нажмите «Написать» в отклике или сделке.','მიმოწერა ჯერ არ არის. გამოხმაურებაში ან გარიგებაში დააჭირეთ „მიწერა“.')));
-  if(listLoading)el.append(element('p','platform-message-hint',tr('Загружаем…','იტვირთება…')));
+  if(listLoading&&(!conversations.length||listOffset))el.append(element('p','platform-message-hint',tr('Загружаем…','იტვირთება…')));
   if(listError){const error=element('p','platform-message-error',listError);error.setAttribute('role','alert');el.append(error,button(tr('Повторить','ხელახლა ცდა'),()=>loadList(listOffset)));}
   else if(conversations.length<total&&!listLoading)el.append(button(tr('Ещё переписки','მეტი მიმოწერა'),()=>loadList(conversations.length)));
+  el.scrollTop=oldScroll;
+  if(positive(focusId))el.querySelector('[data-conversation-id="'+focusId+'"]')?.focus({preventScroll:true});
  }
  function renderShell(){
   const root=$('platformMessages');if(!root||!current(session))return;
@@ -111,6 +134,7 @@
    root.append(list,pane);
   }
   const title=root.querySelector('aside h3');if(title)title.textContent=tr('Сообщения','შეტყობინებები');
+  $('platformMessageThread').setAttribute('aria-label',tr('Переписка','მიმოწერა'));
   renderList();renderThread();badge();
   if(thread?.layoutReveal){thread.layoutReveal=false;fitLayout(true);}else fitLayout();
  }
@@ -118,39 +142,60 @@
  function renderThread(){
   const pane=$('platformMessageThread');if(!pane||!current(session))return;
   const oldLog=$('platformMessageLog'),wasBottom=nearBottom(),oldTop=oldLog?.scrollTop||0;
-  const oldText=$('platformMessageText'),focused=document.activeElement===oldText,start=oldText?.selectionStart,end=oldText?.selectionEnd;
-  pane.replaceChildren();pane.removeAttribute('data-conversation-id');
+  // Keep the editor mounted during polling. Detaching a focused textarea closes
+  // software keyboards and interrupts composition even when focus is restored.
+  const editor=thread?.conversation?.can_send&&pane.dataset.conversationId===String(thread.conversation.id)
+   ?pane.querySelector('.platform-message-composer'):null;
+  if(editor){for(const child of Array.from(pane.children))if(child!==editor)child.remove();}
+  else pane.replaceChildren();
+  const append=(...nodes)=>editor?editor.before(...nodes):pane.append(...nodes);
+  pane.removeAttribute('data-conversation-id');
   if(!thread){pane.append(element('p','platform-message-hint',tr('Выберите переписку','აირჩიეთ მიმოწერა')));return;}
   const target=thread;
   const head=element('header','platform-message-heading');
-  head.append(button(tr('← Все сообщения','← ყველა შეტყობინება'),()=>{++threadSequence;thread=null;renderShell();visibilityChanged();},'cab-btn platform-message-back'));
+  const back=button('',()=>{++threadSequence;thread=null;renderShell();visibilityChanged();},'cab-btn platform-message-back');
+  back.title=tr('Все сообщения','ყველა შეტყობინება');back.setAttribute('aria-label',back.title);
+  back.append(icon('M20 12H4m7-7-7 7 7 7'));head.append(back);
   if(target.conversation){
    pane.dataset.conversationId=String(target.conversation.id);
-   head.append(element('strong','',target.conversation.counterparty.name),element('span','',target.conversation.subject));
+   const context=element('div','platform-chat-context');
+   context.append(element('strong','',target.conversation.counterparty.name),element('span','',target.conversation.subject));
+   head.append(avatar(target.conversation.counterparty.name),context);
   }
-  pane.append(head);
+  append(head);
   const status=element('div','platform-message-status');status.id='platformMessageStatus';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
-  status.textContent=target.loading?tr('Загружаем переписку…','მიმოწერა იტვირთება…'):target.success?tr('Сообщение отправлено','შეტყობინება გაგზავნილია'):'';pane.append(status);
-  if(target.error){const error=element('p','platform-message-error',target.error);error.setAttribute('role','alert');pane.append(error,button(tr('Повторить','ხელახლა ცდა'),()=>retryThread(target)));}
+  status.textContent=target.loading?tr('Загружаем переписку…','მიმოწერა იტვირთება…'):target.success?tr('Сообщение отправлено','შეტყობინება გაგზავნილია'):'';append(status);
+  if(target.error){const error=element('p','platform-message-error',target.error);error.setAttribute('role','alert');append(error,button(tr('Повторить','ხელახლა ცდა'),()=>retryThread(target)));}
   if(!target.conversation)return;
   const log=element('div','platform-message-log');log.id='platformMessageLog';log.setAttribute('role','log');log.setAttribute('aria-label',tr('Сообщения переписки','მიმოწერის შეტყობინებები'));
   if(target.hasMore){const older=button(target.historyPending?tr('Загружаем…','იტვირთება…'):tr('Предыдущие сообщения','წინა შეტყობინებები'),()=>loadHistory(target),'cab-btn platform-message-older');older.disabled=!!target.historyPending;log.append(older);}
   for(const row of target.messages){const article=element('article','platform-message'+(Number(row.sender_id)===session.id?' own':''));article.dataset.messageId=String(row.id);article.append(element('p','',row.text),element('time','',date(row.created_at)));log.append(article);}
   if(!target.messages.length&&!target.loading)log.append(element('p','platform-message-hint',tr('Уточните детали перевозки в этой переписке.','ამ მიმოწერაში დააზუსტეთ გადაზიდვის დეტალები.')));
-  pane.append(log);
-  log.scrollTop=target.scrollToBottom||wasBottom?log.scrollHeight:oldTop;target.scrollToBottom=false;
+  append(log);
   log.addEventListener('scroll',()=>{if(currentThread(session,target)&&nearBottom())markRead(target);});
-  if(!target.conversation.can_send){pane.append(element('p','platform-message-hint',target.conversation.can_send_reason==='participant_unavailable'?tr('Переписка доступна только для чтения: участник недоступен.','მიმოწერა მხოლოდ წასაკითხადაა: მონაწილე მიუწვდომელია.'):tr('Переписка доступна только для чтения: заявка больше недоступна.','მიმოწერა მხოლოდ წასაკითხადაა: განაცხადი აღარ არის ხელმისაწვდომი.')));return;}
+  if(!target.conversation.can_send)pane.append(element('p','platform-message-hint',target.conversation.can_send_reason==='participant_unavailable'?tr('Переписка доступна только для чтения: участник недоступен.','მიმოწერა მხოლოდ წასაკითხადაა: მონაწილე მიუწვდომელია.'):tr('Переписка доступна только для чтения: заявка больше недоступна.','მიმოწერა მხოლოდ წასაკითხადაა: განაცხადი აღარ არის ხელმისაწვდომი.')));
+  else renderComposer(pane,target,editor);
+  log.scrollTop=target.scrollToBottom||wasBottom?log.scrollHeight:oldTop;target.scrollToBottom=false;
+ }
+ function renderComposer(pane,target,editor){
+  const form=editor||createComposer(target),text=form.querySelector('textarea'),submit=form.querySelector('button');
+  if(!editor||target.success)text.value=target.draft;
+  text.setAttribute('aria-label',tr('Текст сообщения','შეტყობინების ტექსტი'));text.placeholder=tr('Напишите сообщение…','დაწერეთ შეტყობინება…');text.disabled=target.sending;
+  submit.title=target.sending?tr('Отправляем…','იგზავნება…'):tr('Отправить','გაგზავნა');submit.setAttribute('aria-label',submit.title);submit.disabled=target.sending;
+  form.querySelector('small').textContent=target.draft.length+'/3000';
+  if(!editor)pane.append(form);
+  const error=element('div','platform-message-error');error.id='platformMessageSendError';error.setAttribute('role','alert');
+  if(target.sendError){error.append(element('p','',target.sendError),button(tr('Повторить отправку','გაგზავნის გამეორება'),()=>send(target)));}pane.append(error);
+ }
+ function createComposer(target){
   const form=element('form','platform-message-composer');
-  const text=element('textarea');text.id='platformMessageText';text.maxLength=3000;text.rows=2;text.value=target.draft;text.setAttribute('aria-label',tr('Текст сообщения','შეტყობინების ტექსტი'));text.placeholder=tr('Уточните детали перевозки…','დააზუსტეთ გადაზიდვის დეტალები…');text.disabled=target.sending;
+  const text=element('textarea');text.id='platformMessageText';text.maxLength=3000;text.rows=1;
   text.addEventListener('input',()=>{if(!currentThread(session,target))return;target.draft=text.value;target.attempt=null;target.sendError='';target.success=false;const counter=$('platformMessageCount');if(counter)counter.textContent=text.value.length+'/3000';const error=$('platformMessageSendError');if(error)error.replaceChildren();});
   text.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();send(target);}});
   const controls=element('div','platform-message-controls'),counter=element('small','platform-message-hint',target.draft.length+'/3000');counter.id='platformMessageCount';
-  const submit=button(target.sending?tr('Отправляем…','იგზავნება…'):tr('Отправить','გაგზავნა'),()=>send(target),'cab-btn primary');submit.id='platformMessageSend';submit.disabled=target.sending;controls.append(counter,submit);form.append(text,controls);
-  form.addEventListener('submit',event=>{event.preventDefault();send(target);});pane.append(form);
-  const error=element('div','platform-message-error');error.id='platformMessageSendError';error.setAttribute('role','alert');
-  if(target.sendError){error.append(element('p','',target.sendError),button(tr('Повторить отправку','გაგზავნის გამეორება'),()=>send(target)));}pane.append(error);
-  if(focused&&!text.disabled){text.focus({preventScroll:true});text.setSelectionRange(start??text.value.length,end??text.value.length);}
+  const submit=button('',()=>send(target),'cab-btn primary');submit.id='platformMessageSend';
+  submit.append(icon('M21 3 3 10l7.8 3.2L14 21 21 3ZM11 13 21 3'));controls.append(counter,submit);form.append(text,controls);
+  form.addEventListener('submit',event=>{event.preventDefault();send(target);});return form;
  }
  async function loadList(offset=0){
   const snapshot=ensure();if(!snapshot||!visible()||listPending)return;
@@ -191,7 +236,7 @@
    if(!currentThread(snapshot,target))return;
    validatePage(data,id);target.conversation=data.conversation;target.messages=data.messages;target.hasMore=data.has_more;target.nextBefore=data.next_before_id;
    target.pollCursor=Number(target.messages.at(-1)?.id||0);target.caughtUp=true;
-   target.loading=false;mergeConversation(target.conversation);renderShell();markRead(target);visibilityChanged();loadList();
+   target.loading=false;target.layoutReveal=true;mergeConversation(target.conversation);renderShell();markRead(target);visibilityChanged();loadList();
   }catch(error){if(currentThread(snapshot,target)){target.loading=false;target.error=messageError(error);renderThread();}}
  }
  function validatePage(data,id){if(!conversationValid(data.conversation,id)||!Array.isArray(data.messages)||!data.messages.every(row=>messageValid(row,id))||typeof data.has_more!=='boolean'||(data.has_more&&!positive(data.next_before_id))||data.messages.some((row,index)=>index>0&&Number(row.id)<=Number(data.messages[index-1].id)))throw Error('invalid');}
@@ -269,7 +314,7 @@
   if(tabVisible()){renderShell();loadList();if(thread?.conversation){const target=thread;chatTimer=setInterval(()=>poll(target),7000);markRead(target);}}
  }
  function start(){const snapshot=ensure();refreshLanguage();if(!snapshot)return;visibilityChanged();loadList();}
- function show(){const snapshot=ensure();if(!snapshot)return;renderShell();visibilityChanged();}
+ function show(){const snapshot=ensure();if(!snapshot)return;if(thread)thread.layoutReveal=true;renderShell();visibilityChanged();}
  document.addEventListener('visibilitychange',()=>{visibilityChanged();if(visible()&&current(session)){loadList();poll();}});
  window.addEventListener('resize',()=>fitLayout(true));
  window.visualViewport?.addEventListener('resize',()=>fitLayout(true));

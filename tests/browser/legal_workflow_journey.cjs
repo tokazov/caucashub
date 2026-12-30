@@ -1,6 +1,7 @@
 /* CI-only: explicit legal acknowledgements and two-party order snapshots.
  * The only permitted host is a disposable marked fixture on literal loopback. */
 const siteHeader = require('./header_steps.cjs');
+const openCabinetTab = require('./cabinet_steps.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -50,7 +51,7 @@ async function section(page,mobile,name){
  await page.locator('#sec-'+name+'.active').waitFor({state:'visible'});
 }
 async function cabinet(page,mobile,tab){
- await section(page,mobile,'orders');await page.locator('.cab-tab[onclick*="switchCabTab(\''+tab+'\'"]').first().click();await page.locator('#cabTab-'+tab).waitFor({state:'visible'});
+ await section(page,mobile,'orders');await openCabinetTab(page,tab);await page.locator('#cabTab-'+tab).waitFor({state:'visible'});
 }
 async function login(page,person,locale){
  await page.goto(BASE+'/',{waitUntil:'domcontentloaded'});await siteHeader.language(page, locale);

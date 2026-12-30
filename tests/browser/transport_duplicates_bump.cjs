@@ -1,5 +1,6 @@
 /* Actual transport controls; disposable literal-loopback fixture only. */
 const siteHeader = require('./header_steps.cjs');
+const openCabinetTab = require('./cabinet_steps.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -27,7 +28,7 @@ async function account(label,suffix){
 }
 async function cabinet(page,mobile){
  await page.locator((mobile?'.bitem':'.nav-tab')+'[onclick*="showSection(\'orders\'"]').first().click();
- await page.locator('.cab-tab[onclick*="switchCabTab(\'my-transport\'"]').first().click();
+ await openCabinetTab(page,'my-transport');
  await page.locator('#cabTab-my-transport').waitFor({state:'visible'});
 }
 async function login(page,person,mobile){
