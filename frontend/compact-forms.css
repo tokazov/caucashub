@@ -1,0 +1,198 @@
+/* Small, scrollable marketplace sheets. Keep address suggestions, errors and
+   the native date picker in the same dialog as their original inputs. */
+:is(#postOverlay,#postTransportOverlay,#postTruckOverlay,#transportRequestOverlay,#transportDetailsOverlay,#roleIntentOverlay,#authOverlay,#settingsOverlay,#cargoOverlay) {
+  --cf-pad:22px;
+  --cf-border:#d7dfeb;
+  --cf-ink:#1b1e34;
+  --cf-green:#11805b;
+  --cf-field:42px;
+  --cf-width:512px;
+  background:rgba(20,27,50,.42) !important;
+  backdrop-filter:blur(4px);
+  align-items:center !important;
+}
+#authOverlay,#transportRequestOverlay,#roleIntentOverlay {--cf-width:448px}
+#authOverlay:has(#regStep2[style*="block"]) {--cf-width:512px}
+.overlay:where(#postOverlay,#postTransportOverlay,#postTruckOverlay,#transportRequestOverlay,#transportDetailsOverlay,#roleIntentOverlay,#authOverlay,#settingsOverlay,#cargoOverlay) > [role=dialog] {
+  padding:0 var(--cf-pad) 18px !important;
+  border-radius:20px !important;
+  width:100%;
+  max-width:var(--cf-width) !important;
+  max-height:calc(100vh - 36px) !important;
+  max-height:min(92dvh,calc(100dvh - 32px)) !important;
+  scroll-padding-block:24px 92px;
+  background:#fff;
+  box-shadow:0 14px 55px #15213929;
+  color:var(--cf-ink);
+  overscroll-behavior:contain;
+  overflow-wrap:anywhere;
+  color-scheme:light;
+  align-self:auto;
+}
+:is(#postOverlay,#postTransportOverlay,#transportRequestOverlay,#settingsOverlay,#cargoOverlay) > [role=dialog] {
+  padding-bottom:0 !important;
+}
+:is(#postOverlay,#postTransportOverlay,#transportDetailsOverlay,#transportRequestOverlay,#roleIntentOverlay,#authOverlay,#settingsOverlay,#cargoOverlay) .close-btn {
+  width:38px; height:38px; right:16px; top:13px; background:#f1f4f8; color:#27334d;
+}
+.cf-close-label {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+:is(#postOverlay,#postTransportOverlay,#transportDetailsOverlay,#transportRequestOverlay,#roleIntentOverlay,#settingsOverlay,#cargoOverlay) .modal-title {
+  display:flex; align-items:center; min-height:65px;
+  margin:0 calc(-1 * var(--cf-pad)) 18px;
+  padding:14px 64px 14px var(--cf-pad);
+  border-bottom:1px solid #e4e9f1;
+  font-size:19px; font-weight:750; line-height:1.27;
+}
+:is(#transportRequestOverlay,#roleIntentOverlay,#settingsOverlay,#cargoOverlay) .modal-sub {
+  margin:-5px 0 14px; font-size:13px; color:#52617b; line-height:1.45;
+}
+:is(#postOverlay,#postTransportOverlay,#settingsOverlay) .modal-sub {display:none}
+:is(#postOverlay,#postTransportOverlay,#postTruckOverlay,#transportRequestOverlay,#authOverlay,#settingsOverlay) .form-group {
+  margin:0 0 12px; min-width:0;
+}
+:is(#postOverlay,#postTransportOverlay,#postTruckOverlay,#transportRequestOverlay,#authOverlay,#settingsOverlay) .form-group > label {
+  font-size:13px; font-weight:600; color:#46516a; text-transform:none; letter-spacing:normal; line-height:1.3; margin-bottom:5px;
+}
+:is(#postOverlay,#postTransportOverlay,#postTruckOverlay,#transportRequestOverlay,#authOverlay,#settingsOverlay) .form-row {
+  grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:end;
+}
+:is(#postOverlay,#postTransportOverlay,#postTruckOverlay,#transportRequestOverlay,#authOverlay,#settingsOverlay) :is(.form-input,.form-select,.addr-input) {
+  display:block; width:100%; min-width:0; min-height:var(--cf-field);
+  padding:8px 10px; font:inherit; font-size:14px; font-weight:450;
+  line-height:1.3; border:1px solid var(--cf-border); border-radius:10px; color:var(--cf-ink); background:#fff;
+  text-overflow:ellipsis;
+}
+:is(#postOverlay,#postTransportOverlay,#postTruckOverlay,#transportRequestOverlay,#authOverlay,#settingsOverlay) :is(.form-input,.form-select,.addr-input):focus {
+  border-color:var(--cf-green); box-shadow:0 0 0 3px #11805b18;
+}
+:is(#postOverlay,#postTransportOverlay) input[type=date] {padding-inline:7px;font-size:14px;font-variant-numeric:tabular-nums}
+:is(#postOverlay,#postTransportOverlay) input[type=date]::-webkit-date-and-time-value {text-align:left}
+:is(#postOverlay,#postTransportOverlay) input[type=date]::-webkit-calendar-picker-indicator {margin:0;padding:0;opacity:.7;cursor:pointer}
+#postOverlay label.cf-until {margin:0;color:#55627a;font-size:12px}
+:is(#postOverlay,#postTransportOverlay,#transportRequestOverlay) .form-group > div[style*="font-size:11px"] {
+  color:#586782 !important; line-height:1.4; font-size:12px !important; margin-top:5px !important;
+}
+#transportRequestOverlay #trWeightUnit {width:82px}
+.cf-urgent label {min-height:32px;width:fit-content}
+.form-row .cf-urgent {margin-bottom:12px}
+.form-row .cf-urgent label {min-height:var(--cf-field)}
+.cf-urgent input {width:18px;height:18px;accent-color:var(--cf-green);flex:none}
+.cf-route {
+  background:#f8fafd; border:1px solid var(--cf-border); border-radius:12px;
+  margin-bottom:13px; padding-inline:10px 4px;
+}
+:is(#postOverlay,#postTransportOverlay) .cf-route .form-group {
+  display:grid; grid-template-columns:18px 62px minmax(0,1fr); gap:5px; margin:0; position:relative; align-items:baseline;
+}
+:is(#postOverlay,#postTransportOverlay) .cf-route .form-group::before {
+  content:""; align-self:start; margin:17px auto 0; display:block; width:11px; height:11px;
+  border-radius:50%; border:2px solid #263349; background:#fff; box-sizing:border-box;
+}
+:is(#postOverlay,#postTransportOverlay) .cf-route .form-group + .form-group::before {border-color:#d58a00}
+.cf-route .form-group:first-child::after {
+  position:absolute; left:8px; top:32px; bottom:-13px;
+  content:""; border-left:2px dotted #b3bdd0;
+}
+.cf-route .form-group + .form-group {border-top:1px solid #e0e5ee}
+:is(#postOverlay,#postTransportOverlay) .cf-route .addr-wrap {min-width:0}
+:is(#postOverlay,#postTransportOverlay) .cf-route input {
+  padding:0 44px 0 3px; min-height:46px; border:0; background:transparent; box-shadow:none;
+}
+.cf-route .form-group:focus-within {box-shadow:inset 0 -2px var(--cf-green)}
+.cf-route .address-map-button {top:4px;right:1px;min-height:38px;background:#eef2f8}
+.cf-route .addr-coords {margin:0 0 5px;color:#167655}
+.cf-route .addr-drop {left:-86px;z-index:602;max-height:min(240px,39dvh)}
+/* A fixed row inside the scroller keeps validation next to the submit action. */
+.cf-actions,#respondActions {
+  position:sticky; bottom:0; z-index:3; padding:14px var(--cf-pad);
+  border-top:1px solid #e2e7f0; background:#fff;
+  margin:16px calc(-1 * var(--cf-pad)) 0;
+}
+.cf-actions {display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px}
+.cf-actions [role=alert] {grid-column:1 / -1;color:#ac263d !important;line-height:1.4}
+.cf-actions :is(.btn-primary,.btn-secondary),#authOverlay .btn-primary,#postTruckOverlay .btn-primary,
+#respondActions #btnRespond,#transportDetailsActions [data-marketplace-action=request-transport] {
+  margin:0 !important; min-height:44px; padding:10px 15px !important;
+  border-radius:10px; font-size:14px !important; line-height:1.35; font-weight:700; white-space:normal !important;
+}
+.cf-actions .btn-primary,#authOverlay .btn-primary,#postTruckOverlay .btn-primary,
+#respondActions #btnRespond,#transportDetailsActions [data-marketplace-action=request-transport] {
+  color:white !important; background:var(--cf-green) !important; border:none;
+}
+.cf-actions .btn-secondary {border:1px solid var(--cf-border); background:white; color:var(--cf-ink)}
+.cf-actions .btn-primary:disabled,#authOverlay .btn-primary:disabled,#respondActions #btnRespond:disabled {opacity:.7;cursor:default}
+.cf-actions .btn-primary:hover:not(:disabled),#authOverlay .btn-primary:hover:not(:disabled),#respondActions #btnRespond:hover:not(:disabled) {background:#0c6c4b !important}
+.cf-actions .btn-secondary:hover {background:#f4f6fb}
+#authTitle {margin:12px 42px 18px 0 !important}
+#authTitle .tab-auth {min-width:0;min-height:40px;padding-inline:4px}
+#authTitle .tab-auth:not(.active) {color:#56637a}
+#authOverlay .reg-type-btn {padding:12px;gap:10px;border-width:1px;border-radius:12px;border-color:var(--cf-border)}
+#authOverlay .reg-type-btn:hover {border-color:#ebbc51}
+#authOverlay label[for=regAgree] {color:#4e5e79 !important}
+#authOverlay #regStep2 > .btn-primary {position:sticky;bottom:0;z-index:2;box-shadow:0 12px white}
+#settingsOverlay .form-row:has(#sPhone) {grid-template-columns:1fr;gap:0}
+#settingsOverlay #tgLinkedBlock {flex-wrap:wrap}
+#settingsOverlay #tgLinkedBlock > div {flex:1;min-width:130px}
+#settingsOverlay #sPhone + button {min-height:40px}
+#settingsOverlay details {border:1px solid var(--cf-border); border-radius:10px; padding:0 12px}
+#settingsOverlay details>summary {font-size:14px;font-weight:650;cursor:pointer;padding:13px 0}
+#settingsOverlay details[open] {padding-bottom:12px}
+.cf-danger {margin-top:12px}
+.cf-danger>button {min-height:36px}
+#cargoOverlay .handle,#mSub:empty {display:none}
+#cargoOverlay #mGrid {grid-template-columns:repeat(2,minmax(0,1fr)) !important}
+#mGrid > div > div:first-child {color:#63718b !important; text-transform:none !important;font-size:12px !important;letter-spacing:normal !important}
+#mGrid > div:nth-child(3) > div:nth-child(2) {color:#0e8055 !important}
+#mPrice {font-size:23px !important}
+#respondActions > div,#respondActions button {min-width:0;white-space:normal !important}
+#respondActions #respondPrice {border:1px solid var(--cf-border) !important;min-height:44px}
+#transportDetailsBody .transport-detail-fields {margin:0 0 14px}
+#transportDetailsBody .transport-detail-field {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.65fr);gap:10px;align-items:baseline;margin:0;padding:9px 0;border-bottom:1px solid #e8edf5}
+#transportDetailsBody .transport-detail-field dt {font-size:13px;margin:0;color:#55647d}
+#transportDetailsBody .transport-detail-field dd {font-weight:600}
+#transportDetailsBody .transport-detail-field:first-child {display:block;background:#f4f7fb;border:0;padding:12px;border-radius:10px;margin-bottom:5px}
+#transportDetailsBody .transport-detail-field:first-child dd {font-size:17px;font-weight:700}
+#transportDetailsActions .marketplace-action {min-height:44px;flex:auto;border-radius:10px}
+#transportDetailsActions .marketplace-task-choices {width:100%}
+#transportDetailsActions .marketplace-task-choices .marketplace-action {flex:1; min-width:min(145px,100%)}
+@media(max-width:540px) {
+  :is(#postOverlay,#postTransportOverlay,#postTruckOverlay,#transportRequestOverlay,#transportDetailsOverlay,#roleIntentOverlay,#authOverlay,#settingsOverlay,#cargoOverlay) {
+    --cf-pad:16px; align-items:flex-end !important;
+  }
+  .overlay:where(#postOverlay,#postTransportOverlay,#postTruckOverlay,#transportRequestOverlay,#transportDetailsOverlay,#roleIntentOverlay,#authOverlay,#settingsOverlay,#cargoOverlay) > [role=dialog] {
+    max-height:94vh !important; max-height:min(94dvh,calc(100dvh - env(safe-area-inset-top,0px))) !important;
+    max-width:100% !important; border-radius:20px 20px 0 0 !important;
+    padding-bottom:max(16px,env(safe-area-inset-bottom)) !important;
+  }
+  :is(#postOverlay,#postTransportOverlay,#transportRequestOverlay,#settingsOverlay,#cargoOverlay) > [role=dialog] {
+    padding-bottom:0 !important;
+  }
+  .cf-actions,#respondActions {padding-bottom:max(14px,env(safe-area-inset-bottom))}
+  :is(#postOverlay,#postTransportOverlay,#postTruckOverlay,#transportRequestOverlay,#authOverlay,#settingsOverlay) :is(.form-input,.form-select,.addr-input) {
+    font-size:16px; padding-inline:8px;
+  }
+  :is(#postOverlay,#postTransportOverlay) input[type=date] {font-size:14px;padding-inline:5px;letter-spacing:-.2px}
+  :is(#postOverlay,#postTransportOverlay,#authOverlay,#settingsOverlay) .form-row {gap:8px}
+  #authOverlay .form-row:has(#regPhone) {grid-template-columns:minmax(0,1fr);gap:0}
+  #respondActions div:has(> #btnRespond:not(:disabled)) {flex-direction:column;align-items:stretch !important}
+  #respondActions #respondPrice {font-size:16px !important}
+  #respondActions #btnRespond:disabled {font-size:13px !important;padding-inline:8px !important}
+}
+@media(max-width:359px) {
+  :is(#postOverlay,#postTransportOverlay,#authOverlay,#settingsOverlay,#transportRequestOverlay) {--cf-pad:12px}
+  .cf-actions :is(.btn-primary,.btn-secondary) {font-size:13px !important;padding-inline:9px !important}
+  :is(#postOverlay,#postTransportOverlay) input[type=date] {font-size:13px;padding-inline:4px}
+  .cf-route {padding-left:5px}
+  :is(#postOverlay,#postTransportOverlay) .cf-route .form-group {grid-template-columns:17px 51px minmax(0,1fr);gap:4px}
+  .cf-route .addr-drop {left:-75px}
+}
+@media(max-height:500px) {
+  .cf-actions,#respondActions,#authOverlay #regStep2 > .btn-primary {position:static}
+}
+
+/* Reserve the locality line while reverse lookup is pending. The picker footer
+   has a 6px gap and the locality has a 3px top margin. Let long addresses wrap. */
+@media (min-height:640px) {
+  #locationPickerContext {line-height:16px}
+  #locationPickerAddress:has(+ #locationPickerContext[hidden]) {margin-bottom:calc(16px + 3px + 6px)}
+}

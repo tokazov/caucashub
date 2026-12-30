@@ -45,7 +45,7 @@ function harness(t,role='carrier',locale='ru'){
  w.eval(slice('var _roleIntent=null;','function doRespond('));
  const todayStart=api.indexOf('function loadingDayToday(');w.eval(api.slice(todayStart,api.indexOf('\n}',todayStart)+2));
  for(const name of ['applyCarrierProfileDefaults','closeModal','resetCabinetState','showUserState','doLogout','showSection','openPostLoad','doPostLoad','doRegister','doLogin',
-  'selectRegType','backToStep1','publicRatingLabel','transportAvailabilityLabel','publicListingEmpty','_cancelTransportRender','renderTransportOffers'])w.eval(fn(name));
+  'selectRegType','backToStep1','publicRatingLabel','transportAvailabilityLabel','publicListingEmpty','_cancelTransportRender','listingOrder','listingBody','renderTransportOffers'])w.eval(fn(name));
  w.eval(slice('// Открыть модалку отклика на транспортное предложение','// Форма размещения транспортного предложения'));
  const show=w.showSection;w.showSection=(name,el)=>{calls.sections.push(name);return show(name,el);};
  w.respond=async(url,options={})=>reply(url.endsWith('/api/users/me')?{id:w.user?.userId,role:w.user?.role,company_name:w.user?.name}:{ok:true,request:{id:31}},options.method==='POST'?201:200);

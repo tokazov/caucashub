@@ -586,12 +586,6 @@
     counter.observe(byId('fcount'),{childList:true});
     loadCount();
     restore.push(() => counter.disconnect());
-    // Keep statistics, but below both result lists instead of splitting the search.
-    const stats = byId('statsBar').parentElement;
-    const anchor = document.createComment('stats');
-    stats.before(anchor);
-    byId('sec-trucks').after(stats);
-    restore.push(() => anchor.replaceWith(stats));
     on(byId('marketplaceTaskBar'),'click',event => {
       const action = event.target.closest('[data-marketplace-action]')?.dataset.marketplaceAction;
       if (action === 'find-load') panels[0].expand();

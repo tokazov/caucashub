@@ -110,9 +110,6 @@
     const bar=$('.market-nav'),nav=$('.nav-tabs');
     moveBefore(nav,$('.header .hright'));
     moveBefore(id('marketplaceTaskBar'),bar);
-    // Both layouts put activity under the lists. The mobile script temporarily
-    // moves it and restores this same position on returning to desktop.
-    id('sec-trucks').after(id('statsBar').parentElement);
     const title=append(bar,el('h1','dm-title'));
     const tabs=Array.from(nav.querySelectorAll('.nav-tab')).map(button=>{
       const section=button.getAttribute('aria-controls').slice(4);
@@ -210,6 +207,12 @@
     const load=build(false),truck=build(true);
     update=()=>{
       if(!media.matches)return;
+      const counter=id('fcount');
+      const n=/^(\d+) груз(?:ов|а)?$/.exec(counter.textContent);
+      if(n&&lang==='ru'){
+        const word={one:'груз',few:'груза'}[new Intl.PluralRules('ru').select(+n[1])]||'грузов';
+        if(counter.textContent!==n[1]+' '+word)counter.textContent=n[1]+' '+word;
+      }
       title.textContent=id('sec-trucks').classList.contains('active')?tr('Транспорт для груза','ტრანსპორტი ტვირთისთვის'):tr('Грузы для перевозки','ტვირთები გადასაზიდად');
       const labels={loads:tr('Грузы','ტვირთები'),trucks:tr('Транспорт','ტრანსპორტი'),rates:tr('Ставки','ტარიფები'),orders:tr('Кабинет','კაბინეტი')};
       for(const {label,section} of tabs)label.textContent=labels[section];

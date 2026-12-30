@@ -539,8 +539,16 @@ window.openRouteMap = function(){ if(typeof openRouteMap_==='function') openRout
 
 // ── Public counters: unknown is not zero; never fabricate a successful snapshot. ──
 (function loadStatsCounters(){
+  var lastSnapshot, receivedAt;
+  if(typeof MutationObserver!=='undefined' && document.documentElement){
+    new MutationObserver(function(){
+      if(lastSnapshot)applyCounters(lastSnapshot);
+      else unavailable();
+    }).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  }
   var ids=['statTrucks','statCompanies','statLoads','statUsers','statOnlineUsers'];
   function unavailable(){
+    lastSnapshot=null;
     ids.forEach(function(id){var el=document.getElementById(id);if(el)el.textContent='—';});
     var status=document.getElementById('statsDataStatus');
     if(status)status.textContent=typeof lang!=='undefined'&&lang==='ge'?'მონაცემები დროებით მიუწვდომელია':'Данные временно недоступны';
@@ -550,6 +558,8 @@ window.openRouteMap = function(){ if(typeof openRouteMap_==='function') openRout
   }
   function applyCounters(d){
     if(!d||typeof d!=='object'||Array.isArray(d))throw new Error('Invalid counters response');
+    if(lastSnapshot!==d)receivedAt=new Date();
+    lastSnapshot=d;
     [['statTrucks','online_trucks'],['statCompanies','registered_profiles'],['statLoads','active_loads'],['statUsers','total_users'],['statOnlineUsers','online_users']].forEach(function(pair){
       var el=document.getElementById(pair[0]);if(el)el.textContent=counter(d[pair[1]]);
     });
@@ -558,7 +568,7 @@ window.openRouteMap = function(){ if(typeof openRouteMap_==='function') openRout
       var ge=typeof lang!=='undefined'&&lang==='ge';
       var snapshot=d.as_of?new Date(d.as_of):null;
       var hasSnapshot=snapshot&&Number.isFinite(snapshot.getTime());
-      var received=new Intl.DateTimeFormat(ge?'ka-GE':'ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Tbilisi'}).format(hasSnapshot?snapshot:new Date());
+      var received=new Intl.DateTimeFormat(ge?'ka-GE':'ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Tbilisi'}).format(hasSnapshot?snapshot:receivedAt);
       status.textContent=(hasSnapshot?(ge?'API · მონაცემები ':'API · данные на '):(ge?'API · მიღებულია ':'API · получено '))+received;
       status.title=ge?'რეგისტრირებული პროფილები და განცხადებები — არა გადამოწმებული იურიდიული პირების რაოდენობა':'Зарегистрированные профили и объявления; это не число проверенных юридических лиц';
     }
