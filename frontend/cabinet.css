@@ -113,10 +113,6 @@ body:has(#cabSheet[open]){overflow:hidden}
 .cc-scroll [data-transport-bump-feedback]{max-width:none!important;text-align:left!important}
 .cc-mobile-menu .cc-group:first-child{border-top:0;padding-top:0}
 body:has(#sec-orders.active .cab-ready) #statsBar{display:none!important}
-/* Keep the floating assistant clear of listing controls at laptop widths. */
-@media(max-width:1560px){
- body:has(#sec-orders.active #cabinetPanel.cab-ready[style*="block"]) .ai-fab{display:none!important}
-}
 @media(max-width:1280px){
  #cabinetPanel.cab-ready{width:95%;grid-template-columns:211px minmax(0,1fr);gap:16px}
  .cab-side{padding-inline:10px}.cc-link{padding-inline:7px;font-size:14px;gap:8px}
@@ -149,7 +145,7 @@ body:has(#sec-orders.active .cab-ready) #statsBar{display:none!important}
  #cabinetPanel.cab-ready[style*="block"]{display:block!important}
  #cabinetPanel.cab-ready{width:100%;margin:0;padding:0 12px calc(102px + env(safe-area-inset-bottom))}
  .cab-side,body:has(#sec-orders.active) .market-nav,
- body:has(#sec-orders.active) .ai-fab,body.platform-chat-mobile-active .cc-tools{display:none!important}
+ body.platform-chat-mobile-active .cc-tools{display:none!important}
  .cc-tools{padding:13px 3px 14px}
  .cc-heading{min-height:38px;margin:0 0 11px;gap:7px}
  .cc-heading h1{font-size:20px;flex:1;min-width:0;letter-spacing:-.45px}

@@ -7888,7 +7888,7 @@ function updateTransportWeightUnit(){
   const factor=document.getElementById('trWeightUnit')?.value==='t'?1000:1;
   if(_currentTransportMaxKg){input.max=String(_currentTransportMaxKg/factor);input.placeholder=input.max;}else input.removeAttribute('max');
 }
-window.openTransportRequest = function(offerId) {
+window.openTransportRequest = function(offerId, publicOffer) {
   if(_transportRequestSubmitting) return;
   var tk = typeof getToken === 'function' ? getToken() : null;
   if(!tk) { openAuth('register'); return; }
@@ -7897,7 +7897,7 @@ window.openTransportRequest = function(offerId) {
   _transportRequestEpoch++;
   _currentTransportOfferId = offerId;
   // Найти оффер в массиве и запомнить максимальный вес
-  var offer = (_transportOffers || []).find(function(o){ return o.id === offerId; });
+  var offer = publicOffer && Number(publicOffer.id) === offerId ? publicOffer : (_transportOffers || []).find(function(o){ return o.id === offerId; });
   _currentTransportMaxKg = offer && offer.capacity_kg ? offer.capacity_kg : null;
   for(const id of ['trDesc','trMsg']){const input=document.getElementById(id);if(input)input.value='';}
   const unit=document.getElementById('trWeightUnit');if(unit)unit.value='kg';

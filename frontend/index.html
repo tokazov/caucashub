@@ -191,11 +191,13 @@ window.loadYmapsLazy = function(cb, onError) {
 <link rel="stylesheet" href="styles.css?v=20261230-mobile-header">
 <link rel="stylesheet" href="mobile-search.css?v=20261230-mobile-search" media="(max-width: 768px)">
 <link rel="stylesheet" href="desktop-market.css?v=20261230-cab" media="(min-width: 769px)">
-<link rel="stylesheet" href="cabinet.css?v=20261230-cab">
+<link rel="stylesheet" href="cabinet.css?v=20261230-rates">
 <link rel="stylesheet" href="cabinet-chat.css?v=20261230-cab">
 <link rel="stylesheet" href="listing-cards.css?v=20261230-cards">
 <link rel="stylesheet" href="compact-forms.css?v=20261230-cards">
-<link rel="stylesheet" href="market-footer.css?v=20261230-cards">
+<link rel="stylesheet" href="market-footer.css?v=20261230-rates">
+<link rel="stylesheet" href="rates.css?v=20261230-rates">
+<link rel="stylesheet" href="mari-float.css?v=20261230-rates">
 </head>
 <body data-document="application">
 
@@ -611,16 +613,13 @@ window.loadYmapsLazy = function(cb, onError) {
 
 <!-- ═══ SECTION: RATES ═══ -->
 <div class="section" id="sec-rates">
-  <div style="padding:16px;background:#fff;border-bottom:1px solid #eee">
-    <div style="font-size:13px;color:#888;margin-bottom:4px"><span data-i18n="rates_subtitle">Ставки публикуются только с источником и датой обновления</span></div>
+  <div id="rateView" class="rateHome">
+    <p data-i18n="rates_unavailable">Проверенных данных о ставках и объёмах пока нет. Запросите предложения по своему маршруту.</p>
   </div>
-  <table class="rates-table">
-    <thead><tr><th data-i18n="th_route2">МАРШРУТ</th><th data-i18n="th_tent_rate">ТЕНТ $/км</th><th data-i18n="th_ref_rate">РЕФРИЖ $/км</th><th data-i18n="th_trend">ТРЕНД</th><th data-i18n="th_volume">ОБЪЁМ/НЕД</th></tr></thead>
-    <tbody><tr><td colspan="5" style="text-align:center;padding:28px 16px" data-i18n="rates_unavailable">Проверенных данных о ставках и объёмах пока нет. Запросите предложения по своему маршруту.</td></tr></tbody>
-  </table>
   <!-- Блок 4: реклама под таблицей ставок -->
   <div id="adSlotRates" style="padding:0 16px 12px"></div>
 </div>
+<dialog id="ratesDialog" aria-labelledby="ratesDialogTitle"></dialog>
 
 <!-- ═══ SECTION: ORDERS ═══ -->
 <div class="section" id="sec-orders">
@@ -1727,10 +1726,6 @@ window.loadYmapsLazy = function(cb, onError) {
       </div>
     </section>
     <div class="mf-tools">
-      <button type="button" class="ai-fab" onclick="toggleAI()" title="Твой AI Диспетчер" aria-label="Твой AI Диспетчер" style="font-size:0">
-        <img src="mari-avatar-v2.webp" alt="Mari" width="56" height="56" style="border-radius:50%;object-fit:cover;object-position:center top">
-        <div class="ai-badge"></div>
-      </button>
       <a href="https://t.me/caucashub_bot" rel="noopener noreferrer" target="_blank" class="mf-support">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 15v-3a9 9 0 0 1 18 0v4a4 4 0 0 1-4 4h-4"/><rect x="3" y="11" width="5" height="7" rx="2"/><rect x="16" y="11" width="5" height="7" rx="2"/></svg>
         <span data-i18n="footer_support">Поддержка</span>
@@ -1757,6 +1752,11 @@ window.loadYmapsLazy = function(cb, onError) {
     </div>
   </div>
 </footer>
+<button type="button" class="ai-fab" onclick="toggleAI()" title="Твой AI Диспетчер" aria-label="Твой AI Диспетчер" style="font-size:0">
+  <img src="mari-avatar-v2.webp" alt="Mari" width="56" height="56" style="border-radius:50%;object-fit:cover;object-position:center top">
+  <div class="ai-badge"></div>
+</button>
+
 
 <!-- ═══ MODAL: DEMO NOTICE (ADR-012) ═══ -->
 <div class="overlay" id="demoNoticeOverlay" onclick="closeOverlay('demoNoticeOverlay',event)" style="z-index:9999">
@@ -1777,13 +1777,13 @@ window.loadYmapsLazy = function(cb, onError) {
 <script src="route-distance.js?v=20261030-road-distance"></script>
 <script src="location-presentation.js?v=20261030-address-language"></script>
 <script src="public-profile.js?v=20261030-public-profile"></script>
-<script src="main.js?v=20261230-cards"></script>
+<script src="main.js?v=20261230-rates"></script>
 <script src="mobile-search.js?v=20261230-cards"></script>
-<script src="marketplace-intent.js?v=20261206-driver-journey"></script>
+<script src="marketplace-intent.js?v=20261230-rates"></script>
 <script src="legal-workflow.js?v=20261207-legal-workflow"></script>
 <script src="messages.js?v=20261230-cab"></script>
 <script src="locations.js?v=20261030-address-language"></script>
-<script src="ai-dispatcher.js?v=20261230-cards"></script>
+<script src="ai-dispatcher.js?v=20261230-rates"></script>
 
 <!-- ═══ PWA: баннер установки ═══ -->
 <div id="pwaInstallBanner" style="display:none;position:fixed;bottom:0;left:0;right:0;z-index:9990;background:#1a1a2e;color:#fff;padding:14px 16px;box-shadow:0 -4px 20px rgba(0,0,0,.3);align-items:center;gap:12px;animation:slideUp .3s ease">
@@ -2215,8 +2215,10 @@ window.loadYmapsLazy = function(cb, onError) {
  <p id="documentRequisitesMessage"></p><p id="documentRequisitesCounterparty" hidden></p>
  <button type="button" id="documentRequisitesOwn" onclick="openOwnDocumentRequisites()"><span id="documentRequisitesOwnLabel">Заполнить мои реквизиты</span></button>
 </aside>
+<script src="rates-data.js?v=20261230-rates"></script>
+<script src="rates.js?v=20261230-rates"></script>
 <script src="desktop-market.js?v=20261230-cards"></script>
 <script src="cabinet.js?v=20261230-cab"></script>
-<script src="market-footer.js?v=20261230-cards"></script>
+<script src="market-footer.js?v=20261230-rates"></script>
 </body>
 </html>

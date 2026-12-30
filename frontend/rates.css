@@ -1,0 +1,252 @@
+/* The existing navigation owns the scope switch and the active tab. */
+.rNavTitle,.rNavPost{display:none}
+#sec-rates{width:var(--dm-width,min(92%,1216px));margin-inline:auto}
+#rateView .headline{display:none}
+@media(min-width:769px){
+ .dm-ready body:has(#sec-rates.active) .rNavTitle{display:block;order:-1;font-size:clamp(21px,2vw,28px);line-height:1.2;letter-spacing:-.6px;margin:0}
+ .dm-ready body:has(#sec-rates.active) .rNavPost{display:inline-flex;align-items:center;gap:6px;margin-left:auto;background:#13805a;color:white;font:inherit;font-size:14px;font-weight:650;border:none;border-radius:11px;min-height:44px;padding:0 16px;cursor:pointer}
+ .dm-ready body:has(#sec-rates.active) .rNavPost:hover{background:#0b6f4d}
+ .dm-ready body:has(#sec-rates.active) .market-nav{height:auto;flex-wrap:wrap}
+}
+@media(min-width:769px) and (max-width:1020px){
+ .dm-ready body:has(#sec-rates.active) .rNavTitle{width:100%;font-size:21px}
+}
+@media(max-width:768px){
+ #sec-rates{width:100%;padding-inline:12px}
+ #rateView .headline{display:flex;padding-inline:4px}
+ #rateView h1{font-size:19px;letter-spacing:-.45px;line-height:1.18}
+}
+body:has(#ratesDialog[open]){overflow:hidden}
+#ratesDialog{margin:auto;padding:0;border:0;border-radius:20px;overflow:hidden;width:min(448px,94%);max-width:none;box-shadow:0 16px 68px #0b163831;max-height:none}
+#ratesDialog::backdrop{background:#0b102950;backdrop-filter:blur(3px)}
+#ratesDialog,#rateView{--ink:#191b31;--muted:#5b677c;--line:#dee4ed;--gold:#ffcb55;--green:#13805a;color:var(--ink);font-size:15px;line-height:1.35;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+:where(#rateView,#ratesDialog) :is(h1,h2,h3,p){margin:0}
+:where(#rateView,#ratesDialog) button{font:inherit;font-weight:600;line-height:1.35;color:inherit;min-width:0;cursor:pointer;border:0;background:none;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+:where(#rateView,#ratesDialog) button:focus-visible{outline:2px solid #bd7711;outline-offset:2px}
+:where(#rateView,#ratesDialog) svg{flex-shrink:0}
+:where(#rateView,#ratesDialog) .green,:where(#rateView,#ratesDialog) .gold,:where(#rateView,#ratesDialog) .outline{min-height:44px;border-radius:11px;font-weight:650;font-size:14px;padding:0 16px;line-height:1.2}
+:where(#rateView,#ratesDialog) .gold{background:var(--gold);color:var(--ink)}:where(#rateView,#ratesDialog) .gold:hover{background:#ffc33f;color:#181929}
+:where(#rateView,#ratesDialog) .green{background:var(--green);color:white}:where(#rateView,#ratesDialog) .green:hover{background:#0b6f4d}
+:where(#rateView,#ratesDialog) .outline{background:white;border:1px solid #d6ddea}:where(#rateView,#ratesDialog) .outline:hover{background:#f7f9fc}
+:where(#rateView,#ratesDialog) .reverse{position:absolute;z-index:2;border-radius:50%;background:white;border:1px solid #dce3ef;width:32px;height:32px;left:50%;top:50%;transform:translate(-50%,-50%);box-shadow:0 2px 4px #1529440e}
+:where(#rateView,#ratesDialog) .reverse:hover{border-color:#df9d27}
+:where(#rateView,#ratesDialog) .sheet{max-height:min(94dvh,900px);display:flex;flex-direction:column;overflow:hidden}
+:where(#rateView,#ratesDialog) .dhead,:where(#rateView,#ratesDialog) .dfoot{padding:16px 24px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+:where(#rateView,#ratesDialog) .dhead{border-bottom:1px solid var(--line)}:where(#rateView,#ratesDialog) .dhead h2{outline:0;font-size:20px;letter-spacing:-.5px;line-height:1.25}
+:where(#rateView,#ratesDialog) .x{height:35px;width:35px;background:#f1f4f8;flex-shrink:0;border-radius:50%}
+:where(#rateView,#ratesDialog) .dbody{overflow:auto;overscroll-behavior:contain;padding:19px 24px 20px}
+:where(#rateView,#ratesDialog) .dfoot{border-top:1px solid var(--line);padding-block:15px;background:#fff}
+:where(#rateView,#ratesDialog) .dfoot button{min-height:44px;padding-block:9px}:where(#rateView,#ratesDialog) .dfoot button:last-child{flex:1}
+:where(#rateView,#ratesDialog) #rSearch,:where(#rateView,#ratesDialog) .rtable,:where(#rateView,#ratesDialog) .rfocus,:where(#rateView,#ratesDialog) .rblank{background:white;border:1px solid #dce3ee;border-radius:17px;box-shadow:0 2px 4px #162a4804;overflow:hidden}
+:where(#rateView,#ratesDialog) #rSearch{display:grid;grid-template-columns:minmax(0,2.5fr) minmax(0,1.1fr) minmax(0,.84fr) auto;padding:14px;gap:11px}
+:where(#rateView,#ratesDialog) #rSearch button.gold{padding-inline:23px;font-size:15px;background:#f9bc3b}
+:where(#rateView,#ratesDialog) .rselect{background:#f7f9fc;position:relative;border:1px solid #d8e0ec;border-radius:11px;height:56px;display:flex;justify-content:center;flex-direction:column;min-width:0;padding:3px 29px 3px 41px;gap:1px}
+:where(#rateView,#ratesDialog) .rselect:focus-within{outline:2px solid #f3bd40;outline-offset:-2px}
+:where(#rateView,#ratesDialog) .rselect select,:where(#rateView,#ratesDialog) .rrlabels select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+:where(#rateView,#ratesDialog) .rselect>svg:first-child,:where(#rateView,#ratesDialog) .rstart,:where(#rateView,#ratesDialog) .rselect>svg:last-child{position:absolute;top:50%;transform:translateY(-50%);color:#556680;left:14px}
+:where(#rateView,#ratesDialog) .rselect>svg:last-child{right:11px;left:auto}
+:where(#rateView,#ratesDialog) .rselect>small{font-size:12px;color:#53607b}:where(#rateView,#ratesDialog) .rselect>span{font-weight:550;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:where(#rateView,#ratesDialog) .rselect.b>svg{color:#db9813;left:25px}
+:where(#rateView,#ratesDialog) .rstart{width:14px;height:14px;border-radius:50%;border:3px solid #282c46}
+:where(#rateView,#ratesDialog) .rate-pair{display:grid;grid-template-columns:1fr 1fr;position:relative;min-width:0}
+:where(#rateView,#ratesDialog) .rselect.a{border-radius:11px 0 0 11px}:where(#rateView,#ratesDialog) .rselect.b{border-radius:0 11px 11px 0;border-left:none;padding-left:50px;padding-right:7px}
+:where(#rateView,#ratesDialog) .rate-pair .reverse{width:34px;height:34px}
+:where(#rateView,#ratesDialog) .rbar,:where(#rateView,#ratesDialog) .rsource,:where(#rateView,#ratesDialog) .rHow,:where(#rateView,#ratesDialog) .rOrigin,:where(#rateView,#ratesDialog) .rtitle,:where(#rateView,#ratesDialog) .rcost,:where(#rateView,#ratesDialog) .rname,:where(#rateView,#ratesDialog) .rsteps,:where(#rateView,#ratesDialog) .rnote,:where(#rateView,#ratesDialog) .rlimits,:where(#rateView,#ratesDialog) .rMobileLabel{display:flex;align-items:center}
+:where(#rateView,#ratesDialog) .rMobileLabel,:where(#rateView,#ratesDialog) .rshort,:where(#rateView,#ratesDialog) .rname em{display:none}
+:where(#rateView,#ratesDialog) .rbar{gap:20px;margin:22px 0 14px}
+:where(#rateView,#ratesDialog) .rsource{gap:26px}:where(#rateView,#ratesDialog) .rsource button{color:#606d84;min-height:38px;position:relative;font-weight:600;font-size:15px;padding:0 0 8px}
+:where(#rateView,#ratesDialog) .rsource .on{color:#161a31;font-weight:700}:where(#rateView,#ratesDialog) .rsource .on:after{content:'';position:absolute;bottom:0;left:0;right:0;height:3px;border-radius:4px;background:#f3b326}
+:where(#rateView,#ratesDialog) .rsource .on svg{color:#b57706}
+:where(#rateView,#ratesDialog) .rOrigin,:where(#rateView,#ratesDialog) .rHow,:where(#rateView,#ratesDialog) .rsub,:where(#rateView,#ratesDialog) .rnote,:where(#rateView,#ratesDialog) .rname small,:where(#rateView,#ratesDialog) .rn,:where(#rateView,#ratesDialog) .rrlabels{font-size:13px;color:#586783}
+:where(#rateView,#ratesDialog) .rOrigin{margin-left:auto;gap:7px}:where(#rateView,#ratesDialog) .rHow{gap:6px;color:#3a5479}
+:where(#rateView,#ratesDialog) .rHow:hover,:where(#rateView,#ratesDialog) .rclear:hover{color:#13203e}
+:where(#rateView,#ratesDialog) .rboard{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(0,1fr);gap:20px;align-items:start}
+:where(#rateView,#ratesDialog) .rlist{min-width:0}
+:where(#rateView,#ratesDialog) .rrow,:where(#rateView,#ratesDialog) .rrlabels{display:grid;grid-template-columns:minmax(0,1fr) 64px minmax(134px,23%) 18px;gap:11px;width:100%;align-items:center;padding:0 21px;text-align:left}
+:where(#rateView,#ratesDialog) .rrow{min-height:74px;border-top:1px solid #e4e9f1;position:relative;line-height:1.25;padding-block:11px;color:#1b1e35}
+:where(#rateView,#ratesDialog) .rrow>svg{color:#8190a9;justify-self:end}
+:where(#rateView,#ratesDialog) .rrow[aria-pressed=true]>svg{color:#98620a}
+:where(#rateView,#ratesDialog) .rrow:hover{background:#f5f8fc}
+:where(#rateView,#ratesDialog) .rrow:focus-visible{outline-offset:-3px}
+:where(#rateView,#ratesDialog) .rrow[aria-pressed=true]{background:#fffaec;box-shadow:inset 4px 0 #f7ba31}
+:where(#rateView,#ratesDialog) .rrlabels{height:42px;background:#f8fafe;font-weight:550;font-size:12px}
+:where(#rateView,#ratesDialog) .rrlabels span,:where(#rateView,#ratesDialog) .rn{text-align:center}
+:where(#rateView,#ratesDialog) .rrlabels label{display:flex;gap:6px;align-items:center;justify-self:end;position:relative;cursor:pointer}
+:where(#rateView,#ratesDialog) .rrlabels label:focus-within{outline:2px solid #bd7711}
+:where(#rateView,#ratesDialog) .rname{gap:16px}:where(#rateView,#ratesDialog) .rname b{font-weight:700;font-size:16px;letter-spacing:-.25px;line-height:1.32}:where(#rateView,#ratesDialog) .rname small{display:block;font-weight:450;margin-top:4px}
+:where(#rateView,#ratesDialog) .rname img{width:48px;height:46px;object-fit:contain}
+:where(#rateView,#ratesDialog) .ra{color:#d68a03;display:inline;margin-inline:2px;font-weight:600}:where(#rateView,#ratesDialog) .rn{font-weight:600;color:#425372;font-size:14px}
+:where(#rateView,#ratesDialog) .rnum{text-align:right;font-size:16px;font-weight:700;white-space:nowrap;letter-spacing:-.3px}
+:where(#rateView,#ratesDialog) .rclear{justify-self:start;color:#436089;font-size:13px}
+:where(#rateView,#ratesDialog) .rfocus{position:sticky;top:16px;scroll-margin-top:12px;min-width:0}
+:where(#rateView,#ratesDialog) .scenery{display:block;overflow:hidden;background:#d6eaf8}
+:where(#rateView,#ratesDialog) .scenery img{width:100%;height:auto;display:block}
+:where(#rateView,#ratesDialog) .rbody{padding:18px 22px 19px}
+:where(#rateView,#ratesDialog) .rtitle,:where(#rateView,#ratesDialog) .rlimits,:where(#rateView,#ratesDialog) .rcost,:where(#rateView,#ratesDialog) .rMobileLabel{justify-content:space-between;gap:5px}
+:where(#rateView,#ratesDialog) .rtitle h2,:where(#rateView,#ratesDialog) .rblank h2{font-size:21px;letter-spacing:-.6px;line-height:1.2}
+:where(#rateView,#ratesDialog) .rsteps{gap:6px}
+:where(#rateView,#ratesDialog) .rsteps button{color:#44516a;width:32px;height:32px;border-radius:50%;border:1px solid var(--line)}
+:where(#rateView,#ratesDialog) .rsteps button:hover{background:#f5f7fb}:where(#rateView,#ratesDialog) .rsub{font-size:14px;margin:4px 0 17px}
+:where(#rateView,#ratesDialog) .rsub span{margin:0 4px}
+:where(#rateView,#ratesDialog) .rcost{display:block;padding-top:15px;border-top:1px solid var(--line);font-size:14px;color:#596680}
+:where(#rateView,#ratesDialog) .rcost>span{display:flex;align-items:center;gap:5px;font-weight:500}
+:where(#rateView,#ratesDialog) .rcost button{width:21px;height:21px}
+:where(#rateView,#ratesDialog) .rcost>div{display:flex;align-items:baseline;gap:8px;margin-top:4px}
+:where(#rateView,#ratesDialog) .rcost strong{font-size:31px;color:var(--ink);letter-spacing:-1.2px;font-weight:750;line-height:1.18}
+:where(#rateView,#ratesDialog) .ri{margin:23px 0 20px}:where(#rateView,#ratesDialog) .rscale{position:relative;height:5px;border-radius:8px;background:#ccd8e9;margin:0 6px 11px}
+:where(#rateView,#ratesDialog) .rscale i{width:10px;height:10px;position:absolute;left:var(--x);top:50%;transform:translate(-50%,-50%);border-radius:50%;background:#637fa5;border:2px solid #fff;box-shadow:0 0 0 1px #637fa5}
+:where(#rateView,#ratesDialog) .rscale .hot{height:16px;width:16px;background:#ffbd32;box-shadow:0 0 0 1px #efa713,0 0 0 5px #fcbb3636}
+:where(#rateView,#ratesDialog) .rlimits{color:#52627d;font-size:13px;font-weight:600}
+:where(#rateView,#ratesDialog) .rsee{width:100%;font-size:15px;min-height:46px;gap:11px;background:#ffc349}
+:where(#rateView,#ratesDialog) .rnote{text-align:center;justify-content:center;font-size:12.5px;margin:12px 0 0;color:#60718a}
+:where(#rateView,#ratesDialog) .rblank{max-width:524px;text-align:center;margin:30px auto 70px}:where(#rateView,#ratesDialog) .rblank section{padding:25px}:where(#rateView,#ratesDialog) .rblank p,:where(#rateView,#ratesDialog) .rDeals p,:where(#rateView,#ratesDialog) .rExplain p{color:var(--muted);font-size:15px;line-height:1.55;margin:12px 0 17px}
+:where(#rateView,#ratesDialog) .rblank button{margin:4px}
+:where(#rateView,#ratesDialog) #rMobile .dbody{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+:where(#rateView,#ratesDialog) #rMobile .rate-pair{grid-column:span 2;display:grid;grid-template-columns:1fr;gap:10px}:where(#rateView,#ratesDialog) #rMobile .rate-pair label{border-radius:11px;border:1px solid #d8e0ec;padding-left:40px;padding-right:38px}
+:where(#rateView,#ratesDialog) #rMobile .rselect.b>svg{left:13px}:where(#rateView,#ratesDialog) #rMobile .reverse{right:12px;left:auto;transform:translateY(-50%) rotate(90deg);width:40px;height:40px}
+:where(#rateView,#ratesDialog) #rMobile option,:where(#rateView,#ratesDialog) .rselect select{font-size:16px}
+:where(#rateView,#ratesDialog) .rExplain strong{font-size:14px}:where(#rateView,#ratesDialog) .rDeals .green{width:100%}:where(#rateView,#ratesDialog) .rDeals p:first-child,:where(#rateView,#ratesDialog) .rExplain p:first-child{margin-top:0}
+:where(#rateView,#ratesDialog) :lang(ka) .rname b{font-size:15px;letter-spacing:0}:where(#rateView,#ratesDialog) :lang(ka) .rtitle h2{font-size:19px;letter-spacing:0}
+@media(min-width:769px) and (max-width:1150px){
+ :where(#rateView,#ratesDialog) .rboard{grid-template-columns:minmax(0,1.42fr) minmax(0,1fr);gap:14px}
+ :where(#rateView,#ratesDialog) .rrow,:where(#rateView,#ratesDialog) .rrlabels{padding-inline:13px;grid-template-columns:minmax(0,1fr) 40px 130px 16px;gap:6px}:where(#rateView,#ratesDialog) .rrow{min-height:71px}
+ :where(#rateView,#ratesDialog) .rname{gap:9px}:where(#rateView,#ratesDialog) .rname img{width:36px}:where(#rateView,#ratesDialog) .rname b,:where(#rateView,#ratesDialog) .rnum{font-size:14.5px}
+ :where(#rateView,#ratesDialog) .rbody{padding:14px}:where(#rateView,#ratesDialog) .rtitle h2{font-size:18px}
+ :where(#rateView,#ratesDialog) .rselect{padding-left:32px}:where(#rateView,#ratesDialog) .rselect>svg:first-child,:where(#rateView,#ratesDialog) .rstart{left:9px}
+ :where(#rateView,#ratesDialog) #rSearch{grid-template-columns:minmax(0,2.3fr) minmax(0,1fr) minmax(0,.83fr) auto;gap:8px;padding:10px}
+ :where(#rateView,#ratesDialog) #rSearch button.gold{font-size:14px;padding-inline:15px}
+ :where(#rateView,#ratesDialog) .rbar{gap:14px}:where(#rateView,#ratesDialog) .rsource{gap:18px}
+ :where(#rateView,#ratesDialog) .rsource button{font-size:14px}
+ :where(#rateView,#ratesDialog) .rHow,:where(#rateView,#ratesDialog) .rOrigin{font-size:12px}
+ :where(#rateView,#ratesDialog) .rsteps{gap:3px}:where(#rateView,#ratesDialog) .rsteps button{width:28px;height:28px}
+ :where(#rateView,#ratesDialog) .rsub{font-size:13px}:where(#rateView,#ratesDialog) .rselect>span{font-size:13px}
+}
+@media(min-width:769px) and (max-width:960px){
+ :where(#rateView,#ratesDialog) .rname img,:where(#rateView,#ratesDialog) .rn,:where(#rateView,#ratesDialog) .rrlabels span,:where(#rateView,#ratesDialog) .rOrigin svg,:where(#rateView,#ratesDialog) .rsource button svg{display:none}
+ :where(#rateView,#ratesDialog) .rname small em{font-style:normal;display:inline}
+ :where(#rateView,#ratesDialog) .rrow,:where(#rateView,#ratesDialog) .rrlabels{grid-template-columns:minmax(0,1fr) auto 15px}
+ :where(#rateView,#ratesDialog) .rbar{gap:10px}:where(#rateView,#ratesDialog) .rsource{gap:10px}
+ :where(#rateView,#ratesDialog) :lang(ka) .rOrigin{display:none}:where(#rateView,#ratesDialog) .rHow{margin-left:auto}
+ :where(#rateView,#ratesDialog) .rselect.b{padding-left:24px}:where(#rateView,#ratesDialog) .rselect.b>svg{display:none}
+ :where(#rateView,#ratesDialog) .rselect.a{padding-right:17px}:where(#rateView,#ratesDialog) .rselect.a i{display:none}:where(#rateView,#ratesDialog) .rselect.a{padding-left:8px}
+ :where(#rateView,#ratesDialog) #rSearch button.gold{font-size:13px;padding-inline:10px}
+ :where(#rateView,#ratesDialog) #rSearch .rselect{padding-right:16px}
+ :where(#rateView,#ratesDialog) #rSearch .rselect>svg:last-child{right:3px}
+ :where(#rateView,#ratesDialog) .rtitle h2,:where(#rateView,#ratesDialog) :lang(ka) .rtitle h2{font-size:16px}
+ :where(#rateView,#ratesDialog) .headline{flex-wrap:wrap}
+}
+@media(max-width:768px){
+ :where(#rateView,#ratesDialog) .headline{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-block:11px 8px}
+ :where(#rateView,#ratesDialog) .rInfo{width:34px;height:34px;color:#586a84}
+ :where(#rateView,#ratesDialog) #rSearch,:where(#rateView,#ratesDialog) .rHow,:where(#rateView,#ratesDialog) .rOrigin,:where(#rateView,#ratesDialog) .rrlabels,:where(#rateView,#ratesDialog) .rn{display:none}
+ :where(#rateView,#ratesDialog) .rshort{display:grid;grid-template-columns:minmax(0,1fr) 47px;gap:8px}
+ :where(#rateView,#ratesDialog) .rshort button{background:white;border:1px solid #d8e0ed;border-radius:12px;height:46px;font-size:14px}
+ :where(#rateView,#ratesDialog) .rshort .rwhere{justify-content:start;padding-inline:13px;gap:10px}:where(#rateView,#ratesDialog) .rwhere svg{color:#536785}:where(#rateView,#ratesDialog) .rwhere svg:last-child{margin-left:auto}
+ :where(#rateView,#ratesDialog) .rwhere span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ :where(#rateView,#ratesDialog) .rwhat{position:relative}:where(#rateView,#ratesDialog) .rwhat i{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#ffbf39}
+ :where(#rateView,#ratesDialog) .rbar{margin:11px 0 10px;gap:0}:where(#rateView,#ratesDialog) .rsource{width:100%;display:grid;grid-template-columns:1fr 1.15fr;gap:6px}
+ :where(#rateView,#ratesDialog) .rsource button{font-size:13px;gap:6px;min-height:39px;padding:0 0 5px;white-space:nowrap}
+ :where(#rateView,#ratesDialog) .rboard{display:flex;flex-direction:column-reverse;gap:16px}:where(#rateView,#ratesDialog) .rboard>div,:where(#rateView,#ratesDialog) .rboard>aside{width:100%}
+ :where(#rateView,#ratesDialog) .rfocus{position:relative;top:0}:where(#rateView,#ratesDialog) .scenery img{height:clamp(78px,21vw,126px)}
+ :where(#rateView,#ratesDialog) .rbody{padding:12px 15px 11px}:where(#rateView,#ratesDialog) .rtitle h2{font-size:19px}:where(#rateView,#ratesDialog) .rsteps button{width:34px;height:34px}
+ :where(#rateView,#ratesDialog) .rsub{font-size:13px;margin:0 0 12px}
+ :where(#rateView,#ratesDialog) .rcost{display:flex;padding-top:11px;align-items:center;font-size:12.5px}:where(#rateView,#ratesDialog) .rcost strong{font-size:23px;letter-spacing:-.65px}:where(#rateView,#ratesDialog) .rcost>div{margin:0;gap:5px;line-height:1.2;text-align:right;white-space:nowrap}
+ :where(#rateView,#ratesDialog) .ri{margin:16px 0 12px}:where(#rateView,#ratesDialog) .rlimits{font-size:12px}:where(#rateView,#ratesDialog) .rsee{min-height:44px;font-size:14px}:where(#rateView,#ratesDialog) .rnote{font-size:11.5px;margin-top:9px}
+ :where(#rateView,#ratesDialog) .rMobileLabel{display:flex;margin:1px 3px 10px}:where(#rateView,#ratesDialog) .rMobileLabel h2{font-size:16px}
+ :where(#rateView,#ratesDialog) .rrow{grid-template-columns:minmax(0,1fr) auto 12px;padding:10px 11px;gap:5px;min-height:64px}
+ :where(#rateView,#ratesDialog) .rrow>svg{width:15px}
+ :where(#rateView,#ratesDialog) .rnum{font-size:14px;letter-spacing:-.35px}
+ :where(#rateView,#ratesDialog) .rname{gap:8px}:where(#rateView,#ratesDialog) .rname img{width:33px;height:34px}:where(#rateView,#ratesDialog) .rname b{font-size:14px}:where(#rateView,#ratesDialog) .rname em{display:inline;font-style:normal}:where(#rateView,#ratesDialog) .rname small{font-size:11.5px;margin-top:3px}
+ :where(#rateView,#ratesDialog) :lang(ka) .rname b{font-size:13px}
+ :where(#rateView,#ratesDialog) :lang(ka) .rsource button{font-size:12px}
+ :where(#rateView,#ratesDialog) :lang(ka) .rtitle h2{font-size:17px}
+ :where(#rateView,#ratesDialog) .rateHome{padding-bottom:40px}:where(#rateView,#ratesDialog) .rblank{margin-top:0}:where(#rateView,#ratesDialog) .rblank section{padding:20px}
+}
+@media(max-width:389px){
+ :where(#rateView,#ratesDialog) .rname img{display:none}:where(#rateView,#ratesDialog) .rsource button{font-size:12px;gap:3px}:where(#rateView,#ratesDialog) .rsource button svg{width:15px}
+ :where(#rateView,#ratesDialog) .rbody{padding-inline:12px}:where(#rateView,#ratesDialog) .rtitle h2{font-size:17px}:where(#rateView,#ratesDialog) .rname b,:where(#rateView,#ratesDialog) .rnum{font-size:13px}:where(#rateView,#ratesDialog) .rsub{font-size:12px}
+ :where(#rateView,#ratesDialog) .rcost>div{font-size:11px}:where(#rateView,#ratesDialog) .rcost strong{font-size:21px}
+ :where(#rateView,#ratesDialog) :lang(ka) .rsource button svg{display:none}
+ :where(#rateView,#ratesDialog) .rname small{font-size:11px}
+ :where(#rateView,#ratesDialog) .rselect{padding-left:11px}:where(#rateView,#ratesDialog) .rselect>svg:first-child{display:none}:where(#rateView,#ratesDialog) .rate-pair .rselect>svg:first-child{display:block}
+}
+@media(max-width:355px){:where(#rateView,#ratesDialog) .rsource button svg{display:none}:where(#rateView,#ratesDialog) .rateHome h1{font-size:17px}:where(#rateView,#ratesDialog) .rrow{padding-inline:9px}:where(#rateView,#ratesDialog) .rsteps{gap:3px}}
+
+
+:where(#rateView,#ratesDialog) .rExplain {overflow-wrap:anywhere}
+:where(#rateView,#ratesDialog) .rrlabels label:has(option:not(:first-child):checked){color:#98620a}
+:where(#rateView,#ratesDialog) .rtitle h2,:where(#rateView,#ratesDialog) .rname b{overflow-wrap:anywhere}
+:where(#rateView,#ratesDialog) .rsteps,:where(#rateView,#ratesDialog) .rsteps button{flex-shrink:0}
+:where(#rateView,#ratesDialog) .rselect:has(select option:not(:first-child):checked){background:#fff9eb;border-color:#f4cb70}
+@media(min-width:961px){:where(#rateView,#ratesDialog) .rrow,:where(#rateView,#ratesDialog) .rrlabels{grid-template-columns:minmax(0,1fr) 90px minmax(134px,23%) 18px}}
+@media(max-width:768px){
+  :where(#rateView,#ratesDialog) .rsteps button{width:36px;height:36px}
+  :where(#rateView,#ratesDialog) .rsub{margin-top:1px}
+  :where(#rateView,#ratesDialog) .rsource button{min-height:41px}
+  :where(#rateView,#ratesDialog) .rnote{font-size:11.7px}
+  :where(#rateView,#ratesDialog) .rwhere:has(+ .rwhat i){color:#7e5300}
+  :where(#rateView,#ratesDialog) .rsteps button svg{width:18px;height:18px}
+  :where(#rateView,#ratesDialog) .rtable{margin-bottom:20px}
+}
+@media(max-width:349px){
+ :where(#rateView,#ratesDialog) .rsource button{font-size:11.7px}
+ :where(#rateView,#ratesDialog) .rtitle h2{font-size:16px}
+ :where(#rateView,#ratesDialog) .rsub{font-size:11px}
+ :where(#rateView,#ratesDialog) .rnote{font-size:11px}
+}
+@media(min-width:961px) and (max-width:1150px){:where(#rateView,#ratesDialog) .rselect.b>svg:first-child{left:25px}}
+@media(max-width:768px){
+  :where(#rateView,#ratesDialog) .rboard .rfocus{touch-action:pan-y pinch-zoom}
+}
+
+:where(#rateView,#ratesDialog) .scenery img{object-fit:cover}
+:where(#rateView,#ratesDialog) .rname,:where(#rateView,#ratesDialog) .rname>span{min-width:0}
+:where(#rateView,#ratesDialog) .rnum{white-space:normal;overflow-wrap:anywhere}
+:where(#rateView,#ratesDialog) .rsub,:where(#rateView,#ratesDialog) .rnote{overflow-wrap:normal}
+:where(#rateView,#ratesDialog) .rcost>div,:where(#rateView,#ratesDialog) .rcost{flex-wrap:wrap}
+
+:where(#rateView,#ratesDialog) .rstart{pointer-events:none}
+:where(#rateView,#ratesDialog) .rselect svg,:where(#rateView,#ratesDialog) .rrlabels svg{pointer-events:none}
+:where(#rateView,#ratesDialog) .rselect select{margin:0;min-width:0;max-width:100%}
+:where(#rateView,#ratesDialog) .rsteps button{position:relative}
+:where(#rateView,#ratesDialog) .rsteps button:before{content:"";position:absolute;inset:-4px -3px}
+:where(#rateView,#ratesDialog) .rblank .rHow{display:inline-flex}
+:where(#rateView,#ratesDialog) .rDeals .rItem{display:grid;grid-template-columns:minmax(0,1fr) auto 18px;text-align:left;gap:9px;padding:15px 0;width:100%;border-top:1px solid var(--line);font-size:14px}
+:where(#rateView,#ratesDialog) .rItem small{display:block;font-weight:500;color:var(--muted);margin-top:3px}
+:where(#rateView,#ratesDialog) .rItem:hover{color:#80510a}
+:where(#rateView,#ratesDialog) .rItem strong{font-size:16px}
+:where(#rateView,#ratesDialog) .rItem svg{color:#667d9a}
+:where(#rateView,#ratesDialog) .rsource button:hover{color:var(--ink)}
+:where(#rateView,#ratesDialog) .rnote{flex-wrap:wrap;column-gap:4px}
+:where(#rateView,#ratesDialog) .rselect.b>svg:first-child{left:25px}
+:where(#rateView,#ratesDialog) .rblank section{overflow-wrap:normal}
+:where(#rateView,#ratesDialog) #rMobile{display:flex;flex-direction:column;min-height:0}
+@media(max-width:768px){
+ :where(#rateView,#ratesDialog) .sheet{max-height:96dvh}
+ :where(#rateView,#ratesDialog) .dhead,:where(#rateView,#ratesDialog) .dbody,:where(#rateView,#ratesDialog) .dfoot{padding:13px 16px}
+ :where(#rateView,#ratesDialog) .dfoot{padding-bottom:calc(13px + env(safe-area-inset-bottom))}
+ :where(#rateView,#ratesDialog) .dhead h2{font-size:18px}
+ :where(#rateView,#ratesDialog) .dhead .x{height:39px;width:39px}
+ :where(#rateView,#ratesDialog) .dfoot button{font-size:14px;padding-inline:12px;min-height:46px}
+ :where(#rateView,#ratesDialog) .rfocus{scroll-margin-top:12px}
+ :where(#rateView,#ratesDialog) .rshort button{min-width:0}
+ :where(#rateView,#ratesDialog) .rsource button{white-space:normal;overflow-wrap:normal}
+}
+@media(max-width:359px){
+ :where(#rateView,#ratesDialog) .rselect.c>svg:first-child,:where(#rateView,#ratesDialog) .rselect.w>svg:first-child{display:none}
+ :where(#rateView,#ratesDialog) .rselect.c,:where(#rateView,#ratesDialog) .rselect.w{padding-left:8px;padding-right:19px}
+ :where(#rateView,#ratesDialog) .rselect>svg:last-child{right:3px}
+ :where(#rateView,#ratesDialog) .dfoot button{font-size:13px;padding-inline:7px}
+ :where(#rateView,#ratesDialog) .rname b{overflow-wrap:anywhere}
+}
+
+@media(max-width:768px){#ratesDialog{width:min(100%,500px);margin:auto auto 0;border-radius:20px 20px 0 0}}
+@media(max-width:359px){
+ html[lang=ka] #rateView .rwhere svg:first-child{display:none}
+ html[lang=ka] #rateView .rwhere{padding-inline:9px;gap:4px;font-size:13px}
+}
+#rateView .rboard{padding-bottom:20px}
+#rateView .rOrigin:empty{flex:1}
+#rateView .rselect span,#ratesDialog .rselect span{line-height:1.35}
+#rateView .rselect{overflow-wrap:normal}
+#rateView .rnote{font-size:12px}
