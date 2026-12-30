@@ -74,7 +74,7 @@
       // На мобиле чат статичный снизу — не позиционируем
       if(window.innerWidth > 480){
         var fab = document.querySelector('.ai-fab');
-        if(fab){
+        if(fab && !fab.closest('.market-footer')){
           var fabBottom = parseInt(fab.style.bottom) || 140;
           var fabRight = parseInt(fab.style.right) || 16;
           chat.style.bottom = (fabBottom + 70) + 'px';
@@ -418,7 +418,7 @@
   // ── Draggable FAB кнопка + drag за хедер чата ──────
   (function(){
     var fab = document.querySelector('.ai-fab');
-    if(!fab) return;
+    if(!fab || fab.closest('.market-footer')) return;
 
     // Восстанавливаем позицию
     var minFabBottom = 60;

@@ -193,6 +193,9 @@ window.loadYmapsLazy = function(cb, onError) {
 <link rel="stylesheet" href="desktop-market.css?v=20261230-cab" media="(min-width: 769px)">
 <link rel="stylesheet" href="cabinet.css?v=20261230-cab">
 <link rel="stylesheet" href="cabinet-chat.css?v=20261230-cab">
+<link rel="stylesheet" href="listing-cards.css?v=20261230-cards">
+<link rel="stylesheet" href="compact-forms.css?v=20261230-cards">
+<link rel="stylesheet" href="market-footer.css?v=20261230-cards">
 </head>
 <body data-document="application">
 
@@ -339,21 +342,19 @@ window.loadYmapsLazy = function(cb, onError) {
   <button type="button" class="post-btn load-post-btn" data-marketplace-primary-post onclick="CaucasMarketplace.primaryPost()">＋ <span data-marketplace-post-label>Разместить груз</span></button>
   <div class="load-search-summary">
     <span class="load-search-result" role="status" aria-live="polite"><span data-i18n="load_search_found">Найдено:</span> <span id="fcount">—</span></span>
+    <div class="listing-sort" hidden>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 20V4L3 8m14-4v16l4-4M7 4l4 4m2 8 4 4"/></svg>
+      <label><span class="listing-sr" data-i18n="list_sort">Сортировка</span>
+        <select id="loadSort" aria-controls="cargoList" onchange="renderLoads()">
+          <option value="recent" data-i18n="list_recent">Сначала новые</option>
+          <option value="low" data-i18n="list_low">Сначала дешевле</option>
+          <option value="high" data-i18n="list_high">Сначала дороже</option>
+        </select>
+      </label>
+    </div>
     <button type="button" class="load-search-reset" onclick="resetLoadFilters()" data-i18n="load_search_reset">Сбросить фильтры</button>
   </div>
 </form>
-
-<!-- STATS -->
-<div style="width:100%;max-width:100vw;overflow:hidden;box-sizing:border-box">
-  <div class="stats-bar" id="statsBar">
-    <span><span class="dot"></span><strong id="statLoads">—</strong> <span data-i18n="stat_loads">грузов</span></span>
-    <span class="stat-hide-mobile"><strong id="statTrucks">—</strong> <span data-i18n="stat_trucks">публикаций транспорта за 24ч</span></span>
-    <span><strong id="statCompanies">—</strong> <span data-i18n="stat_companies">профилей</span></span>
-    <span class="stat-hide-mobile"><strong id="statUsers">—</strong> <span data-i18n="stat_users">пользователей</span></span>
-    <span><span class="dot dot-green"></span><strong id="statOnlineUsers">—</strong> <span data-i18n="stat_online">онлайн</span></span>
-    <span id="statsDataStatus" class="stats-data-status" role="status"></span>
-  </div>
-</div>
 
 <!-- MAP -->
 <div class="map-wrap" id="mapWrap">
@@ -367,8 +368,12 @@ window.loadYmapsLazy = function(cb, onError) {
 
 <!-- ═══ SECTION: LOADS ═══ -->
 <div class="section active" id="sec-loads">
-  <div class="thead">
-    <div data-i18n="th_route">ОТКУДА → КУДА</div><div data-i18n="th_weight">ВЕС</div><div data-i18n="th_truck">КУЗОВ</div><div data-i18n="th_price">ЦЕНА</div><div data-i18n="th_date">ДАТА ЗАГРУЗКИ</div><div></div>
+  <div class="thead listing-head">
+    <div data-i18n="list_route">Маршрут</div>
+    <div data-i18n="list_loading">Загрузка</div>
+    <div data-i18n="list_cargo">Груз и кузов</div>
+    <div data-i18n="list_price">Цена</div>
+    <div></div>
   </div>
   <div class="cargo-list" id="cargoList"><div id="cargoLoader" style="text-align:center;padding:40px 20px;color:#aaa;font-size:14px"><span data-i18n="loading_loads"><span data-i18n="None">⏳ Загружаем грузы...</span></span></div></div>
 </div>
@@ -402,12 +407,26 @@ window.loadYmapsLazy = function(cb, onError) {
     <div style="font-size:12px;color:#888">
       <span id="transportCount" role="status">Загрузка...</span>
       <label><input type="checkbox" id="tIncludeExpired" autocomplete="off" onchange="filterAndLoadTransport()" aria-controls="transportList"> <span data-i18n="transport_include_expired">Показать также объявления с истёкшим сроком</span></label>
+      <div class="listing-sort" hidden>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 20V4L3 8m14-4v16l4-4M7 4l4 4m2 8 4 4"/></svg>
+      <label><span class="listing-sr" data-i18n="list_sort">Сортировка</span>
+        <select id="transportSort" aria-controls="transportList" onchange="renderTransportOffers()">
+          <option value="recent" data-i18n="list_recent">Сначала новые</option>
+          <option value="low" data-i18n="list_low">Сначала дешевле</option>
+          <option value="high" data-i18n="list_high">Сначала дороже</option>
+        </select>
+      </label>
+    </div>
     </div>
   </div>
 
   <!-- Заголовок таблицы (десктоп) -->
-  <div class="thead transport-thead" style="display:grid;grid-template-columns:2fr 1.5fr 0.8fr 0.8fr 1fr 1fr 100px;padding:8px 16px;background:#e8eaf0;font-size:10px;color:#777;font-weight:700;text-transform:uppercase;letter-spacing:.6px;border-bottom:1px solid #d0d4df;">
-    <div data-i18n="th_route_transport">МАРШРУТ</div><div data-i18n="th_carrier">ПЕРЕВОЗЧИК</div><div data-i18n="th_capacity">ВМЕСТИМОСТЬ</div><div data-i18n="th_body">КУЗОВ</div><div data-i18n="th_price">ЦЕНА</div><div data-i18n="th_date_short">ДАТА</div><div></div>
+  <div class="thead transport-thead listing-head">
+    <div data-i18n="list_route">Маршрут</div>
+    <div data-i18n="list_available">Доступность</div>
+    <div data-i18n="list_vehicle">Транспорт</div>
+    <div data-i18n="list_price">Цена</div>
+    <div></div>
   </div>
 
   <!-- Лента транспортных предложений -->
@@ -419,23 +438,23 @@ window.loadYmapsLazy = function(cb, onError) {
 <!-- MODAL: Разместить транспортное предложение -->
 <div class="overlay" id="postTransportOverlay" onclick="closeOverlay('postTransportOverlay',event)">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="postTransportTitle">
-    <button class="close-btn" onclick="closeModal('postTransportOverlay')">✕</button>
+    <button class="close-btn" onclick="closeModal('postTransportOverlay')"><span aria-hidden="true">✕</span><span class="cf-close-label" data-i18n="header_close">Закрыть</span></button>
     <div class="modal-title" id="postTransportTitle" data-i18n="post_transport_title">🚛 Предложить транспорт</div>
     <div class="modal-sub" data-i18n="post_transport_sub">Укажите маршрут и характеристики вашей машины</div>
     <div id="postTransportSuccess" class="success-msg" style="display:none">✅ Предложение размещено!</div>
-    <div style="display:flex;gap:8px;margin-bottom:12px">
-      <div class="form-group" style="flex:1">
-        <label data-i18n="post_transport_lbl_from">Откуда</label>
+    <div class="cf-route">
+      <div class="form-group">
+        <label for="ptFrom" data-i18n="post_transport_lbl_from">Откуда</label>
         <div class="addr-wrap"><input class="form-input" id="ptFrom" placeholder="Тбилиси" autocomplete="off" oninput="CaucasLocations.search('ptFrom',this.value)" onblur="setTimeout(()=>CaucasLocations.hide('ptFrom'),200)"><button type="button" class="address-map-button" data-location-field="ptFrom" title="Выбрать на карте" aria-label="Выбрать место отправления на карте">🗺️</button><div class="addr-drop" id="dropPtFrom"></div><div class="addr-coords" id="coordsPtFrom"></div></div>
       </div>
-      <div class="form-group" style="flex:1">
-        <label data-i18n="post_transport_lbl_to">Куда</label>
+      <div class="form-group">
+        <label for="ptTo" data-i18n="post_transport_lbl_to">Куда</label>
         <div class="addr-wrap"><input class="form-input" id="ptTo" placeholder="Батуми" autocomplete="off" oninput="CaucasLocations.search('ptTo',this.value)" onblur="setTimeout(()=>CaucasLocations.hide('ptTo'),200)"><button type="button" class="address-map-button" data-location-field="ptTo" title="Выбрать на карте" aria-label="Выбрать место доставки на карте">🗺️</button><div class="addr-drop" id="dropPtTo"></div><div class="addr-coords" id="coordsPtTo"></div></div>
       </div>
     </div>
-    <div style="display:flex;gap:8px;margin-bottom:12px">
-      <div class="form-group" style="flex:1">
-        <label data-i18n="post_transport_lbl_type">Тип кузова</label>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="ptTruckType" data-i18n="post_transport_lbl_type">Тип кузова</label>
         <select class="form-input" id="ptTruckType">
           <option value="tent" data-i18n="truck_tent">Тент</option>
           <option value="ref" data-i18n="truck_ref_full">Рефрижератор</option>
@@ -452,37 +471,42 @@ window.loadYmapsLazy = function(cb, onError) {
           <option value="dump" data-i18n="truck_dump">Самосвал</option>
         </select>
       </div>
-      <div class="form-group" style="flex:1">
-        <label data-i18n="post_transport_lbl_capacity">Вместимость (кг)</label>
+      <div class="form-group">
+        <label for="ptCapacity" data-i18n="post_transport_lbl_capacity">Вместимость (кг)</label>
         <input class="form-input" type="number" id="ptCapacity" placeholder="10000" min="100" max="100000">
       </div>
     </div>
-    <div style="display:flex;gap:8px;margin-bottom:12px">
-      <div class="form-group" style="flex:1">
-        <label data-i18n="post_transport_lbl_date_from">Дата с</label>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="ptDateFrom" data-i18n="post_transport_lbl_date_from">Дата с</label>
         <input class="form-input" type="date" id="ptDateFrom">
       </div>
-      <div class="form-group" style="flex:1">
-        <label data-i18n="post_transport_lbl_date_to">Дата по (опц.)</label>
+      <div class="form-group">
+        <label for="ptDateTo" data-i18n="post_transport_lbl_date_to">Дата по (опц.)</label>
         <input class="form-input" type="date" id="ptDateTo">
       </div>
     </div>
-    <div class="form-group" style="margin-bottom:12px">
-      <label data-i18n="post_transport_lbl_price">Цена (₾, опц.)</label>
-      <input class="form-input" type="number" id="ptPrice" placeholder="800" min="0" data-i18n-ph="post_transport_ph_price">
+    <div class="form-row">
+      <div class="form-group">
+        <label for="ptPrice" data-i18n="post_transport_lbl_price">Цена (₾, опц.)</label>
+        <input class="form-input" type="number" id="ptPrice" placeholder="800" min="0" data-i18n-ph="post_transport_ph_price">
+      </div>
+      <div class="cf-urgent">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px">
+          <input type="checkbox" id="ptUrgent"> <span data-i18n="post_transport_lbl_urgent">⚡ Срочно</span>
+        </label>
+      </div>
     </div>
-    <div class="form-group" style="margin-bottom:16px">
-      <label data-i18n="post_transport_lbl_notes">Примечание (опц.)</label>
+    <div class="form-group">
+      <label for="ptNotes" data-i18n="post_transport_lbl_notes">Примечание (опц.)</label>
       <input class="form-input" id="ptNotes" placeholder="Готов к загрузке сразу" data-i18n-ph="post_transport_ph_notes" aria-describedby="ptNotesPrivacyHint">
       <div id="ptNotesPrivacyHint" style="font-size:11px;color:#aaa;margin-top:3px" data-i18n="public_phone_text_hint">Телефоны в публичном тексте скрываются. Номер для связи укажите в профиле.</div>
     </div>
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px">
-      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px">
-        <input type="checkbox" id="ptUrgent"> <span data-i18n="post_transport_lbl_urgent">⚡ Срочно</span>
-      </label>
+    <div class="cf-actions">
+      <button type="button" class="btn-secondary" onclick="closeModal('postTransportOverlay')" data-i18n="btn_cancel_form">Отмена</button>
+      <button class="btn-primary" onclick="submitTransportOffer()" style="width:100%" data-i18n="post_transport_btn">📤 Разместить</button>
+      <div id="ptError" role="alert" style="display:none;color:#e74c3c;font-size:12px;margin-top:8px"></div>
     </div>
-    <button class="btn-primary" onclick="submitTransportOffer()" style="width:100%" data-i18n="post_transport_btn">📤 Разместить</button>
-    <div id="ptError" style="display:none;color:#e74c3c;font-size:12px;margin-top:8px"></div>
   </div>
 </div>
 
@@ -499,24 +523,27 @@ window.loadYmapsLazy = function(cb, onError) {
 
 <div class="overlay" id="transportRequestOverlay" onclick="closeOverlay('transportRequestOverlay',event)">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="transportRequestTitle">
-    <button class="close-btn" onclick="closeModal('transportRequestOverlay')">✕</button>
+    <button class="close-btn" onclick="closeModal('transportRequestOverlay')"><span aria-hidden="true">✕</span><span class="cf-close-label" data-i18n="header_close">Закрыть</span></button>
     <div class="modal-title" id="transportRequestTitle" data-i18n="transport_req_modal_title">📦 Заявка на перевозку груза</div>
     <div class="modal-sub" data-i18n="transport_req_modal_sub">Укажите груз, который нужно перевезти. Автомобиль для перевозки тоже может быть грузом.</div>
-    <div class="form-group"><label data-i18n="transport_req_description_label">Что нужно перевезти?</label>
+    <div class="form-group"><label for="trDesc" data-i18n="transport_req_description_label">Что нужно перевезти?</label>
       <input class="form-input" id="trDesc" required maxlength="2000" data-i18n-ph="transport_req_cargo_ph" placeholder="Мебель или автомобиль для перевозки эвакуатором"></div>
-    <div class="form-group"><label id="trWeightLabel" data-i18n="transport_req_weight_label">Вес перевозимого груза</label>
+    <div class="form-group"><label for="trWeight" id="trWeightLabel" data-i18n="transport_req_weight_label">Вес перевозимого груза</label>
       <div style="display:flex;gap:8px"><input class="form-input" type="number" id="trWeight" placeholder="2000" min="0.001" step="any" required style="flex:1;min-width:0">
       <select id="trWeightUnit" class="form-select" onchange="updateTransportWeightUnit()" aria-labelledby="trWeightLabel" style="width:80px"><option value="kg" data-i18n="weight_unit_kg">кг</option><option value="t" data-i18n="weight_unit_t">т</option></select></div>
       <div style="font-size:11px;color:#888;margin-top:4px" data-i18n="transport_req_weight_hint">2 тонны = 2000 кг</div></div>
-    <div class="form-group"><label data-i18n="transport_req_message_label">Сообщение перевозчику</label>
+    <div class="form-group"><label for="trMsg" data-i18n="transport_req_message_label">Сообщение перевозчику</label>
       <input class="form-input" id="trMsg" maxlength="2000" data-i18n-ph="transport_req_msg_ph" placeholder="Когда и откуда нужно забрать груз?"></div>
-    <button class="btn-primary" onclick="submitTransportRequest()" data-i18n="transport_req_btn_send" style="width:100%;margin-top:8px">📤 Отправить заявку перевозчику</button>
-    <div id="trError" style="display:none;color:#e74c3c;font-size:12px;margin-top:8px"></div>
+    <div class="cf-actions">
+      <button type="button" class="btn-secondary" onclick="closeModal('transportRequestOverlay')" data-i18n="btn_cancel_form">Отмена</button>
+      <button class="btn-primary" onclick="submitTransportRequest()" data-i18n="transport_req_btn_send" style="width:100%;margin-top:8px">📤 Отправить заявку перевозчику</button>
+      <div id="trError" role="alert" style="display:none;color:#e74c3c;font-size:12px;margin-top:8px"></div>
+    </div>
   </div>
 </div>
 
 <div class="overlay" id="roleIntentOverlay" onclick="closeOverlay('roleIntentOverlay',event)"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="roleIntentTitle">
- <button class="close-btn" onclick="closeModal('roleIntentOverlay')">✕</button><div class="modal-title" id="roleIntentTitle">Что вы хотите сделать?</div>
+ <button class="close-btn" onclick="closeModal('roleIntentOverlay')"><span aria-hidden="true">✕</span><span class="cf-close-label" data-i18n="header_close">Закрыть</span></button><div class="modal-title" id="roleIntentTitle">Что вы хотите сделать?</div>
  <p class="modal-sub" id="roleIntentMessage"></p><div id="roleIntentActions" style="display:flex;flex-direction:column;gap:10px"></div>
 </div></div>
 
@@ -855,7 +882,7 @@ window.loadYmapsLazy = function(cb, onError) {
 <!-- ═══ MODAL: AUTH ═══ -->
 <div class="overlay" id="authOverlay" onclick="closeOverlay('authOverlay',event)">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
-    <button class="close-btn" onclick="closeModal('authOverlay')">✕</button>
+    <button class="close-btn" onclick="closeModal('authOverlay')"><span aria-hidden="true">✕</span><span class="cf-close-label" data-i18n="header_close">Закрыть</span></button>
     <div id="authTitle" style="display:flex;border-bottom:1px solid #f0f0f0;margin-bottom:20px">
       <button class="tab-auth active" id="tabLogin" onclick="switchAuth('login')"><span data-i18n="None"><span data-i18n="btn_login_short">Войти</span></span></button>
       <button class="tab-auth" id="tabRegister" onclick="switchAuth('register')" data-i18n="auth_tab_register">Регистрация</button>
@@ -865,11 +892,11 @@ window.loadYmapsLazy = function(cb, onError) {
     <div id="formLogin">
       <div class="success-msg" id="loginSuccess"><span data-i18n="None"><span data-i18n="msg_logged_in">✅ Вход выполнен успешно!</span></span></div>
       <div class="form-group">
-        <label data-i18n="lbl_email">Email</label>
+        <label for="loginEmail" data-i18n="lbl_email">Email</label>
         <input class="form-input" type="email" id="loginEmail" placeholder="your@email.com">
       </div>
       <div class="form-group">
-        <label data-i18n="lbl_password_lc">Пароль</label>
+        <label for="loginPass" data-i18n="lbl_password_lc">Пароль</label>
         <div class="pass-wrap"><input class="form-input" type="password" id="loginPass" placeholder="••••••••" style="padding-right:36px"><button type="button" class="eye-btn" onclick="var i=document.getElementById('loginPass');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁':'🙈'">👁</button></div>
       </div>
       <div style="text-align:right;margin-bottom:10px">
@@ -888,7 +915,7 @@ window.loadYmapsLazy = function(cb, onError) {
       </div>
       <div id="forgotStep1">
         <div class="form-group">
-          <label data-i18n="lbl_email">Email</label>
+          <label for="forgotEmail" data-i18n="lbl_email">Email</label>
           <input class="form-input" type="email" id="forgotEmail" autocomplete="email" maxlength="254" placeholder="your@email.com">
         </div>
         <div id="forgotError" style="color:#e74c3c;font-size:13px;text-align:center;display:none;margin-bottom:10px"></div>
@@ -899,15 +926,15 @@ window.loadYmapsLazy = function(cb, onError) {
           📧 <span data-i18n="auth_recovery_notice">Если аккаунт существует, код отправлен на</span> <strong id="forgotEmailShow"></strong>
         </div>
         <div class="form-group">
-          <label><span data-i18n="None"><span data-i18n="code_label"><span data-i18n="lbl_code">Код подтверждения (6 цифр)</span></span></span></label>
+          <label for="forgotCode"><span data-i18n="None"><span data-i18n="code_label"><span data-i18n="lbl_code">Код подтверждения (6 цифр)</span></span></span></label>
           <input class="form-input" type="text" id="forgotCode" placeholder="000000" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" style="letter-spacing:6px;font-size:22px;text-align:center">
         </div>
         <div class="form-group">
-          <label>Новый пароль</label>
+          <label for="forgotNewPass">Новый пароль</label>
           <div class="pass-wrap"><input class="form-input" type="password" id="forgotNewPass" autocomplete="new-password" minlength="8" maxlength="72" placeholder="Минимум 8 символов" data-i18n-ph="auth_password_placeholder" style="padding-right:36px"><button type="button" class="eye-btn" onclick="var i=document.getElementById('forgotNewPass');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁':'🙈'">👁</button></div>
         </div>
         <div class="form-group">
-          <label>Повторите пароль</label>
+          <label for="forgotNewPass2">Повторите пароль</label>
           <input class="form-input" type="password" id="forgotNewPass2" autocomplete="new-password" minlength="8" maxlength="72" placeholder="Повторите пароль">
         </div>
         <div id="forgotError2" style="color:#e74c3c;font-size:13px;text-align:center;display:none;margin-bottom:10px"></div>
@@ -972,16 +999,16 @@ window.loadYmapsLazy = function(cb, onError) {
 
         <!-- Общие поля -->
         <div class="form-group">
-          <label id="regNameLabel" data-i18n="reg_name_label">Имя / Название компании</label>
+          <label for="regName" id="regNameLabel" data-i18n="reg_name_label">Имя / Название компании</label>
           <input class="form-input" type="text" id="regName" placeholder="ООО ГрузТранс или Иванов И.И." data-i18n-ph="ph_reg_name">
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label data-i18n="lbl_phone">Телефон</label>
+            <label for="regPhone" data-i18n="lbl_phone">Телефон</label>
             <input class="form-input" type="tel" id="regPhone" placeholder="+995 555 ___" data-i18n-ph="ph_reg_phone">
           </div>
           <div class="form-group">
-            <label data-i18n="lbl_email">Email</label>
+            <label for="regEmail" data-i18n="lbl_email">Email</label>
             <input class="form-input" type="email" id="regEmail" placeholder="your@email.com" data-i18n-ph="ph_reg_email">
           </div>
         </div>
@@ -990,18 +1017,18 @@ window.loadYmapsLazy = function(cb, onError) {
         <div id="regCompanyFields" style="display:none">
           <div class="form-row">
             <div class="form-group">
-              <label data-i18n="lbl_inn_ge">ИНН / ID код</label>
+              <label for="regInn" data-i18n="lbl_inn_ge">ИНН / ID код</label>
               <input class="form-input" type="text" id="regInn" placeholder="123456789" data-i18n-ph="ph_reg_inn">
             </div>
             <div class="form-group">
-              <label data-i18n="reg_org_form2">Форма организации</label>
+              <label for="regOrgType" data-i18n="reg_org_form2">Форма организации</label>
               <select class="form-select" id="regOrgType">
                 <option value="ООО">ООО</option><option value="ИП">ИП</option><option value="АО">АО</option><option value="Частное лицо" data-i18n="reg_private">Частное лицо</option>
               </select>
             </div>
           </div>
           <div class="form-group">
-            <label data-i18n="lbl_city">Город / регион работы</label>
+            <label for="regCity" data-i18n="lbl_city">Город / регион работы</label>
             <input class="form-input" type="text" id="regCity" placeholder="Тбилиси" data-i18n-ph="ph_reg_city">
           </div>
         </div>
@@ -1010,20 +1037,20 @@ window.loadYmapsLazy = function(cb, onError) {
         <div id="regCarrierFields" style="display:none">
           <div class="form-row">
             <div class="form-group">
-              <label data-i18n="reg_truck_type">Тип транспорта</label>
+              <label for="regTruckType" data-i18n="reg_truck_type">Тип транспорта</label>
               <select class="form-select" id="regTruckType">
                 <option value="tent" data-i18n="truck_tent">Тент</option><option value="ref" data-i18n="truck_ref_full">Рефрижератор</option><option value="reftent" data-i18n="truck_reftent">Рефтент</option><option value="megatent" data-i18n="truck_megatent">Мегатент</option><option value="bort" data-i18n="truck_bort_full">Бортовой</option><option value="termos" data-i18n="truck_termos_full">Термос</option><option value="gazel" data-i18n="truck_gazel_full">Фургон (до 3.5т)</option><option value="container" data-i18n="truck_container_full">Контейнер</option><option value="auto" data-i18n="truck_auto_full">Автовоз</option><option value="evacuator" data-i18n="truck_evac">Эвакуатор</option><option value="cistern" data-i18n="truck_cistern">Цистерна</option><option value="grain" data-i18n="truck_grain">Зерновоз</option><option value="dump" data-i18n="truck_dump">Самосвал</option>
               </select>
             </div>
             <div class="form-group">
-              <label data-i18n="reg_capacity_t">Грузоподъёмность (т)</label>
+              <label for="regTonnage" data-i18n="reg_capacity_t">Грузоподъёмность (т)</label>
               <input class="form-input" type="number" id="regTonnage" min="0.001" max="100" step="0.001" placeholder="20">
             </div>
           </div>
         </div>
 
         <div class="form-group">
-          <label data-i18n="lbl_password_lc">Пароль</label>
+          <label for="regPass" data-i18n="lbl_password_lc">Пароль</label>
           <input class="form-input" type="password" id="regPass" placeholder="Минимум 8 символов" data-i18n-ph="ph_reg_pass" minlength="8" oninput="updatePassStrength(this.value,'regPassStrength')">
           <div id="regPassStrength" style="height:4px;border-radius:2px;margin-top:4px;background:#eee;overflow:hidden"><div style="height:100%;width:0;transition:width .3s,background .3s"></div></div>
         </div>
@@ -1052,12 +1079,12 @@ window.loadYmapsLazy = function(cb, onError) {
 <!-- ═══ MODAL: POST LOAD ═══ -->
 <div class="overlay" id="postOverlay" onclick="closeOverlay('postOverlay',event)">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="postModalTitle">
-    <button class="close-btn" onclick="closeModal('postOverlay')">✕</button>
+    <button class="close-btn" onclick="closeModal('postOverlay')"><span aria-hidden="true">✕</span><span class="cf-close-label" data-i18n="header_close">Закрыть</span></button>
     <div class="modal-title" id="postModalTitle" data-i18n="modal_post_title">Разместить груз</div>
     <div class="modal-sub"><span data-i18n="None"><span data-i18n="post_hint">Заполните данные — перевозчики увидят ваш груз сразу</span></span></div>
     <div class="success-msg" id="postSuccess"><span data-i18n="None"><span data-i18n="msg_load_posted">✅ Груз размещён! Перевозчики уже видят ваше объявление.</span></span></div>
     <div class="form-group" id="countryFromWrap" style="display:none">
-      <label><span data-i18n="None"><span data-i18n="post_country_from">🌍 Страна отправки</span></span></label>
+      <label for="pFromCountry"><span data-i18n="None"><span data-i18n="post_country_from">🌍 Страна отправки</span></span></label>
       <select class="form-select" id="pFromCountry" onchange="updateFormForIntl()">
         <option value="GE">🇬🇪 Грузия</option>
         <option value="TR">🇹🇷 Турция</option>
@@ -1087,7 +1114,7 @@ window.loadYmapsLazy = function(cb, onError) {
       </select>
     </div>
     <div class="form-group" id="countryToWrap" style="display:none">
-      <label><span data-i18n="None"><span data-i18n="post_country_to">🌍 Страна доставки</span></span></label>
+      <label for="pToCountry"><span data-i18n="None"><span data-i18n="post_country_to">🌍 Страна доставки</span></span></label>
       <select class="form-select" id="pToCountry">
         <option value="GE">🇬🇪 Грузия</option>
         <option value="TR">🇹🇷 Турция</option>
@@ -1116,71 +1143,75 @@ window.loadYmapsLazy = function(cb, onError) {
         <option value="RO">🇷🇴 Румыния</option>
       </select>
     </div>
-    <div class="form-group">
-      <label><span data-i18n="None"><span data-i18n="post_addr_from">📍 Точный адрес отправки</span></span></label>
-      <div class="addr-wrap">
-        <span class="addr-icon">📍</span>
-        <input class="addr-input" id="pFromAddr" placeholder="Введите адрес, склад, район..." data-i18n-ph="ph_addr_from" autocomplete="off"
-          oninput="addrSearch('pFrom',this.value)"
-          onblur="setTimeout(()=>closeAddrDrop('pFrom'),200)">
-        <button type="button" class="address-map-button" data-location-field="pFrom" title="Выбрать на карте" aria-label="Выбрать место отправления на карте">🗺️</button><div class="addr-drop" id="dropPFrom"></div>
-        <div class="addr-coords" id="coordsPFrom"></div>
+    <div class="cf-route">
+      <div class="form-group">
+        <label for="pFromAddr" data-i18n="post_transport_lbl_from">Откуда</label>
+        <div class="addr-wrap">
+          <input class="addr-input" id="pFromAddr" placeholder="Введите адрес, склад, район..." data-i18n-ph="ph_addr_from" autocomplete="off"
+            oninput="addrSearch('pFrom',this.value)"
+            onblur="setTimeout(()=>closeAddrDrop('pFrom'),200)">
+          <button type="button" class="address-map-button" data-location-field="pFrom" title="Выбрать на карте" aria-label="Выбрать место отправления на карте">🗺️</button><div class="addr-drop" id="dropPFrom"></div>
+          <div class="addr-coords" id="coordsPFrom"></div>
+        </div>
       </div>
-    </div>
-    <div class="form-group">
-      <label><span data-i18n="None"><span data-i18n="post_addr_to">🏁 Точный адрес доставки</span></span></label>
-      <div class="addr-wrap">
-        <span class="addr-icon">🏁</span>
-        <input class="addr-input" id="pToAddr" placeholder="Введите адрес, склад, район..." data-i18n-ph="ph_addr_to" autocomplete="off"
-          oninput="addrSearch('pTo',this.value)"
-          onblur="setTimeout(()=>closeAddrDrop('pTo'),200)">
-        <button type="button" class="address-map-button" data-location-field="pTo" title="Выбрать на карте" aria-label="Выбрать место доставки на карте">🗺️</button><div class="addr-drop" id="dropPTo"></div>
-        <div class="addr-coords" id="coordsPTo"></div>
+      <div class="form-group">
+        <label for="pToAddr" data-i18n="post_transport_lbl_to">Куда</label>
+        <div class="addr-wrap">
+          <input class="addr-input" id="pToAddr" placeholder="Введите адрес, склад, район..." data-i18n-ph="ph_addr_to" autocomplete="off"
+            oninput="addrSearch('pTo',this.value)"
+            onblur="setTimeout(()=>closeAddrDrop('pTo'),200)">
+          <button type="button" class="address-map-button" data-location-field="pTo" title="Выбрать на карте" aria-label="Выбрать место доставки на карте">🗺️</button><div class="addr-drop" id="dropPTo"></div>
+          <div class="addr-coords" id="coordsPTo"></div>
+        </div>
       </div>
     </div>
     <div class="form-row">
       <div class="form-group">
-        <label><span data-i18n="None"><span data-i18n="post_weight_label"><span data-i18n="lbl_weight_form">Вес (кг)</span></span></span></label>
+        <label for="pWeight"><span data-i18n="None"><span data-i18n="post_weight_label"><span data-i18n="lbl_weight_form">Вес (кг)</span></span></span></label>
         <input class="form-input" type="number" id="pWeight" placeholder="5000" min="1" max="50000">
       </div>
       <div class="form-group">
-        <label><span data-i18n="None"><span data-i18n="lbl_trucktype_form">Тип кузова</span></span></label>
+        <label for="pTruck"><span data-i18n="None"><span data-i18n="lbl_trucktype_form">Тип кузова</span></span></label>
         <select class="form-select" id="pTruck">
           <option value="tent" data-i18n="truck_tent">Тент</option><option value="ref" data-i18n="truck_ref_full">Рефрижератор</option><option value="reftent" data-i18n="truck_reftent">Рефтент</option><option value="megatent" data-i18n="truck_megatent">Мегатент</option><option value="bort" data-i18n="truck_bort_full">Бортовой</option><option value="termos" data-i18n="truck_termos_full">Термос</option><option value="gazel" data-i18n="truck_gazel_full">Фургон (до 3.5т)</option><option value="container" data-i18n="truck_container_full">Контейнер</option><option value="auto" data-i18n="truck_auto_full">Автовоз</option><option value="evacuator" data-i18n="truck_evac">Эвакуатор</option><option value="cistern" data-i18n="truck_cistern">Цистерна</option><option value="grain" data-i18n="truck_grain">Зерновоз</option><option value="dump" data-i18n="truck_dump">Самосвал</option>
         </select>
       </div>
     </div>
     <div class="form-group">
-      <label><span data-i18n="None"><span data-i18n="post_date_label"><span data-i18n="lbl_load_date">Дата загрузки</span></span></span></label>
+      <label for="pDate"><span data-i18n="None"><span data-i18n="post_date_label"><span data-i18n="lbl_load_date">Дата загрузки</span></span></span></label>
       <div style="display:flex;align-items:center;gap:6px">
         <input class="form-input" type="date" id="pDate" style="flex:1;min-width:0" oninput="syncDateMin()">
-        <span style="font-size:12px;color:#aaa;white-space:nowrap" data-i18n="date_separator">по</span>
+        <label for="pDate2" class="cf-until" data-i18n="date_separator">по</label>
         <input class="form-input" type="date" id="pDate2" style="flex:1;min-width:0" oninput="syncDateMin()">
       </div>
       <div style="font-size:11px;color:#aaa;margin-top:3px"><span data-i18n="None"><span data-i18n="post_date_hint"><span data-i18n="hint_flexible_date">Если груз гибкий — укажите диапазон</span></span></span></div>
     </div>
-    <div class="form-group">
-      <label id="priceCurLabel"><span data-i18n="lbl_rate_form">Ставка (₾)</span></label>
-      <input class="form-input" type="number" id="pPrice" placeholder="350" min="1" required>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="pPrice" id="priceCurLabel"><span data-i18n="lbl_rate_form">Ставка (₾)</span></label>
+        <input class="form-input" type="number" id="pPrice" placeholder="350" min="1" required>
+      </div>
+      <div class="form-group">
+        <label for="pPay"><span data-i18n="None"><span data-i18n="lbl_pay_type"><span data-i18n="lbl_pay_type">Тип оплаты</span></span></span></label>
+        <select class="form-select" id="pPay">
+          <option data-i18n="pay_cash">Наличные сразу</option><option data-i18n="pay_cashless3">Безнал 3 дня</option><option data-i18n="pay_cashless7">Безнал 7 дней</option><option data-i18n="pay_prepay">50% предоплата</option>
+        </select>
+      </div>
     </div>
     <div class="form-group">
-      <label><span data-i18n="None"><span data-i18n="lbl_cargo_desc">Описание груза</span></span></label>
+      <label for="pDesc"><span data-i18n="None"><span data-i18n="lbl_cargo_desc">Описание груза</span></span></label>
       <input class="form-input" type="text" id="pDesc" placeholder="Стройматериалы, паллеты, документы готовы..." data-i18n-ph="ph_cargo_desc" aria-describedby="pDescPrivacyHint">
       <div id="pDescPrivacyHint" style="font-size:11px;color:#aaa;margin-top:3px" data-i18n="public_phone_text_hint">Телефоны в публичном тексте скрываются. Номер для связи укажите в профиле.</div>
     </div>
-    <div class="form-group">
-      <label><span data-i18n="None"><span data-i18n="lbl_pay_type"><span data-i18n="lbl_pay_type">Тип оплаты</span></span></span></label>
-      <select class="form-select" id="pPay">
-        <option data-i18n="pay_cash">Наличные сразу</option><option data-i18n="pay_cashless3">Безнал 3 дня</option><option data-i18n="pay_cashless7">Безнал 7 дней</option><option data-i18n="pay_prepay">50% предоплата</option>
-      </select>
-    </div>
-    <div style="display:flex;gap:8px">
+    <div class="cf-urgent">
       <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer">
         <input type="checkbox" id="pUrgent"> <strong data-i18n="lbl_urgent_check">Срочный груз</strong>
       </label>
     </div>
-    <button class="btn-primary" onclick="doPostLoad()" data-i18n="btn_post_submit">📦 Разместить груз</button>
-    <button class="btn-secondary" onclick="closeModal('postOverlay')" data-i18n="btn_cancel_form">Отмена</button>
+    <div class="cf-actions">
+      <button class="btn-secondary" onclick="closeModal('postOverlay')" data-i18n="btn_cancel_form">Отмена</button>
+      <button class="btn-primary" onclick="doPostLoad()" data-i18n="btn_post_submit">📦 Разместить груз</button>
+    </div>
   </div>
 </div>
 
@@ -1220,7 +1251,7 @@ window.loadYmapsLazy = function(cb, onError) {
 <div class="overlay" id="cargoOverlay" onclick="closeOverlay('cargoOverlay',event)" style="align-items:flex-end">
   <div class="modal-bottom" role="dialog" aria-modal="true" aria-labelledby="mTitle">
     <div class="handle"></div>
-    <button class="close-btn" onclick="closeModal('cargoOverlay')">✕</button>
+    <button class="close-btn" onclick="closeModal('cargoOverlay')"><span aria-hidden="true">✕</span><span class="cf-close-label" data-i18n="header_close">Закрыть</span></button>
     <!-- ADR-012: Плашка демо-груза (управляется из JS) -->
     <div id="demoBanner" style="display:none;background:#fff8dc;border:1.5px solid #f7b731;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px;font-weight:600;color:#7a5c00">
       🟡 <span id="demoBannerText">Демо-объявление, не для отклика</span>
@@ -1343,16 +1374,16 @@ window.loadYmapsLazy = function(cb, onError) {
 <!-- MODAL: SETTINGS -->
 <div class="overlay" id="settingsOverlay" onclick="closeOverlay('settingsOverlay',event)">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
-    <button class="close-btn" onclick="closeModal('settingsOverlay')">✕</button>
+    <button class="close-btn" onclick="closeModal('settingsOverlay')"><span aria-hidden="true">✕</span><span class="cf-close-label" data-i18n="header_close">Закрыть</span></button>
     <div class="modal-title" id="settingsTitle"><span data-i18n="None"><span data-i18n="cab_settings">⚙️ Настройки аккаунта</span></span></div>
     <div class="modal-sub"><span data-i18n="None"><span data-i18n="cab_settings_sub">Управление профилем и уведомлениями</span></span></div>
     <div class="form-group">
-      <label><span data-i18n="None"><span data-i18n="reg_name_label"><span data-i18n="lbl_company_name">Имя / Название компании</span></span></span></label>
+      <label for="sName"><span data-i18n="None"><span data-i18n="reg_name_label"><span data-i18n="lbl_company_name">Имя / Название компании</span></span></span></label>
       <input class="form-input" id="sName" placeholder="ООО ГрузТранс">
     </div>
     <div class="form-row">
       <div class="form-group">
-        <label data-i18n="lbl_phone">Телефон</label>
+        <label for="sPhone" data-i18n="lbl_phone">Телефон</label>
         <!-- Фикс 3: телефон — readonly, меняется только через подтверждение кодом -->
         <div style="display:flex;gap:6px;align-items:center">
           <input class="form-input" id="sPhone" placeholder="+995 555 ___" readonly style="background:#f8f9fa;flex:1">
@@ -1360,7 +1391,7 @@ window.loadYmapsLazy = function(cb, onError) {
         </div>
       </div>
       <div class="form-group">
-        <label data-i18n="lbl_email">Email</label>
+        <label for="sEmail" data-i18n="lbl_email">Email</label>
         <input class="form-input" id="sEmail" type="email" placeholder="you@email.com" readonly style="background:#f8f9fa">
       </div>
     </div>
@@ -1381,7 +1412,7 @@ window.loadYmapsLazy = function(cb, onError) {
       <button type="button" onclick="closePhoneChange()" style="margin-top:8px;background:transparent;border:none;color:#888;font-size:12px;cursor:pointer">Отмена</button>
     </div>
     <div class="form-group">
-      <label data-i18n="lbl_you">Вы:</label>
+      <label for="sRole" data-i18n="lbl_you">Вы:</label>
       <select class="form-select" id="sRole">
         <option value="carrier" data-i18n="role_carrier_opt">🚛 Перевозчик</option>
         <option value="shipper" data-i18n="role_shipper_opt">📦 Грузовладелец</option>
@@ -1415,13 +1446,13 @@ window.loadYmapsLazy = function(cb, onError) {
       <input type="hidden" id="sOrgType">
       <div class="form-row">
         <div class="form-group">
-          <label><span data-i18n="None"><span data-i18n="lbl_trucktype_form">Тип кузова</span></span></label>
+          <label for="sTruckType"><span data-i18n="None"><span data-i18n="lbl_trucktype_form">Тип кузова</span></span></label>
           <select class="form-select" id="sTruckType">
             <option value="" data-i18n="opt_choose">— выберите —</option><option value="tent" data-i18n="truck_tent">Тент</option><option value="ref" data-i18n="truck_ref_full">Рефрижератор</option><option value="reftent" data-i18n="truck_reftent">Рефтент</option><option value="megatent" data-i18n="truck_megatent">Мегатент</option><option value="bort" data-i18n="truck_bort_full">Бортовой</option><option value="termos" data-i18n="truck_termos_full">Термос</option><option value="gazel" data-i18n="truck_gazel_full">Фургон (до 3.5т)</option><option value="container" data-i18n="truck_container_full">Контейнер</option><option value="auto" data-i18n="truck_auto_full">Автовоз</option><option value="evacuator" data-i18n="truck_evac">Эвакуатор</option><option value="cistern" data-i18n="truck_cistern">Цистерна</option><option value="grain" data-i18n="truck_grain">Зерновоз</option><option value="dump" data-i18n="truck_dump">Самосвал</option>
           </select>
         </div>
         <div class="form-group">
-          <label><span data-i18n="None"><span data-i18n="reg_capacity_t"><span data-i18n="lbl_capacity">Грузоподъёмность (т)</span></span></span></label>
+          <label for="sTonnage"><span data-i18n="None"><span data-i18n="reg_capacity_t"><span data-i18n="lbl_capacity">Грузоподъёмность (т)</span></span></span></label>
           <input class="form-input" type="number" id="sTonnage" min="0.001" max="100" step="0.001" placeholder="20">
         </div>
       </div>
@@ -1439,11 +1470,11 @@ window.loadYmapsLazy = function(cb, onError) {
     </div>
     <div class="form-row">
       <div class="form-group">
-        <label><span data-i18n="reg_inn_ge"><span data-i18n="lbl_inn_ge">ИНН / ID код Грузия</span></span></label>
+        <label for="sInnAll"><span data-i18n="reg_inn_ge"><span data-i18n="lbl_inn_ge">ИНН / ID код Грузия</span></span></label>
         <input class="form-input" id="sInnAll" placeholder="405XXXXXXX">
       </div>
       <div class="form-group">
-        <label><span data-i18n="None"><span data-i18n="reg_org_form2">Форма организации</span></span></label>
+        <label for="sOrgTypeAll"><span data-i18n="None"><span data-i18n="reg_org_form2">Форма организации</span></span></label>
         <select class="form-select" id="sOrgTypeAll">
           <option value="">— выберите —</option>
           <option value="ООО">ООО</option>
@@ -1454,11 +1485,11 @@ window.loadYmapsLazy = function(cb, onError) {
       </div>
     </div>
     <div class="form-group">
-      <label><span data-i18n="None"><span data-i18n="reg_city_label"><span data-i18n="lbl_city">Город / регион работы</span></span></span></label>
+      <label for="sCityAll"><span data-i18n="None"><span data-i18n="reg_city_label"><span data-i18n="lbl_city">Город / регион работы</span></span></span></label>
       <input class="form-input" id="sCityAll" placeholder="Тбилиси">
     </div>
-    <div class="divider"></div>
-    <div style="font-size:13px;font-weight:600;margin-bottom:10px"><span data-i18n="None"><span data-i18n="cab_notifications">🔔 Уведомления</span></span></div>
+    <details class="form-group">
+      <summary data-i18n="cab_notifications">🔔 Уведомления</summary>
     <button id="pushToggleBtn" onclick="togglePushNotification()" style="width:100%;background:#f7b731;color:#1a1a2e;border:none;padding:11px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:12px" data-i18n="btn_push_enable">🔔 Включить push-уведомления</button>
     <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px">
       <label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer"><input type="checkbox" checked> <span data-i18n="notif_new_responses">Новые отклики на мои грузы</span></label>
@@ -1466,6 +1497,7 @@ window.loadYmapsLazy = function(cb, onError) {
       <label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer"><input type="checkbox"> <span data-i18n="notif_rate_changes">Изменение ставок на маршрутах</span></label>
       <label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer"><input type="checkbox" checked> <span data-i18n="notif_my_status">Статус моих заявок</span></label>
     </div>
+    </details>
     <details id="passwordChangeBlock" class="form-group">
       <summary data-i18n="auth_change_title">Сменить пароль</summary>
       <div class="form-group">
@@ -1483,17 +1515,18 @@ window.loadYmapsLazy = function(cb, onError) {
       <div id="changePasswordError" style="color:#e74c3c;font-size:13px;display:none" role="alert"></div>
       <button type="button" id="btnChangePassword" class="btn-secondary" onclick="changePassword()" data-i18n="auth_change_submit">Сменить пароль и войти заново</button>
     </details>
-    <button id="saveSettingsBtn" class="btn-primary" onclick="saveSettings()"><span data-i18n="None"><span data-i18n="btn_save">💾 Сохранить</span></span></button>
-    <button class="btn-secondary" onclick="closeModal('settingsOverlay')" data-i18n="btn_cancel_form">Отмена</button>
-  </div>
-
-  <!-- DANGER ZONE: Удаление аккаунта (ADR-010) — скрыта по умолчанию -->
-  <div style="margin-top:24px">
-    <button onclick="this.style.display='none';document.getElementById('dangerZone').style.display='block'" style="background:none;border:none;color:#e74c3c;font-size:13px;cursor:pointer;padding:0;text-decoration:underline" data-i18n="btn_delete_account">⚠️ Удалить аккаунт</button>
-    <div id="dangerZone" style="display:none;padding:16px;border:1.5px solid #e74c3c;border-radius:12px;background:#fff5f5;margin-top:8px">
-      <h4 style="color:#e74c3c;margin:0 0 8px;font-size:15px">⚠️ Опасная зона</h4>
-      <p style="font-size:13px;color:#666;margin:0 0 14px;line-height:1.5" data-i18n="delete_retention_hint">Удаление необратимо. Активные грузы будут отменены. Профиль будет обезличен; выданные акты с реквизитами сохранятся у участников сделок.</p>
-      <button onclick="openDeleteAccountModal()" style="background:#e74c3c;color:#fff;border:none;padding:10px 20px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer">🗑️ Удалить аккаунт</button>
+    <!-- DANGER ZONE: Удаление аккаунта (ADR-010) — скрыта по умолчанию -->
+    <div class="cf-danger">
+      <button onclick="this.style.display='none';document.getElementById('dangerZone').style.display='block'" style="background:none;border:none;color:#e74c3c;font-size:13px;cursor:pointer;padding:0;text-decoration:underline" data-i18n="btn_delete_account">⚠️ Удалить аккаунт</button>
+      <div id="dangerZone" style="display:none;padding:16px;border:1.5px solid #e74c3c;border-radius:12px;background:#fff5f5;margin-top:8px">
+        <h4 style="color:#e74c3c;margin:0 0 8px;font-size:15px">⚠️ Опасная зона</h4>
+        <p style="font-size:13px;color:#666;margin:0 0 14px;line-height:1.5" data-i18n="delete_retention_hint">Удаление необратимо. Активные грузы будут отменены. Профиль будет обезличен; выданные акты с реквизитами сохранятся у участников сделок.</p>
+        <button onclick="openDeleteAccountModal()" style="background:#e74c3c;color:#fff;border:none;padding:10px 20px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer">🗑️ Удалить аккаунт</button>
+      </div>
+    </div>
+    <div class="cf-actions">
+      <button class="btn-secondary" onclick="closeModal('settingsOverlay')" data-i18n="btn_cancel_form">Отмена</button>
+      <button id="saveSettingsBtn" class="btn-primary" onclick="saveSettings()"><span data-i18n="None"><span data-i18n="btn_save">💾 Сохранить</span></span></button>
     </div>
   </div>
 </div>
@@ -1566,10 +1599,7 @@ window.loadYmapsLazy = function(cb, onError) {
 </div>
 
 <!-- AI DISPATCHER FAB -->
-<button class="ai-fab" onclick="toggleAI()" title="Твой AI Диспетчер" aria-label="Твой AI Диспетчер" style="font-size:0">
-  <img src="mari-avatar-v2.webp" alt="Mari" width="56" height="56" style="border-radius:50%;object-fit:cover;object-position:center top">
-  <div class="ai-badge"></div>
-</button>
+
 <div class="ai-chat" id="aiChat">
   <div class="ai-chat-header">
     <div class="ai-avatar" style="background:transparent;overflow:hidden;width:40px;height:40px;border-radius:50%"><img src="mari-avatar-v2.webp" alt="Mari" width="40" height="40" style="object-fit:cover;object-position:center top;border-radius:50%"></div>
@@ -1665,27 +1695,68 @@ window.loadYmapsLazy = function(cb, onError) {
 </div>
 
 <!-- ═══ FOOTER ═══ -->
-<div style="background:#1a1a2e;color:#888;font-size:12px;text-align:center;padding:16px;padding-bottom:var(--bnav-clearance,80px)">
-  <div style="margin-bottom:6px">
-    <span style="color:#f7b731;font-weight:700">CaucasHub</span><span style="color:#fff">.ge</span>
-    <span style="margin:0 8px;color:#444">·</span>
-    <span data-i18n="footer_slogan">Биржа грузов и транспорта</span>
+<footer class="market-footer">
+  <div class="mf-inner">
+    <div class="mf-brand">
+      <button type="button" class="mf-home">Caucas<span>Hub</span><small>.ge</small></button>
+      <p data-i18n="footer_slogan">Биржа грузов и транспорта</p>
+    </div>
+    <section class="mf-group">
+      <h2><span id="mfPlatform" data-mf-ka="პლატფორმა">Платформа</span>
+        <button type="button" aria-labelledby="mfPlatform" aria-expanded="false" aria-controls="mfPlatformLinks">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+      </h2>
+      <div class="mf-links" id="mfPlatformLinks">
+        <a href="/legal/operator.html?lang=ru" data-legal-page="operator" data-legal-published hidden class="footer-legal-link">Оператор и контакты</a>
+        <button type="button" onclick="openAdvertisePage()" data-mf-ka="რეკლამა საიტზე">Реклама на сайте</button>
+      </div>
+    </section>
+    <section class="mf-group">
+      <h2><span id="mfDocuments" data-mf-ka="დოკუმენტები">Документы</span>
+        <button type="button" aria-labelledby="mfDocuments" aria-expanded="false" aria-controls="mfDocumentLinks">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+      </h2>
+      <div class="mf-links" id="mfDocumentLinks">
+        <a href="#" data-legal-legacy onclick="document.getElementById('rulesOverlay').classList.add('on');return false" class="footer-legal-link" data-i18n="footer_rules">📋 Правила и ответственность</a>
+        <a href="/legal/terms.html?lang=ru" data-legal-page="terms" data-legal-published hidden class="footer-legal-link">Условия платформы</a>
+        <a href="/legal/order-conditions.html?lang=ru" data-legal-page="order_terms" data-legal-published hidden class="footer-legal-link">Условия заказа перевозки</a>
+        <a href="/legal/documents-help.html?lang=ru" data-legal-page="documents_help" data-legal-published hidden class="footer-legal-link">Документы и акты</a>
+        <a href="/legal/privacy.html?lang=ru" data-legal-page="privacy" data-legal-published hidden class="footer-legal-link">Конфиденциальность</a>
+      </div>
+    </section>
+    <div class="mf-tools">
+      <button type="button" class="ai-fab" onclick="toggleAI()" title="Твой AI Диспетчер" aria-label="Твой AI Диспетчер" style="font-size:0">
+        <img src="mari-avatar-v2.webp" alt="Mari" width="56" height="56" style="border-radius:50%;object-fit:cover;object-position:center top">
+        <div class="ai-badge"></div>
+      </button>
+      <a href="https://t.me/caucashub_bot" rel="noopener noreferrer" target="_blank" class="mf-support">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 15v-3a9 9 0 0 1 18 0v4a4 4 0 0 1-4 4h-4"/><rect x="3" y="11" width="5" height="7" rx="2"/><rect x="16" y="11" width="5" height="7" rx="2"/></svg>
+        <span data-i18n="footer_support">Поддержка</span>
+      </a>
+      <button type="button" class="mf-up">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21V4m-8 8 8-8 8 8"/></svg>
+        <span class="header-sr" data-mf-ka="ზემოთ">Наверх</span>
+      </button>
+    </div>
+    <div class="mf-bottom">
+      <span>© 2026 CaucasHub.ge</span>
+      <button type="button" aria-expanded="false" aria-controls="statsBar">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7 16v-5m5 5V7m5 9v-3"/></svg>
+        <span data-mf-ka="ბირჟის სტატისტიკა">Статистика биржи</span>
+      </button>
+    </div>
+    <div class="stats-bar" id="statsBar" hidden>
+      <span><span class="dot"></span><strong id="statLoads">—</strong> <span data-i18n="stat_loads">грузов</span></span>
+      <span><strong id="statTrucks">—</strong> <span data-i18n="stat_trucks">публикаций транспорта за 24ч</span></span>
+      <span><strong id="statCompanies">—</strong> <span data-i18n="stat_companies">профилей</span></span>
+      <span><strong id="statUsers">—</strong> <span data-i18n="stat_users">пользователей</span></span>
+      <span><span class="dot dot-green"></span><strong id="statOnlineUsers">—</strong> <span data-i18n="stat_online">онлайн</span></span>
+      <span id="statsDataStatus" class="stats-data-status" role="status"></span>
+    </div>
   </div>
-  <div>
-    <a href="#" data-legal-legacy onclick="document.getElementById('rulesOverlay').classList.add('on');return false" class="footer-legal-link" data-i18n="footer_rules">📋 Правила и ответственность</a>
-    <a href="/legal/terms.html?lang=ru" data-legal-page="terms" data-legal-published hidden class="footer-legal-link">Условия платформы</a>
-    <a href="/legal/privacy.html?lang=ru" data-legal-page="privacy" data-legal-published hidden class="footer-legal-link">Конфиденциальность</a>
-    <a href="/legal/operator.html?lang=ru" data-legal-page="operator" data-legal-published hidden class="footer-legal-link">Оператор и контакты</a>
-    <a href="/legal/order-conditions.html?lang=ru" data-legal-page="order_terms" data-legal-published hidden class="footer-legal-link">Условия заказа перевозки</a>
-    <a href="/legal/documents-help.html?lang=ru" data-legal-page="documents_help" data-legal-published hidden class="footer-legal-link">Документы и акты</a>
-    <span style="color:#444">·</span>
-    <a href="https://t.me/caucashub_bot" target="_blank" style="color:#888;text-decoration:none;margin:0 8px">💬 <span data-i18n="footer_support">Поддержка</span></a>
-    <span style="color:#444">·</span>
-    <a href="#" onclick="openAdvertisePage();return false" style="color:#f7b731;text-decoration:none;margin:0 8px" data-i18n="footer_advertise">📢 Реклама на сайте</a>
-    <span style="color:#444">·</span>
-    <span style="margin:0 8px">© 2026 CaucasHub.ge</span>
-  </div>
-</div>
+</footer>
 
 <!-- ═══ MODAL: DEMO NOTICE (ADR-012) ═══ -->
 <div class="overlay" id="demoNoticeOverlay" onclick="closeOverlay('demoNoticeOverlay',event)" style="z-index:9999">
@@ -1702,17 +1773,17 @@ window.loadYmapsLazy = function(cb, onError) {
   </div>
 </div>
 
-<script src="api.js?v=20261207-legal-workflow-session-sync"></script>
+<script src="api.js?v=20261230-cards"></script>
 <script src="route-distance.js?v=20261030-road-distance"></script>
 <script src="location-presentation.js?v=20261030-address-language"></script>
 <script src="public-profile.js?v=20261030-public-profile"></script>
-<script src="main.js?v=20261230-cab"></script>
-<script src="mobile-search.js?v=20261230-mobile-search"></script>
+<script src="main.js?v=20261230-cards"></script>
+<script src="mobile-search.js?v=20261230-cards"></script>
 <script src="marketplace-intent.js?v=20261206-driver-journey"></script>
 <script src="legal-workflow.js?v=20261207-legal-workflow"></script>
 <script src="messages.js?v=20261230-cab"></script>
 <script src="locations.js?v=20261030-address-language"></script>
-<script src="ai-dispatcher.js?v=20261229-mobile-nav"></script>
+<script src="ai-dispatcher.js?v=20261230-cards"></script>
 
 <!-- ═══ PWA: баннер установки ═══ -->
 <div id="pwaInstallBanner" style="display:none;position:fixed;bottom:0;left:0;right:0;z-index:9990;background:#1a1a2e;color:#fff;padding:14px 16px;box-shadow:0 -4px 20px rgba(0,0,0,.3);align-items:center;gap:12px;animation:slideUp .3s ease">
@@ -2144,7 +2215,8 @@ window.loadYmapsLazy = function(cb, onError) {
  <p id="documentRequisitesMessage"></p><p id="documentRequisitesCounterparty" hidden></p>
  <button type="button" id="documentRequisitesOwn" onclick="openOwnDocumentRequisites()"><span id="documentRequisitesOwnLabel">Заполнить мои реквизиты</span></button>
 </aside>
-<script src="desktop-market.js?v=20261230-cab"></script>
+<script src="desktop-market.js?v=20261230-cards"></script>
 <script src="cabinet.js?v=20261230-cab"></script>
+<script src="market-footer.js?v=20261230-cards"></script>
 </body>
 </html>

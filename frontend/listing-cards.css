@@ -1,0 +1,122 @@
+/* Shared public listing layout. Cabinet rows and ad placements have their own CSS. */
+.listing-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.listing-sort[hidden]{display:none!important}
+.listing-sort{display:flex;gap:5px;align-items:center;margin-left:auto;color:#505f77;max-width:100%}
+.listing-sort label{min-width:0}
+.listing-sort select,.ms-summary .listing-sort select{line-height:1.3;font-family:inherit;font-size:13px;font-weight:500;color:#48566f;background:transparent;border:0;cursor:pointer;min-height:40px;max-width:100%}
+.listing-sort select:focus-visible,.card-load:focus-visible,.market-listing button:focus-visible{outline:3px solid #3063af;outline-offset:-3px;border-radius:8px}
+.listing-sort svg{flex:none}
+.ms-summary:has(.listing-sort:not([hidden])) #transportCount{margin-right:auto}
+.ms-summary:has(.listing-sort:not([hidden])) #transportFreshness{font-size:12px}
+.market-listing{font-size:14px;line-height:1.35;color:#191b31}
+.market-listing *{min-width:0;overflow-wrap:anywhere}
+.market-listing .arrow{color:#d88500}
+.listing-start,.listing-mid,.listing-time>div:first-child,.listing-base,.listing-party,.listing-flags,.listing-top{display:flex;align-items:center;gap:8px}
+.listing-start{gap:18px}
+.listing-start>div{min-width:0}
+.listing-art{display:block;flex:none;width:54px;height:auto;object-fit:contain}
+.listing-party,.listing-flags{flex-wrap:wrap;gap:4px 8px;margin-top:5px;font-size:12px;color:#596980}
+.listing-party .public-profile-link{text-decoration:none;line-height:1.4}
+.listing-party .public-profile-link:hover{color:#2357a2;text-decoration:underline}
+.listing-party .public-profile-link:first-of-type{font-weight:500}
+.road-distance-badge[data-road-distance-status=unavailable]{display:none}
+.listing-party .road-distance-badge{font:inherit;color:inherit}
+.market-listing .listing-amount{font-weight:700;font-size:18px;text-align:right;line-height:1.25;letter-spacing:-.35px;font-variant-numeric:tabular-nums}
+.market-listing .listing-amount.flexible{font-size:14px;letter-spacing:0}
+.market-listing small,.listing-note{display:block;font-size:12.5px;font-weight:400;color:#596980;line-height:1.4;margin-top:5px;letter-spacing:0}
+.listing-spec,.listing-time{font-weight:600}
+.listing-spec>span,.listing-note{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.listing-note{-webkit-line-clamp:1}
+.listing-calendar{flex:none;color:#687690}
+.listing-time small{padding-left:24px}
+.listing-time .transport-confirmation{margin-top:4px;font-size:12px;line-height:1.4;color:#815509}
+.transport-status-confirmed .listing-time .transport-confirmation{color:#107354}
+.listing-time .transport-confirmation:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;vertical-align:middle;margin-right:5px}
+.market-listing .listing-action{justify-self:end;text-align:right}
+.market-listing :is(.card-btn-edit,.card-btn-del){border-radius:10px;min-width:40px;min-height:40px;padding:6px;font-size:15px}
+:is(#cargoList,#transportList) .card-load .market-listing .listing-action:last-child button.card-btn-resp:not(:disabled){
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;font-family:inherit;font-size:13px;font-weight:700;line-height:1.3;
+  min-height:41px;max-width:100%;color:#322708;background:#fff1c8;border:0;border-radius:12px;padding:9px 14px;white-space:normal;transition:background .16s;
+}
+:is(#cargoList,#transportList) .card-load .market-listing .listing-action:last-child button.card-btn-resp:not(:disabled):hover{background:#ffcf60}
+.market-listing .card-btn-resp:not(:disabled):after{content:"";flex:none;width:6px;height:6px;border-top:1.5px solid;border-right:1.5px solid;transform:rotate(45deg)}
+.market-listing .card-btn-resp:disabled{background:#e4f6ec!important;color:#166344!important;white-space:normal}
+@media(min-width:1101px){
+  html.dm-ready{--dm-width:min(92%,1216px)}
+  html.dm-ready .header{padding-inline:max(4%,(100% - 1216px)/2)}
+}
+@media(min-width:769px){
+  .dm-ready .listing-sort{order:3;margin-left:22px}
+  .dm-ready :is(.load-search-reset,.dm-reset){margin-left:auto}
+  .dm-ready :is(#sec-loads,#sec-trucks){--listing-cols:minmax(0,2.25fr) minmax(0,1fr) minmax(0,1.22fr) minmax(0,.78fr) minmax(140px,.9fr)}
+  .dm-ready :is(#sec-loads,#sec-trucks) :is(.thead.listing-head,.row-desktop.market-listing){
+    grid-template-columns:var(--listing-cols)!important;gap:14px;align-items:center;
+  }
+  .dm-ready #sec-loads :is(.thead.listing-head,.row-desktop.market-listing)>:nth-child(5){grid-column:auto;grid-row:auto}
+  .dm-ready :is(#sec-loads,#sec-trucks) .listing-head{padding:11px 20px!important}
+  .dm-ready .listing-head>div:nth-child(4){text-align:right}
+  .dm-ready :is(#cargoList,#transportList) .card-load{background:#fff!important}
+  .dm-ready :is(#cargoList,#transportList) .card-load:last-child .market-listing{border-bottom:0!important}
+  .dm-ready .market-listing .route{font-size:17px;letter-spacing:-.25px}
+  .dm-ready .market-listing .listing-amount{padding-left:2px}
+  .dm-ready .market-listing .listing-action{width:100%}
+  .dm-ready .listing-action>div{justify-content:flex-end}
+  .dm-ready .market-listing .card-btn-resp{width:100%}
+  .dm-ready[lang=ka] .market-listing .route{letter-spacing:0}
+}
+@media(min-width:769px) and (max-width:1100px){
+  .dm-ready :is(#sec-loads,#sec-trucks){--listing-cols:minmax(0,2fr) minmax(0,1.05fr) minmax(0,1fr) minmax(0,.85fr) minmax(106px,1fr)}
+  .dm-ready :is(#sec-loads,#sec-trucks) :is(.thead.listing-head,.row-desktop.market-listing){gap:10px;padding:12px!important}
+  .dm-ready .market-listing .route,.market-listing .listing-amount{font-size:15px}
+  .listing-start{gap:8px}
+  .listing-art{width:39px}
+  .listing-party,.listing-time .transport-confirmation,.market-listing small{font-size:11.5px}
+  :is(#cargoList,#transportList) .card-load .market-listing .listing-action:last-child button.card-btn-resp:not(:disabled){padding:8px 5px;font-size:12px}
+  .market-listing .card-btn-resp:not(:disabled):after{display:none}
+  .market-listing .listing-amount.flexible{font-size:12px}
+  .listing-time small{padding:0}
+}
+@media(max-width:768px){
+  .ms-summary{flex-wrap:wrap;gap:2px 8px}
+  .ms-summary .listing-sort{order:4}
+  .ms-summary .listing-sort svg{width:16px;height:16px}
+  .ms-summary>:first-child{max-width:100%}
+  #sec-loads,#sec-trucks{padding-bottom:16px!important;background:#f2f4f8}
+  #cargoList,#transportList{padding:0 16px;display:flex;flex-direction:column;gap:11px}
+  :is(#cargoList,#transportList) .card-load{
+    box-shadow:0 1px 3px #1f274009;border:1px solid #dce2ec;border-radius:16px;margin:0;
+    background:#fff;scroll-margin-block:90px var(--bnav-clearance,110px);
+  }
+  .row-mobile.market-listing{padding:14px 14px 11px}
+  .listing-top{align-items:baseline;justify-content:space-between}
+  .market-listing .card-route-new{font-size:17px;font-weight:700;letter-spacing:-.32px;line-height:1.32;overflow:visible;white-space:normal}
+  html[lang=ka] .market-listing .card-route-new{letter-spacing:0}
+  .listing-amount{flex:none;max-width:40%}
+  .listing-amount small{display:none}
+  .listing-mid{margin:12px 0 13px;gap:12px}
+  .listing-art{width:48px}
+  .listing-mid>div{flex:1}
+  .listing-spec{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 6px;font-size:14px}
+  .listing-spec small{display:inline;margin:0;font-size:13px}
+  .listing-spec small:before{content:"·";margin-right:6px}
+  .listing-time,.listing-time>div:first-child{gap:4px 7px}
+  .listing-time{display:flex;flex-wrap:wrap;align-items:center;font-size:12.5px;color:#58677b;font-weight:400;margin-top:6px}
+  .listing-time .transport-confirmation,.listing-time .road-distance-badge{margin:0;font:inherit}
+  .listing-note{margin-top:3px}
+  .listing-base{border-top:1px solid #e3e8f0;padding-top:10px;justify-content:space-between;gap:6px}
+  .listing-party{margin:0;font-size:13px}
+  .listing-action{max-width:48%;flex:none}
+  :is(#cargoList,#transportList) .card-load .market-listing .listing-action:last-child button.card-btn-resp:not(:disabled){min-height:44px;padding:9px 12px}
+  .market-listing :is(.card-btn-edit,.card-btn-del){min-width:44px;min-height:44px}
+}
+@media(max-width:369px){
+  #cargoList,#transportList{padding:0 10px}
+  .row-mobile.market-listing{padding:12px 10px 10px}
+  .market-listing .card-route-new,.market-listing .listing-amount{font-size:15.5px}
+  .market-listing .listing-amount.flexible{font-size:12px}
+  .listing-art{width:38px}
+  .listing-mid{gap:8px}
+  .listing-party{font-size:12px}
+  :is(#cargoList,#transportList) .card-load .market-listing .listing-action:last-child button.card-btn-resp:not(:disabled){padding:7px 10px;font-size:12px}
+  .market-listing .card-btn-resp:not(:disabled):after{display:none}
+}

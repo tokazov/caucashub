@@ -1032,7 +1032,7 @@ function renderLoads(data){
   // Apply the same search after refreshes and language changes.
   if(typeof filterLoadData==='function') data=filterLoadData(data);
   // Фильтруем занятые грузы
-  data = data.filter(d=>d.status!=='taken');
+  data = listingOrder(data.filter(d=>d.status!=='taken'),false);
   const _l = (typeof lang !== 'undefined' && lang) || 'ru'; const T = (typeof TRANSLATIONS !== 'undefined' && (TRANSLATIONS[_l] || TRANSLATIONS['ru'])) || {};
   document.getElementById('fcount').textContent = data.length + ' ' + (T.fcount_suffix || 'грузов');
   const list=document.getElementById('cargoList');
@@ -1065,74 +1065,35 @@ function renderLoads(data){
     else if(d.badge==='new') badgeHtml = `<span class="badge-fresh-new">${(TRANSLATIONS[lang]||TRANSLATIONS['ru']).badge_new||'НОВЫЙ'}</span>`;
     else if(d.scope==='intl') badgeHtml = `<span class="badge-intl-new">${(TRANSLATIONS[lang]||TRANSLATIONS['ru']).badge_intl||'МЕЖД.'}</span>`;
 
-    // Тип кузова — цвет тега
-    const typeColors = {
-      tent:{bg:'#f3e5f5',t:'#6a1b9a'},ref:{bg:'#e3f2fd',t:'#1565c0'},
-      bort:{bg:'#e8f5e9',t:'#2e7d32'},termos:{bg:'#fff3e0',t:'#bf360c'},
-      gazel:{bg:'#fce4ec',t:'#880e4f'},container:{bg:'#f0f2f5',t:'#555'},
-      auto:{bg:'#e8eaf6',t:'#283593'},other:{bg:'#f0f2f5',t:'#555'}
-    };
-    const tc = typeColors[d.type] || typeColors.tent;
-
     // Кнопки справа
     const _alreadyResponded = typeof _orders !== 'undefined' && _orders.some(o => o.loadId === d.id);
     const rightBtns = isOwn
       ? `<div style="display:flex;gap:6px">
-           <button class="card-btn-edit" onclick="event.stopPropagation();editMyLoad(${d.id})">✏️</button>
-           <button class="card-btn-del" onclick="event.stopPropagation();deleteMyLoad(${d.id})">🗑</button>
+           <button class="card-btn-edit" aria-label="${lang==='ge'?'რედაქტირება':'Изменить'}" onclick="event.stopPropagation();editMyLoad(${Number(d.id)})">✏️</button>
+           <button class="card-btn-del" aria-label="${lang==='ge'?'წაშლა':'Удалить'}" onclick="event.stopPropagation();deleteMyLoad(${Number(d.id)})">🗑</button>
          </div>`
       : d.is_demo
         ? `<button class="card-btn-resp" style="background:#f0f2f5;color:#999;font-size:11px;cursor:pointer" onclick="event.stopPropagation();openAuth('register')">${(TRANSLATIONS[lang]||TRANSLATIONS['ru']).card_register_to_respond||'🔒 Зарегистрируйтесь'}</button>`
         : _alreadyResponded
         ? `<button class="card-btn-resp" style="background:#2ecc71;color:#fff;font-size:12px;cursor:default" disabled onclick="event.stopPropagation()">${(TRANSLATIONS[lang]||TRANSLATIONS['ru']).card_sent||'✅ Отправлено'}</button>`
-        : `<button class="card-btn-resp" onclick="event.stopPropagation();openCargo(window.allLoads.find(x=>x.id==${d.id})||d)">${(TRANSLATIONS[lang]||TRANSLATIONS['ru']).card_respond||'Отклик'}</button>`;
+        : `<button class="card-btn-resp" onclick="event.stopPropagation();openCargo(window.allLoads?.find(x=>x.id==${Number(d.id)})||this.closest('.card-load')._load)">${(TRANSLATIONS[lang]||TRANSLATIONS['ru']).card_respond||'Отклик'}</button>`;
 
     const row = document.createElement('div');
     row.className = cardCls;
     row.onclick = () => openCargo(d);
 
-    // Десктопная строка (таблица)
-    const desktopHtml = `
-      <div class="row-desktop">
-        <div>
-          <div class="route">${esc(cargoEndpointLabel(d,'from'))} <span class="arrow">→</span> ${esc(cargoEndpointLabel(d,'to'))}</div>
-          <div class="sub">${publicUserName(d.co,d.userId??d.user_id)} ${publicUserName(publicRatingLabel(d),d.userId??d.user_id)}</div>
-          <div style="margin-top:3px">${badgeHtml}<span class="road-distance-badge" data-road-distance></span></div>
-        </div>
-        <div style="font-size:13px;color:#333">${d.kg.toLocaleString()} ${(TRANSLATIONS[lang]||TRANSLATIONS['ru']).unit_kg||'кг'}</div>
-        <div><span class="tag" style="background:${tc.bg};color:${tc.t}">${typeof getTypeLabel==="function"?getTypeLabel(d.type||"tent"):d.typeLabel}</span></div>
-        <div class="price">${esc(d.cur||'₾')}${d.price.toLocaleString()}</div>
-        <div style="font-size:12px;font-weight:600;color:#555">${esc(dateStr||'—')}</div>
-        <div onclick="event.stopPropagation()">${rightBtns}</div>
-      </div>
-    `;
-
-    // Мобильная карточка
-    const mobileHtml = `
-      <div class="row-mobile">
-        <div class="card-main-row">
-          <div class="card-left">
-            <div class="card-route-new">${esc(cargoEndpointLabel(d,'from'))} <span class="arr">→</span> ${esc(cargoEndpointLabel(d,'to'))}</div>
-            <div class="card-meta-row">
-              ${badgeHtml}
-              <span class="card-co-new">${publicUserName(d.co,d.userId??d.user_id)} ${publicUserName(publicRatingLabel(d),d.userId??d.user_id)}</span>
-            </div>
-          </div>
-          <div class="card-right-col">
-            <div class="card-price-new">${esc(d.cur||'₾')}${d.price.toLocaleString()}</div>
-            <div onclick="event.stopPropagation()">${rightBtns}</div>
-          </div>
-        </div>
-        <div class="card-footer-row">
-          <span class="card-type-tag" style="background:${tc.bg};color:${tc.t}">${typeof getTypeLabel==="function"?getTypeLabel(d.type||"tent"):d.typeLabel}</span>
-          <span>${d.kg.toLocaleString()} ${(TRANSLATIONS[lang]||TRANSLATIONS['ru']).unit_kg||'кг'}</span>
-          ${dateStr ? `<span>${dateStr}</span>` : ''}
-          <span class="road-distance-badge" data-road-distance></span>
-        </div>
-      </div>
-    `;
-
-    row.innerHTML = desktopHtml + mobileHtml;
+    row._load=d;
+    row.tabIndex=0;
+    row.onkeydown=e=>{
+      if(e.target===row&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openCargo(d);}
+    };
+    const id=d.userId??d.user_id;
+    const rating=publicRatingLabel(d);
+    row.innerHTML=listingBody(d,{
+      route:esc(cargoEndpointLabel(d,'from'))+' <span class="arrow">→</span> '+esc(cargoEndpointLabel(d,'to')),
+      owner:publicUserName(d.co,id)+' '+publicUserName(rating===T.public_new_carrier?T.list_unrated:rating,id),
+      when:dateStr,badges:badgeHtml,actions:rightBtns
+    });
     list.appendChild(row);
     bindCargoRoadDistance(d,[...row.querySelectorAll('[data-road-distance]')],row);
 
@@ -3759,7 +3720,10 @@ const TRANSLATIONS = {
     label_sum: 'Сумма',
     sig_shipper: 'Отправитель',
     sig_carrier: 'Перевозчик',
-    card_respond: 'Предложить перевозку',
+    card_respond: 'Откликнуться',
+    list_route:'Маршрут', list_price:'Цена', list_cargo:'Груз и кузов', list_vehicle:'Транспорт',
+    list_loading:'Загрузка', list_available:'Доступность', list_unrated:'Без отзывов',
+    list_sort:'Сортировка', list_recent:'Сначала новые', list_low:'Сначала дешевле', list_high:'Сначала дороже',
     card_register_to_respond: '🔒 Зарегистрируйтесь',
     card_sent: '✅ Отправлено',
     warn_already_responded: '⚠️ Вы уже откликались на этот груз',
@@ -4009,7 +3973,7 @@ const TRANSLATIONS = {
     err_load_duplicate_payload: 'Груз уже сохранён с другими данными. Проверьте «Мои грузы».',
     err_response_save: 'Не удалось отправить отклик. Попробуйте ещё раз.',
     transport_confirm_availability: 'Уточнить доступность',
-    transport_count_suffix: 'предложений транспорта',
+    transport_count_suffix: 'машин',
     transport_empty_title: 'Предложений нет',
     transport_empty_sub: 'По выбранному маршруту пока нет транспорта. Оставьте заявку на перевозку или запросите помощь.',
     transport_interested: "Мне нужно перевезти груз",
@@ -4092,8 +4056,8 @@ const TRANSLATIONS = {
     transport_recheck: 'Подтвердить доступность',
     transport_rechecked: 'Доступность подтверждена. Даты сохранены.',
     transport_needs_check: 'Подтвердите, если машина ещё свободна',
-    transport_count_one: 'предложение транспорта',
-    transport_count_few: 'предложения транспорта',
+    transport_count_one: 'машина',
+    transport_count_few: 'машины',
     transport_today_pending: 'Подтверждаем…',
     transport_today_success: 'Машина доступна до конца дня по Тбилиси.',
     transport_today_error: 'Не удалось подтвердить доступность. Обновите список и проверьте объявление.',
@@ -4425,7 +4389,10 @@ const TRANSLATIONS = {
     label_sum: 'თანხა',
     sig_shipper: 'გამგზავნი',
     sig_carrier: 'გადამზიდველი',
-    card_respond: 'გადაზიდვის შეთავაზება',
+    card_respond: 'გამოხმაურება',
+    list_route:'მარშრუტი', list_price:'ფასი', list_cargo:'ტვირთი და ძარა', list_vehicle:'ტრანსპორტი',
+    list_loading:'ჩატვირთვა', list_available:'ხელმისაწვდომობა', list_unrated:'შეფასებების გარეშე',
+    list_sort:'დალაგება', list_recent:'ჯერ ახალი', list_low:'ჯერ იაფი', list_high:'ჯერ ძვირი',
     card_register_to_respond: '🔒 დარეგისტრირდით',
     card_sent: '✅ გაგზავნილია',
     warn_already_responded: '⚠️ ამ ტვირთზე უკვე გამოეხმაურეთ',
@@ -4869,7 +4836,7 @@ const TRANSLATIONS = {
     err_load_duplicate_payload: 'ტვირთი უკვე შენახულია სხვა მონაცემებით. შეამოწმეთ „ჩემი ტვირთები“.',
     err_response_save: 'გამოხმაურების გაგზავნა ვერ მოხერხდა. სცადეთ ხელახლა.',
     transport_confirm_availability: 'დააზუსტეთ ხელმისაწვდომობა',
-    transport_count_suffix: 'ტრანსპორტის შეთავაზება',
+    transport_count_suffix: 'მანქანა',
     transport_empty_title: 'შეთავაზებები არ არის',
     transport_empty_sub: 'არჩეულ მარშრუტზე ტრანსპორტი ჯერ არ არის. დატოვეთ გადაზიდვის განაცხადი ან ითხოვეთ დახმარება.',
     transport_interested: "ტვირთის გადაზიდვა მჭირდება",
@@ -7634,6 +7601,7 @@ window.loadTransportOffers = async function(fromCity, toCity, truckType, offset)
   var isVisible=function(){return !section||section.classList.contains('active');};
   var list=document.getElementById('transportList');
   var cnt=document.getElementById('transportCount');
+  if(isVisible())listingOrder([],true);
   if(cnt&&isVisible()) cnt.textContent='';
   if(list&&isVisible()) list.innerHTML='<div style="text-align:center;padding:40px;color:#aaa">'+esc((TRANSLATIONS[lang]||TRANSLATIONS.ru).transport_loading||'⏳ Загружаем...')+'</div>';
   var params=transportSearchParams(fromCity,toCity,truckType,offset);
@@ -7728,86 +7696,35 @@ function renderTransportOffers() {
     count.textContent=_transportTotal+' '+(words['transport_count_'+form]||words.transport_count_suffix);
   }
   if(!_transportOffers.length) {
+    listingOrder([],true);
     list.innerHTML = publicListingEmpty('transport');
     return;
   }
-  var tk   = typeof getToken === 'function' ? getToken() : null;
-  var html = _transportOffers.map(function(o) {
-    var datesExpired = o.dates_expired === true;
-    var freshness = transportAvailabilityLabel(o);
-    var status = o.availability_status||(datesExpired?'expired':'unconfirmed');
+  var html = listingOrder(_transportOffers,true).map(function(o) {
+    var datesExpired = o.dates_expired === true || o.availability_status==='expired';
+    var freshness = transportAvailabilityLabel(datesExpired?{...o,availability_status:'expired'}:o);
+    var status = datesExpired?'expired':o.availability_status||'unconfirmed';
     var needsReview = o.capacity_valid===false;
     var qualityWarning = (TRANSLATIONS[lang]||TRANSLATIONS.ru).transport_capacity_review||'Параметры транспорта требуют проверки';
     var availabilityText = (TRANSLATIONS[lang]||TRANSLATIONS.ru).transport_confirm_availability || 'Уточнить доступность';
     var urgBadge = o.urgent && !datesExpired && status==='confirmed' ? '<span class="badge-urgent-new">⚡ ' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).badge_urgent||'СРОЧНО') + '</span>' : '';
-    var cap = o.capacity_kg ? Number(o.capacity_kg/1000).toLocaleString(lang==='ge'?'ka-GE':'ru-RU',{maximumFractionDigits:6}) + ((TRANSLATIONS[lang]||TRANSLATIONS.ru).unit_t||' т') : '';
-    var price = o.price ? o.price.toLocaleString() + ' ₾' : (o.price_usd ? '$' + o.price_usd : '');
     var dateFrom = o.available_from ? formatDate(o.available_from) : '';
     var dateTo   = o.available_to   ? ' – ' + formatDate(o.available_to) : '';
-    var availability = datesExpired ? esc(availabilityText) : dateFrom + dateTo;
-    var actionBtn = '<button onclick="openTransportDetails(' + o.id + ',this)" class="card-btn-resp">' + esc((TRANSLATIONS[lang]||TRANSLATIONS.ru).transport_details||'Подробнее') + '</button>';
+    var availability = datesExpired ? availabilityText : dateFrom + dateTo;
+    var actionBtn = '<button onclick="openTransportDetails(' + Number(o.id) + ',this)" class="card-btn-resp">' + esc((TRANSLATIONS[lang]||TRANSLATIONS.ru).transport_details||'Подробнее') + '</button>';
 
     // null-guard: from_city/to_city/truck_type могут быть null
     var fromCity = esc(typeof translateCity==='function'?translateCity(o.from_city||'',o.from_location):o.from_city||'—');
     var toCity   = esc(typeof translateCity==='function'?translateCity(o.to_city||'',o.to_location):o.to_city||'—');
     var carrier  = publicUserName(o.company_name || ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).carrier_default||'Перевозчик'),o.user_id);
     var rating   = publicUserName(publicRatingLabel(o),o.user_id);
-    var capLabel = cap ? cap + ' ' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).unit_capacity||'вмест.') : '—';
-
-    // Цвет тега типа кузова — как в грузах
-    var typeColors = {
-      tent:{bg:'#f3e5f5',t:'#6a1b9a'},ref:{bg:'#e3f2fd',t:'#1565c0'},
-      bort:{bg:'#e8f5e9',t:'#2e7d32'},termos:{bg:'#fff3e0',t:'#bf360c'},
-      gazel:{bg:'#fce4ec',t:'#880e4f'},container:{bg:'#f0f2f5',t:'#555'},
-      auto:{bg:'#e8eaf6',t:'#283593'},other:{bg:'#f0f2f5',t:'#555'}
-    };
-    var tt = o.truck_type ? String(o.truck_type).toLowerCase() : 'other';
-    var tc = typeColors[tt] || typeColors.other;
-    var typeTag = '<span class="card-type-tag" style="background:' + tc.bg + ';color:' + tc.t + '">' + esc(getTypeLabel(o.truck_type || 'other')) + '</span>';
-
-    var cardClick = 'onclick="openTransportDetails(' + o.id + ',this)" onkeydown="if(event.target===this&&(event.key===\'Enter\'||event.key===\' \')){event.preventDefault();openTransportDetails(' + o.id + ',this)}"';
-    return '<div class="card-load transport-card transport-status-'+esc(status)+'" data-offer-id="'+esc(o.id)+'" tabindex="0" aria-label="'+esc((TRANSLATIONS[lang]||TRANSLATIONS.ru).transport_details||'Подробнее')+'" style="border-left:3px solid '+(status==='confirmed'&&!needsReview?'#2ecc71':'#d69c28')+';cursor:pointer" ' + cardClick + '>' +
-
-      // ── ДЕСКТОП: grid по колонкам заголовка ──
-      '<div class="row-desktop" style="grid-template-columns:2fr 1.5fr 0.8fr 0.8fr 1fr 1fr 100px">' +
-        '<div>' +
-          '<div class="route">' + fromCity + ' <span class="arrow">→</span> ' + toCity + '</div>' +
-          '<div style="margin-top:3px">' + urgBadge + (needsReview?'<span class="listing-warning">⚠ '+esc(qualityWarning)+'</span>':'') + '</div>' +
-          (o.notes ? '<div style="font-size:12px;color:#888;margin-top:2px">' + esc(String(o.notes).slice(0,60)) + '</div>' : '') +
-        '</div>' +
-        '<div style="font-size:13px;color:#333">' + carrier + '<br><span style="color:#888;font-size:11px">' + rating + '</span></div>' +
-        '<div style="font-size:13px;color:#333">' + (cap || '—') + '</div>' +
-        '<div>' + typeTag + '</div>' +
-        '<div class="price">' + (price || '—') + '</div>' +
-        '<div style="font-size:12px;font-weight:600;color:#555">' + availability + '<div class="transport-confirmation">'+esc(freshness)+'</div></div>' +
-        '<div onclick="event.stopPropagation()">' + actionBtn + '</div>' +
-      '</div>' +
-
-      // ── МОБИЛЬ: карточный вид ──
-      '<div class="row-mobile">' +
-        '<div class="card-main-row">' +
-          '<div class="card-left">' +
-            '<div class="card-route-new">' + fromCity + ' <span class="arr">→</span> ' + toCity + '</div>' +
-            '<div class="card-meta-row">' +
-              urgBadge +
-              '<span class="card-co-new">' + carrier + ' ' + rating + '</span>' +
-            '</div>' +
-          '</div>' +
-          '<div class="card-right-col">' +
-            (price ? '<div class="card-price-new">' + price + '</div>' : '') +
-            '<div onclick="event.stopPropagation()">' + actionBtn + '</div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="card-footer-row">' +
-          typeTag +
-          '<span>' + capLabel + '</span>' +
-          (availability ? '<span>' + availability + '</span>' : '') +
-          '<span class="transport-confirmation">'+esc(freshness)+'</span>' +
-          (needsReview?'<span class="listing-warning">⚠ '+esc(qualityWarning)+'</span>':'') +
-        '</div>' +
-      '</div>' +
-
-    '</div>';
+    var cardClick = 'onclick="openTransportDetails(' + Number(o.id) + ',this)" onkeydown="if(event.target===this&&(event.key===\'Enter\'||event.key===\' \')){event.preventDefault();openTransportDetails(' + Number(o.id) + ',this)}"';
+    return '<div class="card-load transport-card transport-status-'+esc(status)+'" data-offer-id="'+esc(o.id)+'" tabindex="0" aria-label="'+esc((TRANSLATIONS[lang]||TRANSLATIONS.ru).transport_details||'Подробнее')+'" '+cardClick+'>'+
+      listingBody(o,{
+        truck:true,route:fromCity+' <span class="arrow">→</span> '+toCity,owner:carrier+' '+rating,
+        when:availability,confirmation:freshness,badges:urgBadge,actions:actionBtn,
+        warning:needsReview?'<span class="listing-warning">⚠ '+esc(qualityWarning)+'</span>':''
+      })+'</div>';
   }).join('');
   var commit=function(){
     if(revision!==renderTransportOffers._revision||(section&&!section.classList.contains('active'))) return;
@@ -7816,6 +7733,83 @@ function renderTransportOffers() {
   };
   renderTransportOffers._frame=(window.requestAnimationFrame||function(cb){return setTimeout(cb,16);})(commit);
 }
+
+// Keep the server's order (including renewals) until an explicit price sort.
+// Compare only like currencies, keep expired offers last and never mutate listings.
+function listingOrder(items,truck){
+  const input=document.getElementById(truck?'transportSort':'loadSort');
+  if(!input)return items;
+  const price=d=>Number(d.price||d.price_usd)||0;
+  const currency=d=>truck?(d.price?'₾':'$'):d.cur||'₾';
+  const currencies=new Set(items.filter(d=>price(d)>0).map(currency));
+  const canSort=items.length>1 && currencies.size===1;
+  input.closest('.listing-sort').hidden=!canSort;
+  if(!canSort || input.value==='recent')return items;
+  const direction=input.value==='low'?1:-1;
+  return [...items].sort((a,b)=>{
+    const expiry=Number(a.dates_expired===true||a.availability_status==='expired')-Number(b.dates_expired===true||b.availability_status==='expired');
+    return expiry || Number(!price(a))-Number(!price(b)) || direction*(price(a)-price(b));
+  });
+}
+
+// Only public values go to the shared list. Route, owner, badges and actions
+// have already been built by the respective listing renderer.
+function listingBody(d,{truck=false,route,owner,when,badges,actions,confirmation='',warning=''}){
+  const ka=lang==='ge'||lang==='ka',locale=ka?'ka-GE':'ru-RU';
+  const tr=(ru,ge)=>ka?ge:ru;
+  const type=truck?d.truck_type||'other':d.type||'tent';
+  const desc=String(d.desc||'').trim();
+  const body=esc(getTypeLabel(type));
+  const image=truck
+    ? ({__proto__:null,ref:'cold',reftent:'cold',container:'container',tent:'tent',megatent:'tent',gazel:'van'})[type]||'truck'
+    : /мебел|диван|ავეჯ|დივან|furniture/i.test(desc)?'furniture'
+    : /овощ|фрукт|мандарин|яблок|ხილ|ბოსტნ|ვაშლ|მანდარინ|fruit|vegetable/i.test(desc)?'produce'
+    : /бытов.+техн|стиральн|ტექნიკ|appliance/i.test(desc)?'appliance'
+    : /паллет|поддон|პალეტ|pallet/i.test(desc)?'pallet':'boxes';
+  const art=`<img class="listing-art" src="/listing-icons/${esc(image)}.svg" width="54" height="56" alt="" loading="lazy">`;
+  const kg=Number(truck?d.capacity_kg:d.kg);
+  const weight=kg>0?(kg>=1000?(kg/1000).toLocaleString(locale,{maximumFractionDigits:6})+tr(' т',' ტ')
+    :kg.toLocaleString(locale,{maximumFractionDigits:3})+tr(' кг',' კგ')):'—';
+  const capacity=kg>0?tr('до '+weight,weight+'-მდე'):weight;
+  const title=truck?body:esc(desc&&desc!=='Груз без описания'?desc:tr('Груз','ტვირთი'));
+  const meta=truck?capacity:weight+' · '+body;
+  const value=Number(d.price||d.price_usd);
+  const currency=truck?(d.price?'₾':'$'):esc(d.cur||'₾');
+  const amount=value>0?value.toLocaleString(locale,{maximumFractionDigits:2})+' '+currency:tr('Договорная','შეთანხმებით');
+  const price=`<div class="listing-amount${value>0?'':' flexible'}">${amount}${value>0?'<small>'+tr('за рейс','რეისზე')+'</small>':''}</div>`;
+  const distance=truck?'':'<span class="road-distance-badge" data-road-distance></span>';
+  const dateIcon='<svg class="listing-calendar" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="16" rx="2.5"/><path d="M8 3v5m8-5v5M4 11h16M8 15h3"/></svg>';
+  const date=esc(when||'—');
+  const start=truck?d.available_from:d.load_date;
+  const timestamp=truck&&start&&!/[zZ]$|[+-]\d\d:\d\d$/.test(start)?start+'Z':start;
+  let day='';
+  if(start&&!d.dates_expired&&d.availability_status!=='expired'&&Number.isFinite(Date.parse(timestamp))
+    &&typeof loadingDayToday==='function'&&typeof shiftLoadingDay==='function'){
+    const today=loadingDayToday();
+    const iso=truck?loadingDayToday(new Date(timestamp)):start;
+    day=iso===today?tr('Сегодня','დღეს'):iso===shiftLoadingDay(today,1)?tr('Завтра','ხვალ'):'';
+  }
+  const concise=confirmation.split(' · ')[0];
+  const status=confirmation?`<div class="transport-confirmation" title="${esc(confirmation)}">${esc(concise)}</div>`:'';
+  const details=`<div class="listing-spec"><span>${title}</span><small>${meta}</small></div>`;
+  const flags=badges||warning?`<div class="listing-flags">${badges}${warning}</div>`:'';
+  const note=truck&&d.notes?`<span class="listing-note">${esc(String(d.notes).slice(0,60))}</span>`:'';
+  const cta=`<div class="listing-action" onclick="event.stopPropagation()">${actions}</div>`;
+  return `<div class="row-desktop market-listing">
+    <div class="listing-start">${art}<div><div class="route">${route}</div>${flags}
+      <div class="listing-party">${distance}${owner}</div>${note}</div></div>
+    <div class="listing-time"><div>${dateIcon}${day||date}</div>${day?'<small>'+date+'</small>':''}${status}</div>
+    ${details}${price}${cta}
+  </div>
+  <div class="row-mobile market-listing">
+    <div class="listing-top"><div class="card-route-new">${route}</div>${price}</div>${flags}
+    <div class="listing-mid">${art}<div>${details}
+      <div class="listing-time"><div>${dateIcon}${day&&!date.includes('–')?day:date}</div>${distance}${status}</div>${note}
+    </div></div>
+    <div class="listing-base"><div class="listing-party">${owner}</div>${cta}</div>
+  </div>`;
+}
+
 
 function _cancelTransportRender(){
   renderTransportOffers._revision=(renderTransportOffers._revision||0)+1;
