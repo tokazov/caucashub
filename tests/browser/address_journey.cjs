@@ -128,6 +128,8 @@ async function editCargo(page,configuration,id,label){
 
 
 
+// Read the current center via surface.click() after each pan. Address feedback can
+// wrap during the gesture, invalidating the pre-drag bounding box.
 async function nearbyCheckpointCargo(page,configuration){
  await openCargo(page,configuration);await page.locator('#pFromAddr').fill('');await openPicker(page,'pFrom');
  const catalogue=await api(page,'GET','/api/locations/suggest?q=Dariali');assert.equal(catalogue.status,200);const cp=catalogue.data.results.find(row=>row.key==='ge:dariali-checkpoint');assert.ok(cp);
@@ -136,7 +138,7 @@ async function nearbyCheckpointCargo(page,configuration){
  const scale=Number(await page.locator('#locationPickerMap').getAttribute('data-test-map-scale')),target=[cp.lat+.00036,cp.lon];
  const start={x:box.x+box.width*.5,y:box.y+box.height*.25},dx=(center[1]-target[1])/scale,dy=(target[0]-center[0])/scale;
  await page.mouse.move(start.x,start.y);await page.mouse.down();await page.mouse.move(start.x+dx,start.y+dy,{steps:12});await page.mouse.up();
- if(!configuration.mobile)await surface.click({position:{x:box.width*.5,y:box.height*.5}});
+ if(!configuration.mobile)await surface.click();
  const nearby=page.locator('#locationPickerNearby button[data-nearby-location-key="ge:dariali-checkpoint"]');await nearby.waitFor({state:'visible'});
  const label='КПП Дарьял, место погрузки '+configuration.name;await page.locator('#locationPickerLabel').fill(label);
  const resolveBefore=diagnostics.mutations.filter(x=>x.path==='/api/locations/resolve').length;
@@ -222,7 +224,7 @@ async function reverseAddressLabelJourney(configuration,storageState){
    const scale=Number(await page.locator('#locationPickerMap').getAttribute('data-test-map-scale'));
    const start={x:box.x+box.width*.5,y:box.y+box.height*.25},dx=(center[1]-target[1])/scale,dy=(target[0]-center[0])/scale;
    await page.mouse.move(start.x,start.y);await page.mouse.down();await page.mouse.move(start.x+dx,start.y+dy,{steps:12});await page.mouse.up();
-   await surface.click({position:{x:box.width*.5,y:box.height*.5}});
+   await surface.click();
    const chosen=JSON.parse(await page.locator('#locationPickerMap').getAttribute('data-test-map-center'));
    assert.ok(Math.abs(chosen[0]-target[0])<.01&&Math.abs(chosen[1]-target[1])<.01,'Test gesture must select the intended Tbilisi area');
    const expectedLabel=custom?'Мой въезд к складу '+configuration.name:address;
@@ -274,7 +276,7 @@ async function cargoPresentation(page,configuration,label,address,{available=tru
 }
 async function movePickerPoint(page,configuration,target){
  const map=page.locator('#locationPickerMap'),surface=map.locator('[data-test-map-surface]'),box=await surface.boundingBox();assert.ok(box);const center=JSON.parse(await map.getAttribute('data-test-map-center')),scale=Number(await map.getAttribute('data-test-map-scale'));
- const start={x:box.x+box.width*.5,y:box.y+box.height*.25},dx=(center[1]-target[1])/scale,dy=(target[0]-center[0])/scale;await page.mouse.move(start.x,start.y);await page.mouse.down();await page.mouse.move(start.x+dx,start.y+dy,{steps:12});await page.mouse.up();if(!configuration.mobile)await surface.click({position:{x:box.width*.5,y:box.height*.5}});
+ const start={x:box.x+box.width*.5,y:box.y+box.height*.25},dx=(center[1]-target[1])/scale,dy=(target[0]-center[0])/scale;await page.mouse.move(start.x,start.y);await page.mouse.down();await page.mouse.move(start.x+dx,start.y+dy,{steps:12});await page.mouse.up();if(!configuration.mobile)await surface.click();
  return JSON.parse(await map.getAttribute('data-test-map-center'));
 }
 async function nativePoiJourney(configuration,storageState){

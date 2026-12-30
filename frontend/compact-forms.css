@@ -189,3 +189,10 @@
 @media(max-height:500px) {
   .cf-actions,#respondActions,#authOverlay #regStep2 > .btn-primary {position:static}
 }
+
+/* Reserve the locality line while reverse lookup is pending. The picker footer
+   has a 6px gap and the locality has a 3px top margin. Let long addresses wrap. */
+@media (min-height:640px) {
+  #locationPickerContext {line-height:16px}
+  #locationPickerAddress:has(+ #locationPickerContext[hidden]) {margin-bottom:calc(16px + 3px + 6px)}
+}
