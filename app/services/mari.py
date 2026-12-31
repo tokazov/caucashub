@@ -27,6 +27,28 @@ def valid_georgian_reply(text: str) -> bool:
                 and _GE_PROSE.fullmatch(_GE_TERMS.sub(" ", text)))
 
 
+def polished_georgian_reply(text: str) -> str | None:
+    """Fix unambiguous spacing only. Ask for an edit if sentence boundaries are unclear."""
+    if not valid_georgian_reply(text):
+        return None
+    text = text.strip()
+    text = re.sub(r"[ \t]+", " ", text)
+    text = re.sub(r" +([?!.,:;…])", r"\1", text)
+    text = re.sub(r"([,!?])\1+", r"\1", text)
+    # Only split before Georgian words, preserving 3,5 / 12:30 / 01.02.2027 and CaucasHub.ge.
+    text = re.sub(r"([,;:.?!])(?=[ა-ჰᲐ-Ჰ])", r"\1 ", text)
+    text = re.sub(r"([.?!]) ხოლო ", r"\1 ", text)
+    text = re.sub(r"(?<=[ა-ჰᲐ-Ჰ]) ხოლო\b", ", ხოლო", text)
+    text = re.sub(r"(^|[.?!]\s+)მაგალითად(?= )", r"\1მაგალითად,", text)
+
+    if len(text) > 4000 or not re.search(r"""(?:[.!?…][»“”"’)]*|•••)$""", text):
+        return None
+    # A final full stop alone must not let a whole paragraph without pauses through.
+    if any(len(part.split()) > 15 for part in re.split(r"[,;:.?!…]\s+", text)):
+        return None
+    return text
+
+
 def city_key(value):
     value = re.sub(r"^(?:г\.?|город|ქალაქი)\s+", "", str(value or "").strip(), flags=re.I)
     return re.sub(r"[\W_]+", " ", value.split(",")[0].casefold()).strip()
@@ -161,18 +183,25 @@ def draft_question(state, language):
     kg = (state.get("capacity_kg") or state.get("weight_cap")) if transport else state.get("weight_cap")
     today = loading_day(listing_day_start()).isoformat()
     questions = [
-        (not state.get("from"), "Из какого города отправление?", "რომელი ქალაქიდან არის გამგზავრება?"),
-        (not state.get("to"), "В какой город доставка?", "რომელ ქალაქშია მიწოდება?"),
+        (not state.get("from"), "Из какого города отправление?",
+         "რომელი ქალაქიდან გადის მანქანა?" if transport else "რომელი ქალაქიდან აგზავნით ტვირთს?"),
+        (not state.get("to"), "В какой город доставка?",
+         "რომელ ქალაქში მიდის მანქანა?" if transport else "რომელ ქალაქში უნდა მივიდეს ტვირთი?"),
         (not kg or kg < (100 if transport else 1) or kg > (100000 if transport else 50000),
          "Какой вес груза в килограммах (до 50 000)?" if not transport else "Какая вместимость машины в килограммах (от 100)?",
-         "რამდენი კილოგრამია ტვირთი (მაქს. 50 000)?" if not transport else "რამდენი კილოგრამია მანქანის ტევადობა (მინ. 100)?"),
-        (not state.get("truck"), "Какой тип кузова?", "რა ტიპის ძარაა?"),
+         "რამდენი კილოგრამის გადატანა შეუძლია მანქანას? მიუთითეთ 100-დან 100 000 კგ-მდე." if transport
+         else "რამდენ კილოგრამს იწონის ტვირთი? მიუთითეთ 1-დან 50 000 კგ-მდე."),
+        (not state.get("truck"), "Какой тип кузова?",
+         "რა ტიპის ძარა აქვს მანქანას?" if transport else "რა ტიპის ძარა გჭირდებათ?"),
         (not state.get("date") or state["date"] < today,
-         "На какую дату планируется погрузка? Укажите сегодня или позднее.", "როდის იგეგმება დატვირთვა? მიუთითეთ დღევანდელი ან მომავალი თარიღი."),
+         "На какую дату планируется погрузка? Укажите сегодня или позднее.",
+         "როდის გეგმავთ დატვირთვას? მიუთითეთ დღევანდელი ან უფრო გვიანი თარიღი."),
         (bool(state.get("date_end") and state.get("date") and state["date_end"] < state["date"]),
-         "Дата окончания раньше начала. Какую дату окончания указать?", "დასრულების თარიღი დასაწყისზე ადრეა. რომელი თარიღი მივუთითო?"),
+         "Дата окончания раньше начала. Какую дату окончания указать?",
+         "დასრულების თარიღი დაწყების თარიღზე ადრეა. როდის უნდა დასრულდეს პერიოდი?"),
         (not transport and not state.get("price"),
-         f"Какую ставку указать в {state.get('currency', 'GEL')}?", f"რა ფასი მივუთითო {state.get('currency', 'GEL')}-ში?"),
+         f"Какую ставку указать в {state.get('currency', 'GEL')}?",
+         "რა თანხა მივუთითო აშშ დოლარში?" if state.get("currency") == "USD" else "რა თანხა მივუთითო ლარში?"),
     ]
     for missing, ru, ge in questions:
         if missing:

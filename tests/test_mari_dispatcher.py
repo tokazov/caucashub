@@ -19,7 +19,7 @@ from app.models.transport_offer import TransportOffer
 from app.models.user import User
 from app.routers import ai
 from app.services.listing_freshness import listing_day_start
-from app.services.mari import clean_state, same_city
+from app.services.mari import clean_state, draft_question, polished_georgian_reply, same_city, valid_georgian_reply
 
 
 @pytest_asyncio.fixture
@@ -257,7 +257,7 @@ async def test_conversation_asks_one_missing_field_and_retains_previous_answers(
     "მძღოლი\u202e", "მძღოლი\ufffd", "მ\u0301ძღოლი", "მძღოლი中文", "მძღოლCMRი",
 ])
 def test_georgian_prose_rejects_mixed_words_and_invisible_marks(fragment):
-    assert not ai.valid_georgian_reply(f"მაგალითად, {fragment} ან კომპანია.")
+    assert not valid_georgian_reply(f"მაგალითად, {fragment} ან კომპანია.")
 
 
 @pytest.mark.parametrize("reply", [
@@ -266,7 +266,7 @@ def test_georgian_prose_rejects_mixed_words_and_invisible_marks(fragment):
     "CaucasHub.ge-ზე აირჩიეთ „ტვირთები“. მოცულობა 20 მ³.",
 ])
 def test_georgian_units_documents_and_punctuation(reply):
-    assert ai.valid_georgian_reply(reply)
+    assert valid_georgian_reply(reply)
 
 
 @pytest.mark.asyncio
@@ -319,8 +319,8 @@ async def test_georgian_skips_unneeded_model_calls(mari):
     for lang, intent, reply, expected in [
         ("ge", "help", "წონა 3,5 ტონაა.", "წონა 3,5 ტონაა."),
         ("ru", "help", "Из Тбилиси в ბათუმი?", "Из Тбилиси в ბათუმი?"),
-        ("ge", "search_load", "Thai: ภาษา", "რომელი ქალაქიდან ეძებთ?"),
-        ("ge", "post_load", "other", "რომელი ქალაქიდან არის გამგზავრება?"),
+        ("ge", "search_load", "Thai: ภาษา", "რომელი ქალაქიდან ეძებთ ტვირთს?"),
+        ("ge", "post_load", "other", "რომელი ქალაქიდან აგზავნით ტვირთს?"),
     ]:
         answer({"intent": intent}, reply=reply)
         r = await client.post("/api/ai/dispatcher", json={"message": "?", "lang": lang})
@@ -348,3 +348,93 @@ async def test_georgian_rewrite_respects_existing_deadline(monkeypatch):
         pytest.fail("No time left to rewrite")
     monkeypatch.setattr(ai, "generate_reply", unexpected)
     assert await ai._checked_georgian_reply("მძღოლი (driver)", 0) == ai._GE_FALLBACK
+
+
+@pytest.mark.parametrize("original,expected", [
+    ("  თბილისი ,ბათუმი .  რომელი  ქალაქი ? ", "თბილისი, ბათუმი. რომელი ქალაქი?"),
+    ("გადაზიდვას მფლობელი უკვეთავს ხოლო მძღოლს ტვირთი მიაქვს.მაგალითად ვაშლი.",
+     "გადაზიდვას მფლობელი უკვეთავს, ხოლო მძღოლს ტვირთი მიაქვს. მაგალითად, ვაშლი."),
+    ("CaucasHub.ge-ზე აირჩიეთ „ტვირთები“. დატვირთვა 01.02.2027, 12:30. წონა 3,5 ტ. ფასი 700.50 ₾.",
+     "CaucasHub.ge-ზე აირჩიეთ „ტვირთები“. დატვირთვა 01.02.2027, 12:30. წონა 3,5 ტ. ფასი 700.50 ₾."),
+    ("ჯერ შეფუთეთ ჭურჭელი. ხოლო შემდეგ ყუთი დახურეთ.", "ჯერ შეფუთეთ ჭურჭელი. შემდეგ ყუთი დახურეთ."),
+    ("მანქანა გჭირდებათ??", "მანქანა გჭირდებათ?"),
+    ("ტვირთის წონა 3,5 ტონაა", None),
+    ("მძี่ยวე.", None),
+])
+def test_georgian_spacing_and_punctuation(original, expected):
+    assert polished_georgian_reply(original) == expected
+
+
+@pytest.mark.asyncio
+async def test_georgian_run_on_needs_real_sentence_boundaries(monkeypatch):
+    unpunctuated = ("ტვირთის მფლობელი არის ვინც ტვირთს გზავნის ხოლო გადამზიდველი ვინც მას გადაზიდავს "
+                    "მაგალითად როდესაც ქარხნიდან მაღაზიაში პროდუქტი მიაქვთ ქარხანა ტვირთის მფლობელია "
+                    "მძღოლი კი გადამზიდველი")
+    fixed = ("ტვირთის მფლობელი გადაზიდვას უკვეთავს, ხოლო გადამზიდველს ტვირთი დანიშნულების ადგილზე მიაქვს. "
+             "მაგალითად, ქარხანა პროდუქტს მაღაზიაში აგზავნის. მძღოლს პროდუქტი მაღაზიაში მიაქვს.")
+    calls = []
+
+    async def rewrite(prompt):
+        calls.append(prompt)
+        return SimpleNamespace(text=fixed)
+
+    monkeypatch.setattr(ai, "generate_reply", rewrite)
+    deadline = asyncio.get_running_loop().time() + 10
+    assert polished_georgian_reply(unpunctuated + ".") is None
+    assert await ai._checked_georgian_reply(unpunctuated, deadline) == fixed
+    assert len(calls) == 1 and unpunctuated in calls[0]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bad_edit", ["წონა 35 ტონაა.", "წონა 3,5 ტონაა", "წონა 3,5 ტონაи."])
+async def test_georgian_edit_preserves_weight_and_requires_punctuation(monkeypatch, bad_edit):
+    async def rewrite(prompt):
+        return SimpleNamespace(text=bad_edit)
+
+    monkeypatch.setattr(ai, "generate_reply", rewrite)
+    deadline = asyncio.get_running_loop().time() + 10
+    assert await ai._checked_georgian_reply("წონა 3,5 ტონაა", deadline) == ai._GE_FALLBACK
+
+
+@pytest.mark.asyncio
+async def test_georgian_role_guidance_and_local_edit_are_text_only(mari):
+    client, _, answer, prompts = mari
+    answer({"intent": "help"}, reply="ტვირთის მფლობელი გადაზიდვას უკვეთავს .მძღოლს ტვირთი მიაქვს .")
+    result = (await client.post("/api/ai/dispatcher", json={
+        "lang": "ge", "message": "რა განსხვავებაა ტვირთის მფლობელსა და გადამზიდველს შორის?"
+    })).json()
+    assert len(prompts) == 1
+    assert "ტვირთის მფლობელი გადაზიდვას უკვეთავს" in prompts[0]
+    assert "გადამზიდველს ტვირთი დანიშნულების ადგილზე მიაქვს" in prompts[0]
+    assert result["reply"] == "ტვირთის მფლობელი გადაზიდვას უკვეთავს. მძღოლს ტვირთი მიაქვს."
+    assert result["action"] == "help" and not result["draft"] and not result["search_filters"]
+
+
+def test_georgian_draft_questions_distinguish_cargo_from_vehicle():
+    load = {"intent": "post_load"}
+    truck = {"intent": "post_transport"}
+    for change, load_text, truck_text in [
+        ({}, "აგზავნით ტვირთს", "გადის მანქანა"),
+        ({"from": "თბილისი"}, "მივიდეს ტვირთი", "მიდის მანქანა"),
+        ({"to": "ფოთი"}, "იწონის ტვირთი", "გადატანა შეუძლია მანქანას"),
+        ({"weight_cap": 3500}, "ძარა გჭირდებათ", "ძარა აქვს მანქანას"),
+        ({"truck": "tent"}, "დატვირთვას", "დატვირთვას"),
+    ]:
+        for state, expected in [(load, load_text), (truck, truck_text)]:
+            state.update(change)
+            reply = draft_question(state, "ge")
+            assert expected in reply and reply.count("?") == 1
+            assert polished_georgian_reply(reply) == reply
+    load["date"] = "2099-01-01"
+    assert draft_question(load, "ge") == "რა თანხა მივუთითო ლარში?"
+    assert draft_question({**load, "currency": "USD"}, "ge") == "რა თანხა მივუთითო აშშ დოლარში?"
+
+
+@pytest.mark.asyncio
+async def test_georgian_edit_does_not_join_separate_numbers(monkeypatch):
+    async def rejected(prompt):
+        return SimpleNamespace(text="წონა 1,5 ტონაა.")
+
+    monkeypatch.setattr(ai, "generate_reply", rejected)
+    deadline = asyncio.get_running_loop().time() + 10
+    assert await ai._checked_georgian_reply("წონა 1 ,5 ტონაა.", deadline) == ai._GE_FALLBACK
