@@ -1697,13 +1697,7 @@ async function rejectResponse(loadId,respId){
 
 function updateRespondCount(){
   const count = typeof _orders !== 'undefined' ? _orders.length : 0;
-  // Показываем в шапке профиля
-  const pr = document.getElementById('profileRole');
-  if(pr && user){
-    const _Tru = TRANSLATIONS[lang]||TRANSLATIONS['ru'];
-    const role = user.role==='shipper' ? _Tru.role_shipper||'Грузовладелец' : user.role==='both' ? _Tru.role_both||'Перевозчик и грузовладелец' : _Tru.role_carrier||'Перевозчик';
-    pr.innerHTML = `${role} · ${esc(publicRatingLabel(user))} · ${user.trips||0} ${(TRANSLATIONS[lang]||TRANSLATIONS['ru']).unit_trips||'рейсов'}${count>0?` · <span style="color:#f7b731;font-weight:700">${count} ${(TRANSLATIONS[lang]||TRANSLATIONS['ru']).unit_respond||'отклик'}</span>`:''}`;
-  }
+  if(typeof window!=='undefined')window.CaucasProfileMenu?.sync?.();
   // Бейдж на кнопке "Мои заказы"
   const navTabs = document.querySelectorAll('.nav-tab');
   navTabs.forEach(tab=>{
@@ -2247,8 +2241,7 @@ function showUserState(){
   document.getElementById('userAvatar').style.display='flex';
   document.getElementById('userAvatar').textContent=user.name.slice(0,2).toUpperCase();
   document.getElementById('profileName').textContent=user.name;
-  const pb=document.getElementById('profilePlanBadge');
-  if(pb) pb.innerHTML=getPlanBadge();
+  if(typeof window!=='undefined')window.CaucasProfileMenu?.sync?.();
   // показываем заказы
   document.getElementById('ordersEmpty').innerHTML='<div class="icon">📋</div><div style="font-size:18px;font-weight:700;color:#555;margin-bottom:8px">'+(TRANSLATIONS[lang]||TRANSLATIONS['ru']).empty_orders||'Нет активных заказов'+'</div><div style="font-size:14px">Откликайтесь на грузы — они появятся здесь</div>';
   const nb=document.getElementById('notifBtn');if(nb)nb.style.display='inline-flex';
@@ -2270,7 +2263,7 @@ function doLogout(){
   if(typeof window!=='undefined')window.CaucasMarketplace?.sync?.();
   const nb=document.getElementById('notifBtn');if(nb)nb.style.display='none';
   _lsDel('ch_user');
-  for(const id of ['userAvatar','profileName','profilePlanBadge']){
+  for(const id of ['userAvatar','profileName','profilePlanBadge','profileAva','profileRole']){
     const el=document.getElementById(id);if(el)el.textContent='';
   }
   for(const id of ['loginEmail','forgotEmail','regEmail','regPhone','regName','regInn','regCity',
@@ -2295,7 +2288,7 @@ function doLogout(){
 }
 function openProfile(){
   if(!user){openAuth('login');return;}
-  var _profOvr = document.getElementById('profileOverlay'); _profOvr.classList.add('on'); var _profMdl = _profOvr.querySelector('.modal'); if(_profMdl) trapFocus(_profMdl);
+  window.CaucasProfileMenu.open();
 }
 window.openMyPublicProfile=function(trigger){
   if(!user){openAuth('login');return;}
@@ -5097,6 +5090,7 @@ function setLang(l, btn) {
   lang = l;
   if(document.documentElement&&document.documentElement.lang!==(l==='ge'?'ka':'ru'))document.documentElement.lang=l==='ge'?'ka':'ru';
   window.__currentLang = l;
+  if(typeof user!=='undefined'&&user)window.CaucasProfileMenu?.sync?.();
   localStorage.setItem('ch_lang', l);
   document.querySelectorAll('.lang-btn').forEach(b => {
     b.classList.remove('active');
@@ -5674,7 +5668,9 @@ function closeModal(id){
   if(id==='postTransportOverlay'&&typeof resetTransportOfferEditor==='function')resetTransportOfferEditor();
   var el = document.getElementById(id);
   if(!el) return;
+  const returnToAvatar=id==='profileOverlay'&&el.classList.contains('on')&&user;
   el.classList.remove('on');
+  if(returnToAvatar)document.getElementById('userAvatar')?.focus?.({preventScroll:true});
   // Сбрасываем инлайн стили (которые мы ставим для мобиля)
   el.style.cssText = '';
   if(id==='cargoOverlay'){
@@ -5997,6 +5993,7 @@ async function saveSettings(){
     if(av&&user.name) av.textContent=user.name.slice(0,2).toUpperCase();
     const pn=document.getElementById('profileName');
     if(pn&&user.name) pn.textContent=user.name;
+    if(typeof window!=='undefined')window.CaucasProfileMenu?.sync?.();
 
     if(!sameDraft()) return;
     closeModal('settingsOverlay');

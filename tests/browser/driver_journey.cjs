@@ -37,7 +37,8 @@ async function login(page,person){
  await page.locator('#formLogin button[onclick="doLogin()"]').click();await page.locator('#authOverlay').waitFor({state:'hidden'});await page.locator('#userAvatar').waitFor({state:'visible'});
 }
 async function logout(page){
- await siteHeader.click(page, '#userAvatar');await page.locator('#profileOverlay [onclick="doLogout()"]').click();await siteHeader.waitForGuest(page);
+ await siteHeader.click(page, '#userAvatar');await page.locator('#profileOverlay [data-pm="logout"]').click();
+  await page.locator('#profileOverlay [onclick="doLogout()"]').click();await siteHeader.waitForGuest(page);
 }
 async function details(page,mobile,id){
  await section(page,mobile,'trucks');const card=page.locator('#transportList .transport-card[data-offer-id="'+id+'"]');await card.waitFor({state:'visible'});

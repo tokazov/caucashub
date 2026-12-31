@@ -198,6 +198,7 @@ window.loadYmapsLazy = function(cb, onError) {
 <link rel="stylesheet" href="market-footer.css?v=20261230-rates">
 <link rel="stylesheet" href="rates.css?v=20261230-rates">
 <link rel="stylesheet" href="mari-float.css?v=20261231-chat">
+<link rel="stylesheet" href="profile-menu.css?v=20261231-profile">
 </head>
 <body data-document="application">
 
@@ -248,7 +249,7 @@ window.loadYmapsLazy = function(cb, onError) {
       <button class="btn-login" id="btnLogin" onclick="openAuth('login')" style="font-size:11px;padding:4px 8px;border-radius:5px"><span data-i18n="btn_login"><span data-i18n="None"><span data-i18n="btn_login_short">Войти</span></span></span></button>
       <button class="btn-reg" id="btnReg" onclick="openAuth('register')" style="font-size:11px;padding:4px 8px;border-radius:5px;background:#f7b731;color:#1a1a2e;border:none;font-weight:700;cursor:pointer"><span data-i18n="btn_register">Регистрация</span></button>
     </div>
-    <button type="button" class="user-avatar" id="userAvatar" aria-label="Мой профиль" style="display:none" onclick="openProfile()"></button>
+    <button type="button" class="user-avatar" id="userAvatar" aria-haspopup="dialog" aria-controls="profileOverlay" aria-label="Мой профиль" style="display:none" onclick="openProfile()"></button>
     <button class="header-desktop" onclick="openAdminPanel()" title="Admin Panel" style="background:none;border:none;cursor:pointer;font-size:16px;padding:4px 6px;margin-left:4px;border-radius:6px;opacity:.4" onmouseover="this.style.opacity=1;this.style.background='#f0f2f5'" onmouseout="this.style.opacity=.4;this.style.background='none'">⚙️</button>
   </div>
 </div>
@@ -1295,23 +1296,49 @@ window.loadYmapsLazy = function(cb, onError) {
 <!-- ═══ MODAL: PROFILE ═══ -->
 <div class="overlay" id="profileOverlay" onclick="closeOverlay('profileOverlay',event)">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="profileName">
-    <button class="close-btn" onclick="closeModal('profileOverlay')">✕</button>
-    <div style="text-align:center;margin-bottom:20px">
-      <div style="width:64px;height:64px;background:#f7b731;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#1a1a2e;font-weight:900;font-size:24px;margin:0 auto 10px" id="profileAva"></div>
-      <div style="font-weight:700;font-size:18px" id="profileName"></div>
-      <div style="font-size:13px;color:#888" id="profileRole"></div>
-      <div style="margin-top:8px" id="profilePlanBadge"></div>
+    <div class="pm-grab" aria-hidden="true"></div>
+    <div class="pm-list">
+      <div class="pm-user">
+        <div id="profileAva" aria-hidden="true"></div>
+        <div class="pm-person"><strong id="profileName"></strong><div id="profileRole"></div></div>
+        <button type="button" data-pm="close" aria-label="Закрыть" onclick="closeModal('profileOverlay')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 5.5 18.5 18.5M5.5 18.5l13-13"/></svg></button>
+      </div>
+      <div class="pm-actions">
+        <button type="button" data-pm="post" hidden onclick="closeModal('profileOverlay');openPostLoad()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.3 8.7 4.9v5.6m-8.7 9-8.7-4.9V7.2L12 2.3Zm0 0v-9.9m-8.7-4.7L12 12l8.7-4.8M7.5 4.9l8.8 4.8M19 15v6m-3-3h6"/></svg><span data-ge="ტვირთის განთავსება">Разместить груз</span>
+        </button>
+        <button type="button" data-pm="offer" hidden onclick="closeModal('profileOverlay');openPostTransportOffer()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 17V5h12v12H8m-4 0H2m12-9h4l4 5v4h-2m-6 0h2m-2-4h8"/><circle cx="6" cy="17" r="2.5"/><circle cx="18" cy="17" r="2.5"/></svg><span data-ge="ტრანსპორტის შეთავაზება">Предложить транспорт</span>
+        </button>
+      </div>
+      <button type="button" class="pm-row" data-pm="orders" onclick="closeModal('profileOverlay');showSection('orders',document.querySelector('.nav-tab[aria-controls=sec-orders]'))">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></svg>
+        <span data-ge="ჩემი კაბინეტი">Мой кабинет</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"/></svg>
+      </button>
+      <button type="button" class="pm-row" data-pm="analytics" onclick="openAnalytics()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3.2" width="18" height="17.6" rx="4"/><path d="M7.6 16v-4.5M12 16V7m4.4 9V9.5"/></svg>
+        <span data-ge="ანალიტიკა">Аналитика</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"/></svg>
+      </button>
+      <button type="button" class="pm-row" data-pm="public" onclick="openMyPublicProfile(this)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4.2" width="20" height="15.6" rx="3.2"/><circle cx="8.2" cy="10.1" r="2.1"/><path d="M5 16c.3-1.5 1.5-2.4 3.2-2.4s3 .9 3.3 2.4M15 9.5h4m-4 4.5h2.5"/></svg>
+        <span data-ge="საჯარო პროფილი">Публичный профиль</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"/></svg>
+      </button>
+      <button type="button" class="pm-row" data-pm="settings" onclick="openSettings()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 1-2h4l1 2 2 1 2.3-.2 2 3.4-1.3 2v2l1.3 2-2 3.4-2.3-.4-2 1-1 2h-4l-1-2-2-1-2.3.4-2-3.4 1.3-2v-2L2.7 9l2-3.4L7 6z"/><circle cx="12" cy="12" r="3.4"/></svg>
+        <span data-ge="პარამეტრები">Настройки</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"/></svg>
+      </button>
+      <div class="pm-footer">
+        <div class="pm-free"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.4"/><path d="m8 12 2.7 2.7L16.4 9"/></svg><span id="profilePlanBadge" data-ge="უფასო წვდომა">Бесплатный доступ</span></div>
+        <button type="button" data-pm="logout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5.5A2.5 2.5 0 0 0 3 6.5v11A2.5 2.5 0 0 0 5.5 20H10m-1-8h12m-4.4-4.6L21.2 12l-4.6 4.6"/></svg><span data-ge="გასვლა">Выйти</span></button>
+      </div>
     </div>
-    <div class="divider"></div>
-    <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px">
-      <button style="text-align:left;background:#f8f9fa;border:none;padding:12px 16px;border-radius:8px;font-size:14px;cursor:pointer" onclick="showSection('orders',document.querySelectorAll('.nav-tab')[3]);closeModal('profileOverlay')"><span data-i18n="None"><span data-i18n="cab_my_orders">📋 Мои заказы</span></span></button>
-      <button style="text-align:left;background:#f8f9fa;border:none;padding:12px 16px;border-radius:8px;font-size:14px;cursor:pointer" onclick="openPostLoad();closeModal('profileOverlay')">📦 <span data-i18n="btn_post">Разместить груз</span></button>
-      <button style="text-align:left;background:#f8f9fa;border:none;padding:12px 16px;border-radius:8px;font-size:14px;cursor:pointer;width:100%" onclick="openSettings()"><span data-i18n="None"><span data-i18n="cab_settings">⚙️ Настройки аккаунта</span></span></button>
-      <button style="text-align:left;background:#f8f9fa;border:none;padding:12px 16px;border-radius:8px;font-size:14px;cursor:pointer;width:100%" onclick="openAnalytics()"><span data-i18n="None"><span data-i18n="cab_analytics">📊 Моя аналитика</span></span></button>
-      <button type="button" style="text-align:left;background:#f8f9fa;border:none;padding:12px 16px;border-radius:8px;font-size:14px;cursor:pointer;width:100%" onclick="openMyPublicProfile(this)">👤 <span id="publicProfileSelfLabel">Мой публичный профиль</span></button>
-      <!-- pricing button hidden until enabled -->
+    <div class="pm-confirm" hidden>
+      <button type="button" data-pm="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5.5-6.5 6.5 6.5 6.5"/></svg><span data-ge="უკან">Назад</span></button>
+      <h2 id="pm-question" data-ge="გსურთ ანგარიშიდან გასვლა?">Выйти из аккаунта?</h2>
+      <p id="pm-warning" data-ge="ამ მოწყობილობაზე CaucasHub-ის ყველა ჩანართში სეანსი დასრულდება.">На этом устройстве завершится сеанс во всех вкладках CaucasHub.</p>
+      <button type="button" data-pm="confirm" onclick="doLogout()"><span data-ge="გასვლა">Выйти</span></button>
+      <button type="button" data-pm="cancel"><span data-ge="გაუქმება">Отмена</span></button>
     </div>
-    <button class="btn-secondary" onclick="doLogout()"><span data-i18n="None"><span data-i18n="cab_logout">🚪 Выйти</span></span></button>
   </div>
 </div>
 
@@ -1750,7 +1777,8 @@ window.loadYmapsLazy = function(cb, onError) {
 <script src="route-distance.js?v=20261030-road-distance"></script>
 <script src="location-presentation.js?v=20261030-address-language"></script>
 <script src="public-profile.js?v=20261030-public-profile"></script>
-<script src="main.js?v=20261230-rates"></script>
+<script src="main.js?v=20261231-profile"></script>
+<script src="profile-menu.js?v=20261231-profile"></script>
 <script src="mobile-search.js?v=20261230-cards"></script>
 <script src="marketplace-intent.js?v=20261230-rates"></script>
 <script src="legal-workflow.js?v=20261207-legal-workflow"></script>

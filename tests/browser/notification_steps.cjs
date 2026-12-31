@@ -85,7 +85,8 @@ async function logout(page){
  const panel=page.locator('#notifPanel');
  if((await panel.getAttribute('class')||'').split(/\s+/).includes('open'))await siteHeader.click(page, '#notifBtn');
  await siteHeader.click(page, '#userAvatar');
- await page.locator('#profileOverlay button[onclick="doLogout()"]').click();
+ await page.locator('#profileOverlay [data-pm="logout"]').click();
+  await page.locator('#profileOverlay button[onclick="doLogout()"]').click();
  await siteHeader.waitForGuest(page);
  await page.waitForFunction(()=>document.querySelectorAll('.notif-item[data-notification-key^="server:"]').length===0);
 }
