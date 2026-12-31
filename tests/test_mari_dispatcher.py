@@ -250,3 +250,101 @@ async def test_conversation_asks_one_missing_field_and_retains_previous_answers(
         state = result["state"]
     assert state["ready_to_post"] is True
     assert state["from"] == "Тбилиси" and state["weight_cap"] == 3000
+
+
+@pytest.mark.parametrize("fragment", [
+    "მძี่ยวე", "მძღოლ\u0e35ი", "მძгოლი", "მძღოლi", "მძღოლი (shipper)", "მძღოლ\u200bი",
+    "მძღოლი\u202e", "მძღოლი\ufffd", "მ\u0301ძღოლი", "მძღოლი中文", "მძღოლCMRი",
+])
+def test_georgian_prose_rejects_mixed_words_and_invisible_marks(fragment):
+    assert not ai.valid_georgian_reply(f"მაგალითად, {fragment} ან კომპანია.")
+
+
+@pytest.mark.parametrize("reply", [
+    "თბილისი → ბათუმი, 3,5 ტონა — 3 500 კგ. ფასი 700 ₾.",
+    "ᲢᲕᲘᲠᲗᲘ\nCMR-ის ნომერი, TIR და ADR. ფასი GEL-შია.",
+    "CaucasHub.ge-ზე აირჩიეთ „ტვირთები“. მოცულობა 20 მ³.",
+])
+def test_georgian_units_documents_and_punctuation(reply):
+    assert ai.valid_georgian_reply(reply)
+
+
+@pytest.mark.asyncio
+async def test_georgian_rewrite_does_not_replay_user_data_or_change_state(mari, monkeypatch):
+    client, _, _, _ = mari
+    prompts = []
+    broken = "გადამზიდველი არის სატვირთო მანქანის მძี่ยวე ან კომპანია."
+    fixed = "გადამზიდველი არის სატვირთო მანქანის მძღოლი ან კომპანია."
+    def generate(prompt):
+        prompts.append(prompt)
+        return SimpleNamespace(text=fixed if len(prompts) == 2 else json.dumps({
+            "reply": broken, "state": {"from": "Тбилиси", "intent": "help"}
+        }))
+    monkeypatch.setattr(ai.model, "generate_content", generate)
+    r = await client.post("/api/ai/dispatcher", json={
+        "message": "ვინ არის გადამზიდველი?", "lang": "ge",
+        "history": [{"role": "user", "text": "PRIVATE_HISTORY"}],
+    })
+    data = r.json()
+    assert data["reply"] == fixed and data["action"] == "help"
+    assert data["state"]["from"] == "Тбилиси"
+    assert len(prompts) == 2 and broken in prompts[1]
+    assert "PRIVATE_HISTORY" not in prompts[1] and "Тбилиси" not in prompts[1]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("second", ["მძღოლი (driver) 300 ₾", "მძღოლი 800 ₾", "მძღოლი 300 $", "", None])
+async def test_bad_rewrite_is_never_shown_or_retried_again(mari, monkeypatch, second, caplog):
+    client, _, _, _ = mari
+    prompts = []
+    def generate(prompt):
+        prompts.append(prompt)
+        if len(prompts) == 1:
+            return SimpleNamespace(text=json.dumps({"reply": "მძღოლი (driver) 300 ₾",
+                                   "state": {"awaiting_role_clarification": True}}))
+        if second is None:
+            raise RuntimeError("SECRET-provider-text")
+        return SimpleNamespace(text=second)
+    monkeypatch.setattr(ai.model, "generate_content", generate)
+    r = await client.post("/api/ai/dispatcher", json={"message": "ფასი?", "lang": "ge"})
+    assert r.status_code == 200 and len(prompts) == 2
+    assert r.json()["reply"] == ai._GE_FALLBACK
+    assert r.json()["state"]["awaiting_role_clarification"] is True
+    assert "SECRET" not in r.text + caplog.text
+
+
+@pytest.mark.asyncio
+async def test_georgian_skips_unneeded_model_calls(mari):
+    client, _, answer, prompts = mari
+    for lang, intent, reply, expected in [
+        ("ge", "help", "წონა 3,5 ტონაა.", "წონა 3,5 ტონაა."),
+        ("ru", "help", "Из Тбилиси в ბათუმი?", "Из Тбилиси в ბათუმი?"),
+        ("ge", "search_load", "Thai: ภาษา", "რომელი ქალაქიდან ეძებთ?"),
+        ("ge", "post_load", "other", "რომელი ქალაქიდან არის გამგზავრება?"),
+    ]:
+        answer({"intent": intent}, reply=reply)
+        r = await client.post("/api/ai/dispatcher", json={"message": "?", "lang": lang})
+        assert r.json()["reply"] == expected
+    assert len(prompts) == 4
+
+
+@pytest.mark.asyncio
+async def test_legacy_georgian_chat_checks_rewrite_and_masks_contacts(mari, monkeypatch):
+    client, _, _, _ = mari
+    prompts = []
+    def generate(prompt):
+        prompts.append(prompt)
+        text = "მძღოლი (driver) +995599123456" if len(prompts) == 1 else "მძღოლი •••"
+        return SimpleNamespace(text=text)
+    monkeypatch.setattr(ai.model, "generate_content", generate)
+    r = await client.post("/api/ai/chat", json={"message": "ვინ?", "lang": "ge"})
+    assert len(prompts) == 2 and r.json()["reply"] == "მძღოლი •••"
+    assert "599123456" not in prompts[1]
+
+
+@pytest.mark.asyncio
+async def test_georgian_rewrite_respects_existing_deadline(monkeypatch):
+    async def unexpected(prompt):
+        pytest.fail("No time left to rewrite")
+    monkeypatch.setattr(ai, "generate_reply", unexpected)
+    assert await ai._checked_georgian_reply("მძღოლი (driver)", 0) == ai._GE_FALLBACK

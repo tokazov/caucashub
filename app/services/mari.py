@@ -12,6 +12,21 @@ from app.services.listing_freshness import loading_day, listing_day_start, parse
 from app.services.public_text import redact_public_phones
 
 
+# Only Mari's prose is subject to this check. Route names, draft data and
+# listing fields are separate and may legitimately use other scripts.
+_GE_LETTER = re.compile(r"[ა-ჰᲐ-Ჰ]")
+_GE_TERMS = re.compile(r"\b(?:CaucasHub(?:\.ge)?|caucashub\.ge|CMR|TIR|ADR|VIN|GEL|USD|EUR)\b")
+_GE_PROSE = re.compile(
+    r"""[ა-ჰᲐ-Ჰ0-9 \t\r\n\u00a0\u202f.,:;!?…„“”«»‘’"'()/%+×=°²³№₾$€£₽→←↔•–—−‑-]+"""
+)
+
+
+def valid_georgian_reply(text: str) -> bool:
+    """Accept complete Georgian answers, never strip letters out of broken words."""
+    return bool(text and len(text) <= 4000 and _GE_LETTER.search(text)
+                and _GE_PROSE.fullmatch(_GE_TERMS.sub(" ", text)))
+
+
 def city_key(value):
     value = re.sub(r"^(?:г\.?|город|ქალაქი)\s+", "", str(value or "").strip(), flags=re.I)
     return re.sub(r"[\W_]+", " ", value.split(",")[0].casefold()).strip()
