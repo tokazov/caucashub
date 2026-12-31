@@ -33,6 +33,17 @@ module.exports=async function mariSteps(page, options){
   if(!await page.locator('#aiChat').isVisible())await page.locator('.ai-fab').click();
   await page.locator('#aiInput').waitFor({state:'visible'});
  };
+ const reset=async()=>{
+  await page.locator('#aiChat [data-k=more]').click();
+  await page.locator('#aiChat [data-k=new]').click();
+  await page.locator('#aiChat [data-k=clean]').click();
+  await page.locator('#aiChat .kstart').waitFor();
+ };
+ const review=async()=>{
+  await page.locator('#aiTemplate [data-k=review]').click();
+  await page.locator('#kedit').waitFor();
+  await page.locator('#aiPostBtn').click();
+ };
  const send=async(text,expected)=>{
   await page.locator('#aiInput').fill(text);await page.locator('.ai-send').click();
   if(expected)await page.locator('#aiMessages').getByText(expected,{exact:true}).last().waitFor();
@@ -40,17 +51,20 @@ module.exports=async function mariSteps(page, options){
  };
  try{
   await open();
+  await page.locator('#aiChat [data-k=find]').click();
+  assert.equal(requests.length,0);
   await send('search',reply);
+  assert.equal(requests.at(-1).state.intent,'search_load');
   assert.equal(requests.at(-1).user_role,'carrier');
   assert.equal(requests.at(-1).lang,'ru');
   assert.ok(requests.at(-1).history.every(item=>item.text!=='search'));
   assert.equal(await page.locator('#aiMessages img[src=x]').count(),0);
   assert.ok((await page.locator('#aiMessages').innerText()).includes('<img src=x onerror=alert(1)>'));
 
-  await page.locator('.ai-chat-header button[onclick="aiReset()"]').click();
+  await reset();
   await page.locator('#aiInput').fill('slow');await page.locator('.ai-send').click();
   await page.waitForFunction(()=>document.getElementById('aiInput').disabled);
-  await page.locator('.ai-chat-header button[onclick="aiReset()"]').click();
+  await reset();
   await page.waitForFunction(()=>!document.getElementById('aiInput').disabled);
   if(releaseSlow)releaseSlow();
   await send('error');
@@ -81,10 +95,16 @@ module.exports=async function mariSteps(page, options){
   await open();await send('draft','MARI DRAFT READY');
   assert.equal(requests.at(-1).user_role,'both');
   assert.equal(await page.locator('#tTruck').innerText(),'Тент');
-  await page.locator('#aiPostBtn').click();
+  await page.locator('#aiTemplate [data-k=review]').click();
+  assert.equal(await page.locator('#kedit [name=weight]').inputValue(),'5');
+  await page.locator('#kedit [name=weight]').fill('5.25');
+  await page.locator('#kedit .kprimary').click();
+  await page.locator('#kedit').waitFor({state:'hidden'});
+  assert.deepEqual(publications,[]);
+  await review();
   await page.locator('#postOverlay').waitFor({state:'visible'});
   assert.equal(await page.locator('#pFromAddr').inputValue(),'Тбилиси');
-  assert.equal(await page.locator('#pWeight').inputValue(),'5000');
+  assert.equal(await page.locator('#pWeight').inputValue(),'5250');
   assert.equal(await page.locator('#pTruck').inputValue(),'tent');
   assert.equal(await page.locator('#pDate').inputValue(),date);
   assert.equal(await page.locator('#pPrice').inputValue(),'800');
@@ -92,7 +112,7 @@ module.exports=async function mariSteps(page, options){
   await page.locator('#postOverlay .close-btn').click();
 
   await open();await send('transport draft','MARI TRANSPORT READY');
-  await page.locator('#aiPostBtn').click();
+  await review();
   await page.locator('#postTransportOverlay').waitFor({state:'visible'});
   assert.equal(await page.locator('#ptCapacity').inputValue(),'7000');
   assert.equal(await page.locator('#ptTruckType').inputValue(),'bort');
@@ -103,7 +123,7 @@ module.exports=async function mariSteps(page, options){
 
   await open();await send('guest draft','MARI DRAFT READY');
   assert.equal(requests.at(-1).user_role,null);
-  await page.locator('#aiPostBtn').click();
+  await review();
   await page.locator('#authOverlay').waitFor({state:'visible'});
   await page.locator('#authOverlay .close-btn').click();
   await login(page,email,password);

@@ -13,24 +13,6 @@ body.mari-dragged .ai-fab[aria-controls="aiChat"] {right:auto;bottom:auto}
 body:has(dialog[open],.overlay.on) .ai-fab,
 .ai-fab[aria-expanded="true"] {visibility:hidden;pointer-events:none}
 
-#aiChat {
-  --mari-bottom:max(23px,calc(var(--mari-covered,0px) + 8px));
-  left:auto;right:20px;bottom:var(--mari-bottom);
-  width:min(372px,calc(100vw - 24px));
-  max-height:min(500px,calc(100dvh - var(--mari-bottom) - var(--mari-inset,0px) - 12px));
-  box-shadow:0 10px 55px #14244836;overflow-y:auto;overscroll-behavior:contain;
-}
-#aiChat .ai-chat-header {gap:8px;padding:11px 12px}
-#aiChat .ai-chat-header button {min-width:36px;min-height:36px}
-#aiChat .ai-input-area,#aiChat .ai-chat-header {flex:none}
-#aiChat .ai-messages {flex:auto;min-height:56px;overscroll-behavior:contain}
-#aiChat .ai-template {max-height:28dvh;overflow:auto;min-height:72px;overflow-wrap:anywhere}
-#aiChat .ai-input {min-width:0}
-#aiChat .mari-restore {
-  display:none;background:none;border:none;font:inherit;font-size:13px;
-  color:#275390;cursor:pointer;padding:8px;min-height:36px;
-}
-body.mari-dragged #aiChat .mari-restore {display:block}
 @media (min-width:769px) and (max-width:1400px) {
   body .ai-fab[aria-controls="aiChat"][aria-expanded] {right:8px;width:48px;height:48px}
 }
@@ -43,12 +25,6 @@ body.mari-dragged #aiChat .mari-restore {display:block}
     width:50px;height:50px;right:max(13px,calc(50% - 250px));
     bottom:calc(var(--bnav-edge,12px) + 5px);
   }
-  #aiChat {
-    --mari-bottom:max(calc(var(--bnav-clearance,80px) + 4px),calc(var(--mari-covered,0px) + 8px));
-    right:12px;
-  }
-  #aiChat .ai-input {font-size:16px}
-  #aiChat .ai-mic,#aiChat .ai-send {width:40px;height:40px}
 }
 @media (max-width:349px) {
   body:not(.mari-dragged):not(.platform-chat-active) .bnav {
@@ -56,5 +32,309 @@ body.mari-dragged #aiChat .mari-restore {display:block}
   }
   body .ai-fab[aria-controls="aiChat"][aria-expanded] {
     width:46px;height:46px;right:11px;bottom:calc(var(--bnav-edge,12px) + 7px);
+  }
+}
+
+/* Mari's panel is independent of the marketplace forms. */
+:where(#aiChat) :is(button,textarea,select,input) {font:inherit;color:inherit;min-width:0}
+:where(#aiChat) button{border:0;background:none;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:7px;font-weight:600;cursor:pointer}
+#aiChat button:focus-visible {outline:2px solid #bc7915;outline-offset:-3px}
+:where(#aiChat) :is(h2,h3,p){margin:0}
+#aiChat .ai-close{margin-left:0;padding:0;background:none;z-index:auto;position:static}
+#aiChat .ai-mic {background:transparent}
+#aiChat .ai-mic[aria-pressed=true]{background:#fff0ef;color:#c02c31}
+#aiChat .ai-mic:disabled,#aiChat .kpair button:disabled{opacity:.52;cursor:wait}
+#aiChat .kbackIcon{display:none}
+#aiChat .mari-restore{display:none}
+body.mari-dragged #aiChat .mari-restore{display:flex}
+#aiChat .khead .ai-close{width:39px;height:42px}
+#aiChat .kfield button{border:0}
+#aiChat .kflow{overflow-x:hidden}
+#aiChat .kmenu select{appearance:auto}
+#aiChat :is(.kmenu,.kroute,.kdetails,.kfacts,.kname,.kbadge,.kpair button){overflow-wrap:anywhere}
+#aiChat .kroute span{min-width:0}
+#aiChat .kroute{flex-wrap:wrap}
+#aiChat .kdetails{gap:4px}
+#aiChat .kfacts{clear:both}
+#aiChat .kdate{margin-inline:auto}
+#aiChat .kcard button:disabled{opacity:.65}
+#aiChat .kcard .kfacts:empty{display:none}
+#aiChat .kmenu .ksecondary{margin-top:10px}
+#aiChat .kmenu .kcols>*{min-width:0}
+#aiChat .kmenu input[type=date]{min-height:41px}
+#aiChat .kmenu input[type=date]::-webkit-date-and-time-value{text-align:left}
+@media(max-width:768px){
+ #aiChat .khead .ai-close{order:-1;width:40px;height:44px}
+ #aiChat .kbackIcon{display:block}
+ #aiChat .kfoldIcon, body.mariOn #pwaInstallBanner{display:none!important}
+ html:has(body.mariOn){overflow:hidden;overscroll-behavior:none}
+}
+@media(max-width:359px){.kmenu .kcols{display:block}}
+#aiChat{--ink:#191d35;--muted:#64728b;--line:#e0e5ef;--paper:#f4f6fa;--accent:#ffc54b;--navy:#1a1a2e;display:flex;z-index:601;flex-direction:column;width:min(432px,calc(100vw - 40px));height:min(724px,calc(100dvh - 48px));max-height:none;position:fixed;bottom:24px;right:24px;color:var(--ink);isolation:isolate;background:var(--paper);border-radius:22px;box-shadow:0 12px 52px #1c294631,0 1px 8px #10234614,0 0 0 1px #1523440b;overflow:hidden;line-height:1.38;font-size:15px}
+#aiChat[hidden]{display:none}
+#aiChat :is(button,textarea,input){-webkit-tap-highlight-color:transparent}
+#aiChat svg{flex:none}
+#aiChat.kwide{width:min(580px,calc(100vw - 40px));height:min(880px,calc(100dvh - 48px))}
+.khead{display:flex;align-items:center;gap:11px;padding:14px 14px 14px 18px;background:var(--navy);color:white;flex:none}
+.kportrait{display:block;position:relative;width:46px;height:46px;flex:none}
+.kportrait img{display:block;border-radius:50%;width:100%;height:100%;object-fit:cover;object-position:center top;background:#ede2ce;border:1.5px solid var(--accent)}
+.khead .kname{margin-right:auto;min-width:0}
+.kname b{font-weight:720;font-size:19px;display:flex;gap:7px;align-items:center;line-height:1.25}
+.kname em{font-style:normal;font-size:11px;color:#ffcc55;background:#ffc03e1f;padding:1px 5px;border-radius:5px;letter-spacing:.2px;font-weight:750}
+.kname small{display:block;margin-top:2px;font-size:12.5px;color:#d2d5e2}
+.kcontrols{display:flex;align-items:center;gap:1px}
+.khead button{width:36px;height:40px;border-radius:10px;color:#ebedf8}
+.khead button:hover,.khead button[aria-expanded=true]{background:#ffffff19}
+
+.kflow{flex:1;overflow:auto;scrollbar-width:thin;scrollbar-color:#c9d3e1 transparent;overscroll-behavior:contain;min-height:0}
+.kstart{display:flex;flex-direction:column;min-height:100%;padding:0 18px 15px}
+.khero{background:#d4e7f8;overflow:hidden;flex:none;margin:0 -18px 0}
+.khero img{width:100%;height:clamp(74px,12vh,106px);object-fit:cover;object-position:center 63%;display:block}
+.khello{margin:18px 2px 16px}
+.khello h2{font-weight:735;font-size:24px;letter-spacing:-.75px;line-height:1.2}
+.khello p{font-size:14px;color:#53617a;margin-top:5px}
+.kgroup + .kgroup{margin-top:15px}
+.kgroup h3{font-size:14px;color:#59657e;margin:0 0 7px 3px;font-weight:600}
+.kpair{background:white;border-radius:16px;border:1px solid var(--line);box-shadow:0 1px 3px #20284c03;overflow:hidden}
+.kpair button{width:100%;min-height:56px;gap:13px;text-align:left;padding:5px 14px 5px 12px;font-size:15.5px;font-weight:650;letter-spacing:-.25px;justify-content:flex-start;position:relative}
+.kpair button+button:before{content:"";position:absolute;top:0;height:1px;left:63px;right:14px;background:#e8ecf2}
+.kpair button:hover,.kmenu button:hover,.kexample button:hover,.kmenu button:focus-visible{background:#fef9ed}
+.kpair button:focus-visible{outline-offset:-3px}
+.kpair button>svg,.kmenu .kout{margin-left:auto;color:#72819a}
+.kk{width:38px;height:38px;position:relative;flex:none}
+.kk img{width:100%;height:100%;object-fit:contain}
+.kk small{position:absolute;right:-4px;bottom:0;background:#e8f1ff;color:#235bb1;display:grid;place-items:center;border:1px solid white;width:18px;height:18px;border-radius:50%}
+.kk small.add{background:#158663;color:white}
+.kk small svg{stroke-width:2.5}
+.kexample{margin-top:auto;padding:15px 1px 0}
+.kexample button{font-size:13.5px;text-align:left;gap:8px;color:#445577;font-weight:500;padding:8px 10px;border-radius:11px;background:#e9eef7;width:100%;justify-content:start;line-height:1.4;min-height:41px}
+.kexample button svg:last-child{margin-left:auto}
+.kexample button svg:first-child{color:#536a92}
+.kcompose{background:white;border-top:1px solid var(--line);padding:12px 14px 13px;flex:none}
+.kentry{display:flex;align-items:flex-end;gap:9px}
+.kfield{display:flex;align-items:flex-end;flex:1;border:1px solid #dce3ee;border-radius:23px;background:#f5f7fb;min-width:0;padding:2px}
+.kfield:focus-within{background:white;border-color:#d2a340;box-shadow:0 0 0 2px #ffbc3e22}
+.kfield button,.kentry .kvoice{border-radius:50%;color:#596987;width:40px;height:40px;flex:none}
+.kfield button:hover,.kvoice:hover{background:#e4ebf3}
+#aiInput{font:inherit;font-size:16px;line-height:21px;padding:9px 0 10px 2px;background:transparent;resize:none;outline:0;color:var(--ink);border:none;height:40px;max-height:103px;display:block;flex:1;overflow:auto;min-width:0;width:100%}
+#aiInput::placeholder{color:#76819a;opacity:1}
+.kentry .ksend{width:46px;height:46px;flex:none;background:var(--accent);color:#1b1e35;border-radius:50%}
+.ksend:not(:disabled):hover,.kprimary:hover{background:#ffb823}
+.ksend:disabled{cursor:default}
+.kentry .ksend svg{margin:0 2px 0 0}
+.kmsgNote{font-size:11.5px;color:#68758d;text-align:center;margin-top:9px}
+.kthread{padding:15px 16px 19px;display:flex;flex-direction:column;gap:12px;min-height:100%}
+.kdate{color:#697791;align-self:center;font-size:12px;display:flex;gap:11px;align-items:center;margin:0 0 2px}
+.kdate:before,.kdate:after{content:"";height:1px;width:46px;background:#dde4ef}
+.kbubble{align-self:flex-start;padding:11px 14px 9px;border-radius:5px 18px 18px;max-width:89%;font-size:15.5px;letter-spacing:-.05px;line-height:1.44;white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;box-shadow:0 1px 2px #1123470a}
+.kbubble.me{align-self:flex-end;border-radius:18px 5px 18px 18px;background:#ffedbd;color:#251f14}
+.kbubble time{float:right;display:flex;gap:4px;align-items:center;color:#75809a;font-size:11px;line-height:16px;margin:5px 0 0 11px;height:16px}
+.kbubble.me time{color:#76613b}
+.kcard{border:1px solid #dce3ed;border-radius:17px;box-shadow:0 2px 4px #19284705;background:#fff;padding:15px 16px 16px;overflow:hidden;color:var(--ink)}
+.kcard-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.kbadge{display:inline-flex;align-items:center;gap:6px;background:#fff4d5;color:#865509;padding:4px 9px;font-size:12px;font-weight:650;border-radius:8px}
+.kbadge.kblue{background:#ebf2ff;color:#3d5da4}
+.kroute{display:flex;align-items:center;gap:9px;font-weight:720;font-size:21px;line-height:1.25;letter-spacing:-.55px;margin:10px 0 4px;overflow-wrap:anywhere}
+.kroute svg{color:#d39212;stroke-width:2.15}
+.kcard img{width:61px;height:61px;object-fit:contain;float:right;margin-left:6px}
+.kdetails{display:flex;align-items:center;gap:8px;color:#5f6c83;font-size:14px;flex-wrap:wrap}
+.kfacts{border-top:1px solid #e5eaf2;padding:12px 0 0;margin:13px 0;display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
+.kfacts span{display:flex;align-items:center;gap:7px;font-size:14px;color:#45526b}
+.kfacts b{font-size:19px;letter-spacing:-.3px}
+.kprimary,.ksecondary{display:flex;min-height:45px;width:100%;gap:11px;background:var(--accent);border-radius:12px;font-size:15px;font-weight:680;padding:9px 12px}
+.ksecondary{background:white;border:1px solid #dce4ed}
+
+.kmask{background:#16192d3b;position:absolute;inset:0;display:flex;align-items:flex-end;z-index:5;backdrop-filter:blur(1.5px)}
+.kmenu{width:100%;background:white;padding:16px 18px 20px;border-radius:22px 22px 0 0;max-height:96%;overflow:auto;overscroll-behavior:contain;box-shadow:0 -5px 20px #1116210e}
+.kmenu h3{display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:19px;margin-bottom:9px;letter-spacing:-.3px}
+.kmenu h3 button{background:#f1f4f8;width:37px;height:37px;border-radius:50%}
+.kmenu .kop{width:100%;padding:12px 8px;justify-content:start;font-size:15px;border-radius:10px;gap:12px;text-align:left;min-height:48px}
+.kop>svg{color:#50617e}
+.kmenu p{color:#586780;margin:6px 0 16px;font-size:14.5px}
+.kmenu .kprimary{margin-top:13px}
+.kmenu label{display:block;color:#576480;flex:1;min-width:0;font-size:13px;margin-block:9px}
+.kmenu input,.kmenu select{border:1px solid #d4ddec;border-radius:10px;font-size:16px;color:var(--ink);width:100%;padding:9px 12px;margin-top:4px;background:#f9fafd}
+.kcols{display:flex;gap:10px}
+.kmenu .kcard{background:#f9fbff}
+.kmenu .knotice{font-size:13px;margin:15px 0 6px}
+.ktyping{padding:16px;display:flex;gap:5px}
+.ktyping i{width:6px;height:6px;border-radius:50%;background:#8794ac;animation:mariDot 1s infinite alternate}
+.ktyping i:nth-child(2){animation-delay:.2s}.ktyping i:nth-child(3){animation-delay:.4s}
+@keyframes mariDot{50%{background:#475b81;transform:translateY(-3px)}}
+:lang(ka) :is(.kroute,.khello h2,.kpair button){letter-spacing:0}
+:lang(ka) .kpair button{font-size:15px}:lang(ka) .kroute{font-size:19px}
+@media(min-width:769px) and (max-height:755px){
+ .khead{padding-block:10px}.kpair button{min-height:50px}.khello{margin-block:12px}.khello h2{font-size:22px}.khello p{margin-top:3px}.kgroup + .kgroup{margin-top:12px}.kexample{padding-top:10px}.kstart{padding-bottom:10px}
+ .khero img{height:79px}.kcompose{padding-block:10px}.kthread{gap:10px}
+}
+@media(max-width:768px){
+ body.mariOn{overflow:hidden}body.mariOn .bnav,body.mariOn:after{visibility:hidden}
+ #aiChat,#aiChat.kwide{width:100%;height:var(--visual,100dvh);max-height:100dvh;bottom:auto;top:var(--kviewtop,0);right:0;border-radius:0;z-index:10000}
+ .khead{gap:10px;padding:calc(11px + env(safe-area-inset-top)) 10px 11px 7px}
+ .khead button{width:38px;height:41px}
+ .khead .kdesktop{display:none}
+ .kportrait{width:43px;height:43px}
+ .kname small{font-size:12px}
+ .khello{margin-block:22px 20px}
+ .kstart{padding-inline:16px;padding-bottom:17px}.khero{margin-inline:-16px}
+ .khero img{height:clamp(90px,26vw,142px)}
+ .kgroup+.kgroup{margin-top:20px}
+ .kgroup h3{font-size:15px}
+ .kpair button{min-height:62px;font-size:16px}
+ .kexample{padding-top:20px}
+ .kexample button{font-size:14px;min-height:46px}
+ .kcompose{padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
+ .kthread{padding:16px 13px;gap:14px}.kbubble{font-size:16px;max-width:91%}
+ .kentry{gap:7px}
+ .kmenu{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+ .kmsgNote{font-size:11px}
+}
+@media(max-width:768px) and (max-height:765px){
+ .kpair button{min-height:54px}.kgroup+.kgroup{margin-top:12px}.khello{margin-block:13px}
+ .kexample{padding-top:12px}.kexample button{min-height:41px}.kstart{padding-bottom:10px}
+ .kthread{gap:11px}
+}
+@media(max-width:360px){
+ .kstart{padding-inline:12px}.khero{margin-inline:-12px}
+ .khello h2{font-size:22px}.khello p{font-size:13px}.kgroup h3{font-size:14px}
+ .khead{gap:7px}.khead .kportrait{width:37px;height:37px}.kname small{font-size:11px}
+ .kpair button{font-size:15px;min-height:52px}.kthread{padding-inline:10px}
+ .kcard{padding:13px}.kcard img{width:45px;height:45px}
+ .kroute{font-size:19px}.kdetails{font-size:13px}.kbubble{font-size:15px}.kmsgNote{font-size:10px}
+ .kfield button{width:34px}
+ :lang(ka) .kpair button{font-size:14px}
+ :lang(ka) .kroute{font-size:17px}
+}
+@media(max-height:570px){.kmsgNote{display:none}.kcompose{padding-block:7px max(7px,env(safe-area-inset-bottom))}.khead{padding-block:max(6px,env(safe-area-inset-top)) 6px}.khero{display:none}}
+@media(prefers-reduced-motion:reduce){.ktyping i{animation:none}}
+
+.kflow:focus{outline:0}
+.kflow:focus-visible{box-shadow:inset 0 0 0 1px #e8b53f22}
+.kbubble .ktt{display:inline-block;line-height:1.3;color:#707f96;font-size:11px;margin-left:12px;white-space:nowrap;vertical-align:baseline}
+.kbubble.me .ktt{color:#76613b}
+.kbubble .ktt svg{margin-left:4px;vertical-align:middle}
+.khead .kcontrols>button{width:39px;height:42px}
+
+.kthread .kcard{flex:none}
+#aiInput{overflow-y:auto}
+@media(min-width:1230px){
+ body.mariOn #aiChat:not(.kwide){height:calc(100dvh - 114px);max-height:868px;bottom:auto;top:90px;right:24px;width:424px;box-shadow:0 8px 32px #1c294619,0 0 0 1px #1523440d}
+ body.mariOn #aiChat:not(.kwide) .kthread{gap:11px}
+}
+@media(min-height:855px) and (min-width:1230px){
+ #aiChat:not(.kwide) .kpair button{min-height:60px}
+ #aiChat:not(.kwide) .khello{margin-block:22px 19px}
+ #aiChat:not(.kwide) .kgroup+.kgroup{margin-top:19px}
+}
+@media(min-width:769px) and (max-height:840px){
+ .kthread{padding:11px 15px;gap:10px}.kbubble{padding:9px 12px 8px}
+ .kcard{padding:13px 14px}.kfacts{margin:10px 0;padding-top:10px}
+ .kcompose{padding-block:10px}
+}
+@media(min-width:769px) and (max-height:735px){
+ .khero img{height:69px}.khead{padding-block:9px}.khello{margin-block:10px}
+ .kpair button{min-height:47px}.kexample{padding-top:9px}.kgroup h3{margin-bottom:5px}.kmsgNote{margin-top:6px}
+}
+@media(max-width:768px){
+ #aiInput{padding-left:1px}.khero img{object-position:center center}
+}
+@media(max-width:768px) and (min-height:820px){
+ .khello h2{font-size:26px}.khello p{font-size:15px}.kpair button{min-height:66px}
+ .kexample button{padding:10px 13px}.kgroup h3{margin-bottom:10px}.kstart{padding-bottom:20px}
+}
+@media(max-width:379px){
+ .kexample button{font-size:13px}.khead{padding-left:4px}.kentry{gap:5px}.kcompose{padding-inline:10px}
+}
+.kbubble{font-variant-numeric:normal}
+@media(max-width:768px){
+
+ .khead button{height:44px}
+ .khead .kname{min-width:0}
+ .khead{padding-left:5px;gap:7px}
+ .kmenu{padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+}
+@media(max-height:580px){
+ #aiChat .khead button{height:37px}
+ .khead .kportrait{height:37px;width:37px}
+}
+.kbubble{word-break:normal;text-wrap:pretty}
+.kflow{scroll-padding-bottom:16px}
+.kmsgNote{color:#626e86}
+.kmenu h3{outline:none}
+@media(max-width:339px){
+ #aiInput{font-size:16px}.kname small{font-size:10.8px}
+ :lang(ka) .kroute{font-size:16px}
+ .kpair button{gap:9px;padding-inline:8px}
+}
+
+/* Dock Mari alongside the board without shrinking the header or fixed overlays. */
+@media (min-width:1230px) {
+  .dm-ready body.mariOn:not(:has(#aiChat.kwide)) {
+    --dm-width:min(1216px,calc(100% - 496px));
+    --dm-gap:9px;
+    & :is(.market-nav,#marketplaceTaskBar,.load-filters,#mapWrap,#sec-loads,#sec-trucks,#sec-rates,#cabinetPanel.cab-ready,.mf-inner) {
+      width:var(--dm-width);margin-inline:max(24px,calc((100% - 1664px)/2)) auto;
+    }
+    & .market-nav {gap:12px;margin-block:20px 15px}
+    & .dm-title {font-size:20px}
+    & .scope-tab {font-size:13px;padding-inline:10px}
+    & :is(.load-filters .load-post-btn,#btnOfferTransport) {bottom:calc(100% + 15px);font-size:13.5px;padding-inline:12px}
+    & :is(.mf-tools,.mf-bottom) {padding-right:0}
+    & .dm-fDate:lang(ka) {padding-left:13px}
+    & .dm-fDate:lang(ka) .dm-icon {display:none}
+    @media (max-width:1700px) {
+      /* The same body-type control remains available inside Filters. */
+      & :is(.load-filters,.transport-filter-row) {grid-template-columns:repeat(2,minmax(0,1.2fr)) minmax(0,1fr) auto auto;grid-template-rows:52px;padding:10px}
+      & .load-filters :is(#fType,.dm-fType),& .dm-label .dm-icon {display:none}
+      & .dm-label {padding-left:12px;font-size:11px}
+      & .dm-label.dm-To {padding-left:24px}
+      & :is(.load-filters,.transport-filter-row) :is(#fFrom,#tFilterFrom,#fTo,#tFilterTo) {font-size:14px!important;padding-left:12px!important}
+      & :is(.load-filters,.transport-filter-row) :is(#fTo,#tFilterTo) {padding-left:24px!important}
+      & :is(.dm-find,.dm-more) {font-size:13px;padding-inline:10px;gap:6px}
+      & .dm-label strong {font-size:13px}
+      & .dm-fDate:lang(ka) strong {font-size:12px}
+      & .dm-fDate:lang(ka) {padding-inline:8px 16px}
+      & .dm-fDate:lang(ka):after {right:7px}
+      & :is(#sec-loads,#sec-trucks) {--listing-cols:minmax(0,2.1fr) minmax(0,1fr) minmax(0,1.12fr) minmax(0,.84fr) minmax(110px,1fr)}
+      & :is(#sec-loads,#sec-trucks) :is(.thead.listing-head,.row-desktop.market-listing) {gap:10px;padding:12px!important;font-size:13px}
+      & :is(.market-listing .route,.listing-amount) {font-size:15px}
+      & .listing-start {gap:9px}
+      & .listing-art {width:39px}
+      & .market-listing .listing-action:last-child button.card-btn-resp:not(:disabled) {font-size:12px;padding:8px 5px}
+      & .listing-time small {padding:0}
+      & .mf-inner {grid-template-columns:1fr .9fr 1.15fr auto;gap:14px}
+      & #mfDocumentLinks {grid-template-columns:1fr}
+      & #cabinetPanel.cab-ready {grid-template-columns:194px minmax(0,1fr);gap:14px}
+      & .cc-line {grid-template-columns:minmax(0,1fr) auto;gap:11px}
+      & :is(.cc-who,.cc-listing>div:nth-child(2)) {grid-column:1;grid-row:2}
+      & .cc-money {grid-row:1;grid-column:2;text-align:right}
+      & .cc-end {grid-row:2;grid-column:2}
+      & :is(.rbar,.rsource) {gap:11px;flex-wrap:wrap}
+      & #rSearch {gap:8px;padding:10px}
+      & #rSearch button.gold {font-size:14px;padding-inline:11px}
+      & :is(.rrow,.rrlabels) {padding-inline:10px;gap:8px;grid-template-columns:minmax(0,1fr) 66px minmax(130px,23%) 16px}
+      & .rname {gap:8px}
+      & .rbody {padding:14px}
+      & .rtitle h2 {font-size:18px}
+    }
+    @media (max-width:1440px) {
+      & .scope-tab .dm-icon,& .market-listing .card-btn-resp:after,& .rname img {display:none}
+      & .rboard {grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px}
+      & #rSearch .rselect {padding-inline:10px 20px}
+      & #rSearch .rselect.b {padding-left:24px}
+      & #rSearch .rselect.a {padding-right:20px}
+      & #rSearch .rselect :is(.rstart,svg:first-child) {display:none}
+      & #rSearch .rselect>svg:last-child {right:4px}
+      & #rSearch .rselect span {font-size:13px}
+      & .market-nav:lang(ka) {flex-wrap:wrap;height:auto;gap:6px}
+      & :is(.dm-title,.rNavTitle):lang(ka) {width:100%;font-size:20px}
+      & :is(#fFrom,#fTo,#tFilterFrom,#tFilterTo):lang(ka)::placeholder {font-size:12.5px}
+      & #sec-trucks:lang(ka) {--listing-cols:minmax(0,1.85fr) minmax(0,1.22fr) minmax(0,1fr) minmax(0,.83fr) minmax(110px,1fr)}
+      & #sec-trucks:lang(ka) .listing-time .transport-confirmation {font-size:11.5px}
+      & .rrlabels:lang(ka) {font-size:11px}
+    }
+    @media (max-width:1350px) {
+      & :is(.dm-more,.dm-find) .dm-icon {display:none}
+    }
   }
 }
