@@ -26,7 +26,7 @@ router = APIRouter()
 
 # Используем новый SDK google-genai (google-generativeai deprecated)
 _genai_client = genai_new.Client(api_key=settings.GEMINI_API_KEY, http_options={"timeout": 18000}) if settings.GEMINI_API_KEY else None
-_GEMINI_MODEL = "gemini-2.5-flash"
+_GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 
 class _ModelCompat:
