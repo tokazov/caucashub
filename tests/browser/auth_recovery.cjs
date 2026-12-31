@@ -158,6 +158,9 @@ async function login(page, email, password, status = 200) {
 
 async function logout(page) {
   await siteHeader.click(page, '#userAvatar');
+  await page.locator('#profileOverlay [data-pm="logout"]').click();
+  await page.locator('#profileOverlay [data-pm="cancel"]').click();
+  await page.locator('#profileOverlay [data-pm="logout"]').click();
   await page.locator('#profileOverlay button[onclick="doLogout()"]').click();
   await loggedOut(page);
 }

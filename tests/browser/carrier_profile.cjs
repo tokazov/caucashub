@@ -102,6 +102,7 @@ async function closeSettings(page) {
 
 async function logout(page) {
   await siteHeader.click(page, '#userAvatar');
+  await page.locator('#profileOverlay [data-pm="logout"]').click();
   await page.locator('#profileOverlay button[onclick="doLogout()"]').click();
   await siteHeader.waitForGuest(page);
   assert.equal(await page.evaluate(() => localStorage.getItem('ch_token')), null);
