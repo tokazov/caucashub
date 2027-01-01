@@ -1,4 +1,26 @@
 /* Mobile only. Keep the existing submitted fields and one shared results list. */
+/* Keep the shell usable. Reveal search as soon as both panels have mounted. */
+html.ms-boot:not(.ms-ready) { background:#f0f2f5; }
+.ms-boot:not(.ms-ready) :is(.load-filters,#marketplaceTaskBar,#sec-loads,#sec-trucks),
+.ms-boot .market-footer { display:none !important; }
+.ms-boot:not(.ms-ready) .ms-placeholder {
+  display:grid !important; grid-template-columns:38% 1fr; gap:12px 9px;
+  padding:53px 16px 16px; background:#fff; border-bottom:1px solid #dfe3ea;
+}
+.ms-placeholder-route {
+  grid-column:1 / -1; height:112px; border-radius:17px; background:#f6f7fa;
+  border:1px solid #dfe3eb; position:relative;
+}
+.ms-placeholder-route::before, .ms-placeholder-route::after {
+  content:""; position:absolute; border-radius:6px; background:#e7ebf2;
+}
+.ms-placeholder-route::before { left:0; top:-36px; width:48%; height:16px; }
+.ms-placeholder-route::after { left:16px; top:21px; width:35%; height:12px; box-shadow:0 55px #e7ebf2; }
+.ms-placeholder::before, .ms-placeholder::after {
+  content:""; grid-row:2; border-radius:14px; height:48px; background:#f1f3f7;
+}
+.ms-placeholder::after { background:#ffedc5; }
+
 .ms-ready .ms-row, .ms-trucks { padding:0 !important; gap:0 !important; margin:0 !important; border:0; }
 .ms-row > :is(.filter-date-wrap,.fsel,.load-post-btn,#tFilterType),
 .ms-trucks .ms-summary > label, .ms-summary .load-search-result > [data-i18n],
