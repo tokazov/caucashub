@@ -224,6 +224,9 @@ function truckIcon(type){
     frame=0;
     if(!signed())return;
     counts();
+    if(group(active)==='subscriptions'&&window.CaucasRouteSubscriptions){
+      window.CaucasRouteSubscriptions.render(el('cabTab-'+active),active);return;
+    }
     if(active==='my-transport'&&window.CaucasMyTransport){
       window.CaucasMyTransport.render(el('myTransportList'),incoming,transportState);return;
     }
@@ -352,6 +355,7 @@ function truckIcon(type){
     active=tab;
     if(tab!=='my-transport')window.CaucasMyTransport?.reset();
     if(tab!=='loads')window.CaucasMyLoads?.reset();
+    if(group(tab)!=='subscriptions')window.CaucasRouteSubscriptions?.reset();
     window.CaucasResponses?.select(tab);
     top();update();
   }
@@ -359,6 +363,7 @@ function truckIcon(type){
     window.CaucasMyTransport?.reset();
     window.CaucasMyLoads?.reset();
     window.CaucasResponses?.reset();
+    window.CaucasRouteSubscriptions?.reset();
     sheet.close();sheet.replaceChildren();detail=null;
     cancelAnimationFrame(frame);frame=0;pendingActions.clear();
     for(const key of ['overview','inbox']){

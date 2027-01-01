@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 155" fill="none" aria-hidden="true">
+<defs>
+  <linearGradient id="sr-fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".23" stop-color="white"/></linearGradient>
+  <mask id="sr-edge"><rect width="380" height="155" fill="url(#sr-fade)"/></mask>
+  <linearGradient id="sr-pin" x1=".1" y1="0" x2=".7" y2="1"><stop stop-color="#ffdb60"/><stop offset="1" stop-color="#ff9f0b"/></linearGradient>
+  <linearGradient id="sr-sea" x2=".18" y2="1"><stop stop-color="#73badd"/><stop offset="1" stop-color="#d1eaf6"/></linearGradient>
+  <g id="sr-tree" fill="currentColor"><path d="m0 0-5 11h2l-5 8h3l-6 10h22L5 19h3l-5-8h2Z"/><path d="M0 27v5" stroke="currentColor" stroke-width="2.5"/></g>
+  <g id="sr-home"><path d="M0 0h17v13H0z" fill="#fff4df"/><path d="M9 0h8v13H9z" fill="#c4d1e1"/><path d="M-2 1 4-6h9l6 7Z" fill="#9a655d"/><path d="M-2 1 4-6l7 7Z" fill="#ed9861"/><path d="M3 5v4m4-4v4m6-4v4" stroke="#56708f" stroke-width="2"/></g>
+  <g id="sr-waypoint">
+    <ellipse rx="15" ry="4.2" fill="#2e4966" opacity=".22"/>
+    <ellipse rx="10" ry="2.8" fill="#fff"/><ellipse rx="6.6" ry="1.6" fill="#455a78"/>
+    <path d="M0-1c-4-4.8-17.8-18-17.8-28.2a17.8 17.8 0 1 1 35.6 0C17.8-19 4-5.8 0-1Z" fill="currentColor" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/>
+    <circle cy="-29" r="7.5" fill="#fff"/>
+  </g>
+  <path id="sr-link" d="M110 106c33-1 30-43 75-43 37 0 34 35 71 35 23 0 38-14 57-14"/>
+</defs>
+<g mask="url(#sr-edge)">
+  <circle cx="264" cy="45" r="30" fill="#ffe19a"/>
+  <path d="M72 46q4-7 12-6c4-14 23-16 30-4 7-4 13-2 16 4q9-1 12 6ZM221 28q3-5 8-5c4-10 17-10 23-3 6-3 14 0 16 4q8-1 12 4ZM335 57q3-8 13-8 9-13 22-2 7-2 15 5v5Z" fill="white" opacity=".94"/>
+  <path d="M0 92 55 59 77 76 134 44 157 57 192 37 228 58 265 29 301 64 334 55 356 33 380 56v60H0Z" fill="#d4e2f3"/>
+  <path d="m99 64 35-20 23 13-15-3-4 4-6-6-10 7 1-4ZM230 56l35-27 36 35-33-20-2 7-6-8-9 9 1-6Zm104-1 22-22 24 23-15-8-1 5-10-12-5 8-2-3Z" fill="#fcfdff"/>
+  <path d="M0 93 70 71 116 83 167 43 177 44 198 22 217 41 227 38 285 83 331 72 380 49v74H0Z" fill="#b7cde6"/>
+  <path d="m198 22 8 34-18-6-10 15 7-3-13 21-40 6 35-46 10 1Z" fill="#ccddf0"/>
+  <path d="m136 68 31-25 10 1 21-22 19 19 10-3 38 30-33-15 4 8-16-10-4 4-17-19-8 12-1-7-13 14-2-6-7 3-1-4Z" fill="#fff"/>
+  <path d="M0 97q64-18 111-12l19 2 29-17 30 12 22-5 22 6 19-10 31-12 46 14 21-9 30 6v62H0Z" fill="#98b7d7"/>
+  <path d="M0 106q64-19 137-4t96 0q66-24 113-20l34-7v60H0Z" fill="#799cbe"/>
+  <path d="M0 107h136v48H0Z" fill="url(#sr-sea)"/>
+  <path d="M30 115h24m-35 12h65m-18-5h41m-52 15h13m13-6h14m5-15h21m-28 26h25m-16-7h26m-61 9h16" stroke="#e8f6ff" stroke-width="1.8" stroke-linecap="round"/>
+  <g transform="translate(42 79)">
+    <path d="M12 23V-8l19 14H1L12-8m2 14v17m-7 0 5-8 7 8M28 7v6" stroke="#5e83ab" stroke-width="1.6"/>
+    <path d="M0 14h9v4h9v5H0Z" fill="#eff6fd"/><path d="M19 17h10v6H19Zm11 0h9v6h-9Z" fill="#ffc350"/>
+    <path d="M-4 21h30l4-2h14l-7 10H1Z" fill="#364c6f"/><path d="M1 29h36l1-2H0Z" fill="#ee9854"/>
+  </g>
+  <path d="M89 107c58-3 89 5 140-3 65-11 111-14 151-16v67H107q26-11 28-24-3-14-46-21Z" fill="#aecae2"/>
+  <g color="#5e83a9"><use href="#sr-tree" transform="translate(158 86)scale(.87)"/><use href="#sr-tree" transform="translate(147 96)scale(.55)"/><use href="#sr-tree" transform="translate(169 92)scale(.73)"/><use href="#sr-tree" transform="translate(282 91)scale(.6)"/><use href="#sr-tree" transform="translate(273 96)scale(.49)"/></g>
+  <g transform="translate(346 87)">
+    <path d="M-11 5h22v12h-22ZM-6-9H6V6H-6Z" fill="#ffe5b8"/><path d="M0-9h6V7H0zm1 14h11v12H1Z" fill="#dbc4ae"/>
+    <path d="m-8-8 8-16L8-8ZM-14 6 0-2l15 8Z" fill="#a35b51"/><path d="M-8-8 0-24v16ZM-14 6 0-2v8Z" fill="#f29157"/>
+    <path d="M0-23v-6m-2 2h4M-3-5v4m6-4v4m-9 9v5m11-5v5" stroke="#61596b" stroke-width="1.5"/>
+  </g>
+  <use href="#sr-home" x="298" y="97"/><use href="#sr-home" x="321" y="92"/><use href="#sr-home" x="313" y="100"/><use href="#sr-home" x="354" y="96"/><use href="#sr-home" x="339" y="104"/>
+  <path d="M109 155q49-42 120-39c64 3 113-12 151-17v56Z" fill="#87a9ce"/>
+  <path d="M258 155c-132-30 34-26 71-43 18-8-28-7-38-8l-5 1c118 9-247 8-88 50Z" fill="#edf5ff"/>
+  <path d="M226 155C94 119 393 116 298 105" stroke="#8baac8" stroke-dasharray="11 8" stroke-width="1.6"/>
+  <path d="M0 154q96-11 136-26c23-10-21-19-46-19 27 6 56 14 30 22Q93 142 0 150Z" fill="#e3eff8"/>
+  <path d="M0 155q82-4 126-16 15-6 27 16Zm263 0c24-23 72-29 117-32v32Z" fill="#52779e"/>
+  <g color="#4c7299"><use href="#sr-tree" transform="translate(141 112)scale(.92)"/><use href="#sr-tree" transform="translate(126 120)scale(.66)"/><use href="#sr-tree" transform="translate(366 72)scale(1.77)"/><use href="#sr-tree" transform="translate(349 97)scale(1.14)"/><use href="#sr-tree" transform="translate(332 107)scale(.97)"/></g>
+  <g color="#344e72"><use href="#sr-tree" transform="translate(97 114)scale(1.23)"/><use href="#sr-tree" transform="translate(79 127)scale(.82)"/><use href="#sr-tree" transform="translate(111 123)scale(.93)"/><use href="#sr-tree" transform="translate(370 98)scale(1.84)"/><use href="#sr-tree" transform="translate(345 116)scale(1.3)"/><use href="#sr-tree" transform="translate(319 122)scale(.94)"/></g>
+  <use href="#sr-link" stroke="#fffbef" stroke-width="5.6" stroke-opacity=".95"/>
+  <use href="#sr-link" stroke="#f59705" stroke-width="3.5" stroke-dasharray="6 7" stroke-linecap="round"/>
+  <use href="#sr-waypoint" x="110" y="106" color="#273453"/>
+  <g transform="translate(313 84)">
+    <ellipse rx="15" ry="4" fill="#2e4966" opacity=".22"/><ellipse rx="10" ry="2.8" fill="#fff"/><ellipse rx="6.6" ry="1.6" fill="#d58413"/>
+    <path d="M0-1c-4-4.8-17.8-18-17.8-28.2a17.8 17.8 0 1 1 35.6 0C17.8-19 4-5.8 0-1Z" fill="url(#sr-pin)" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/>
+    <circle cy="-29" r="7.5" fill="#fff"/>
+  </g>
+</g>
+</svg>

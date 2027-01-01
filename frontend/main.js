@@ -3189,6 +3189,10 @@ function filterLoads(){
 var _currentCabTab = 'loads';
 
 function switchCabTab(tab, el){
+ const modernRoutes=globalThis.CaucasRouteSubscriptions && globalThis.CaucasCabinet;
+ if(modernRoutes && tab==='transport-subs' && !['shipper','both'].includes(user?.role)){
+   tab='subscriptions';el=null;
+ }
  _currentCabTab = tab;
  document.querySelectorAll('.cab-tab').forEach(function(b){
  b.classList.remove('active');
@@ -3211,14 +3215,14 @@ function switchCabTab(tab, el){
  if(tab === 'deals') renderCabDeals();
  if(tab === 'loads') renderCabLoads();
  if(tab === 'responses') renderCabResponses();
- if(tab === 'subscriptions') { loadSubscriptions(); if(typeof applyLang==='function') applyLang(lang); }
+ if(tab === 'subscriptions' && !modernRoutes) { loadSubscriptions(); if(typeof applyLang==='function') applyLang(lang); }
  if(tab === 'my-transport'){
    if(globalThis.CaucasMyTransport&&globalThis.CaucasCabinet)loadIncomingTransportRequests();
    else loadMyTransportOffers();
  }
  if(tab === 'transport-requests-in') loadIncomingTransportRequests();
  if(tab === 'transport-requests-out') loadMyTransportRequestsOut();
- if(tab === 'transport-subs') { loadMyTransportSubs(); if(typeof applyLang==='function') applyLang(lang); var _T2=TRANSLATIONS[lang]||TRANSLATIONS['ru']; var _f=document.getElementById('tsSubFrom'); if(_f&&_T2.transport_sub_from_ph) _f.placeholder=_T2.transport_sub_from_ph; var _t=document.getElementById('tsSubTo'); if(_t&&_T2.transport_sub_to_ph) _t.placeholder=_T2.transport_sub_to_ph; }
+ if(tab === 'transport-subs' && !modernRoutes) { loadMyTransportSubs(); if(typeof applyLang==='function') applyLang(lang); var _T2=TRANSLATIONS[lang]||TRANSLATIONS['ru']; var _f=document.getElementById('tsSubFrom'); if(_f&&_T2.transport_sub_from_ph) _f.placeholder=_T2.transport_sub_from_ph; var _t=document.getElementById('tsSubTo'); if(_t&&_T2.transport_sub_to_ph) _t.placeholder=_T2.transport_sub_to_ph; }
  if(tab === 'payments') { loadMyPayments(); }
  globalThis.CaucasCabinet?.select(tab);
  if(typeof window!=='undefined'){
@@ -5234,9 +5238,9 @@ function setLang(l, btn) {
   // Перерисовываем активную вкладку кабинета при смене языка
   try {
     var _tab = _currentCabTab || 'loads';
-    if(_tab === 'subscriptions' && typeof loadSubscriptions === 'function') loadSubscriptions();
+    if(_tab === 'subscriptions' && !(globalThis.CaucasRouteSubscriptions && globalThis.CaucasCabinet) && typeof loadSubscriptions === 'function') loadSubscriptions();
     else if(_tab === 'my-transport' && typeof renderMyTransportOffers === 'function') renderMyTransportOffers(_myTransportOffers);
-    else if(_tab === 'transport-subs' && typeof loadMyTransportSubs === 'function') loadMyTransportSubs();
+    else if(_tab === 'transport-subs' && !(globalThis.CaucasRouteSubscriptions && globalThis.CaucasCabinet) && typeof loadMyTransportSubs === 'function') loadMyTransportSubs();
     else if(_tab === 'payments' && typeof loadMyPayments === 'function') loadMyPayments();
     else if(_tab === 'loads' && typeof renderCabLoads === 'function') renderCabLoads();
     else if(_tab === 'responses' && typeof renderCabResponses === 'function') renderCabResponses();
@@ -5801,6 +5805,7 @@ function closeModal(id){
     if(typeof closePhoneChange==='function')closePhoneChange();
     if(typeof _resetPasswordChangeForm==='function')_resetPasswordChangeForm();
     globalThis.accountSettings?.close();
+    globalThis.CaucasRouteSubscriptions?.settingsClosed();
   }
   if(id==='settingsOverlay'){ var dz=document.getElementById('dangerZone'); if(dz){ dz.style.display='none'; var tb=dz.previousElementSibling; if(tb&&tb.tagName==='BUTTON') tb.style.display=''; } }
 }
