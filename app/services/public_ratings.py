@@ -16,19 +16,27 @@ def public_rating_fields(summary=None):
             "is_new_carrier": not bool(count)}
 
 
-async def public_ratings(db, user_ids):
+async def public_ratings(db, user_ids, *, include_breakdown=False):
     ids = {int(value) for value in user_ids if value is not None}
     if not ids:
         return {}
+    # The full profile needs all five buckets from the same snapshot as the mean.
+    # Keep the cheaper query for lists of loads, trucks and transport offers.
+    buckets = [func.count().filter(DealReview.score == score)
+               for score in range(1, 6)] if include_breakdown else []
     result = await db.execute(
-        select(DealReview.recipient_id, func.avg(DealReview.score), func.count(DealReview.id))
+        select(DealReview.recipient_id, func.avg(DealReview.score), func.count(DealReview.id), *buckets)
         .join(Deal, Deal.id == DealReview.deal_id)
         .where(DealReview.recipient_id.in_(ids),
                eligible_public_review())
         .group_by(DealReview.recipient_id)
     )
-    return {recipient: {"rating": round(float(mean), 1), "review_count": count}
-            for recipient, mean, count in result.all()}
+    summaries = {}
+    for recipient, mean, count, *counts in result.all():
+        summaries[recipient] = {"rating": round(float(mean), 1), "review_count": count}
+        if include_breakdown:
+            summaries[recipient]["score_counts"] = counts
+    return summaries
 
 
 def confirmed_completed_deal():

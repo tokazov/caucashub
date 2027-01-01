@@ -71,6 +71,7 @@ async def test_empty_profile_ignores_legacy_counters_and_only_server_verified_ba
     assert summary['is_new_carrier'] is True and summary['rating_verified'] is False
     assert summary['is_verified'] is False and summary['city'] is None
     assert result['reviews']==[] and result['total']==0 and result['has_more'] is False
+    assert result['score_counts']==[0, 0, 0, 0, 0]
     assert_no_private_fields(result)
     async with profile['sessions']() as db:
         user=await db.get(User,profile['ids']['carrier']);user.is_verified=True;user.city='Tbilisi';await db.commit()
@@ -161,6 +162,7 @@ async def test_both_roles_receive_their_own_independent_review_and_completed_cou
     assert (await rate(profile,deal_id,'carrier',score=5,comment='Public carrier text',public_comment=True)).status_code==200
     carrier=await get_profile(profile,'carrier')
     shipper=await get_profile(profile,'shipper')
+    assert carrier['score_counts']==[0, 0, 0, 1, 0] and shipper['score_counts']==[0, 0, 0, 0, 1]
     assert carrier['profile']['rating']==4 and carrier['reviews'][0]['comment'] is None
     assert shipper['profile']['rating']==5 and shipper['reviews'][0]['comment']=='Public carrier text'
     assert shipper['reviews'][0]['author']['role']=='carrier'
@@ -193,6 +195,9 @@ async def test_pagination_ties_and_counts_share_the_same_confirmed_review_predic
         await db.commit()
     first=await get_profile(profile,limit=10,offset=0)
     second=await get_profile(profile,limit=10,offset=10)
+    assert first['score_counts']==second['score_counts']==[0, 0, 13, 0, 0]
+    hidden=await get_profile(profile, score=1)
+    assert hidden['total']==0 and hidden['reviews']==[] and hidden['profile']==first['profile']
     assert first['total']==second['total']==13 and first['profile']['review_count']==13
     assert first['profile']['rating']==3 and first['profile']['completed_deals_count']==14
     assert first['has_more'] is True and second['has_more'] is False
@@ -200,9 +205,45 @@ async def test_pagination_ties_and_counts_share_the_same_confirmed_review_predic
     assert len(identifiers)==len(set(identifiers))==13 and identifiers==sorted(identifiers,reverse=True)
     assert all(row['comment'] is None for row in first['reviews']+second['reviews'])
     assert (await get_profile(profile,offset=100))['reviews']==[]
-    for params in ({'limit':0},{'limit':51},{'offset':-1}):
+    for params in ({'limit':0},{'limit':51},{'offset':-1},{'score':0},{'score':6},
+                   {'score':'1.5'},{'sort':'unrecognized'}):
         response=await profile['client'].get(f'/api/users/{carrier}/profile',params=params)
         assert response.status_code==422,response.text
+
+
+async def test_filtered_review_pages_preserve_full_summary_and_stable_order(profile):
+    carrier, shipper = profile['ids']['carrier'], profile['ids']['shipper']
+    ids = []
+    async with profile['sessions']() as db:
+        for day, score in [(2, 4), (1, 1), (2, 5), (2, 4), (1, 4)]:
+            deal = Deal(shipper_id=shipper, carrier_id=carrier, status=DealStatus.completed,
+                        shipper_confirmed=True, carrier_confirmed=True, agreed_price=999)
+            db.add(deal)
+            await db.flush()
+            review = DealReview(deal_id=deal.id, rater_id=shipper, recipient_id=carrier,
+                                score=score, comment='Private text',
+                                created_at=datetime(2026, 1, day, tzinfo=timezone.utc))
+            db.add(review)
+            await db.flush()
+            ids.append(review.id)
+        await db.commit()
+
+    for sort, order in [('newest', [3, 2, 0, 4, 1]), ('oldest', [1, 4, 0, 2, 3]),
+                        ('lowest', [1, 3, 0, 4, 2]), ('highest', [2, 3, 0, 4, 1])]:
+        result = await get_profile(profile, sort=sort)
+        assert [row['id'] for row in result['reviews']] == [ids[i] for i in order]
+        assert result['total'] == 5
+
+    first = await get_profile(profile, score=4, limit=2)
+    second = await get_profile(profile, score=4, limit=2, offset=2)
+    assert first['has_more'] is True and second['has_more'] is False
+    assert [row['id'] for row in first['reviews'] + second['reviews']] == [ids[i] for i in (3, 0, 4)]
+    for page in (first, second):
+        assert page['total'] == 3
+        assert page['score_counts'] == [1, 0, 0, 3, 1]
+        assert page['profile']['rating'] == 3.6 and page['profile']['review_count'] == 5
+        assert all(row['comment'] is None for row in page['reviews'])
+        assert_no_private_fields(page)
 
 
 @pytest.mark.parametrize('state',['deleted','blocked'])
