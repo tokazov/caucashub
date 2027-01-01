@@ -113,7 +113,8 @@
       subscriptions:[['subscriptions',t('Грузы','ტვირთები')],['transport-subs',t('Транспорт','ტრანსპორტი')]],
       pricing:[['pricing',t('Доступ','წვდომა')],['payments',t('История платежей','გადახდების ისტორია')]]
     }[section];
-    tools.innerHTML=`<div class="cc-heading"><h1>${title}</h1>${button('menu',icon('menu')+t('Разделы','მენიუ'),'cc-menu')}
+    // The routes view supplies its own menu button, title and list selector.
+    tools.innerHTML=section==='subscriptions'&&window.CaucasRouteSubscriptions?'':`<div class="cc-heading"><h1>${title}</h1>${button('menu',icon('menu')+t('Разделы','მენიუ'),'cc-menu')}
       ${actions.length?'<div class="cc-create">'+actions.join('')+'</div>':''}</div>
       <div class="cc-shortcuts">${['overview','inbox','messages'].map(k=>menuButton(k,true)).join('')}</div>
       ${sub&&(section!=='subscriptions'||shipper())?'<div class="cc-sub">'+sub.map(([k,s])=>button('tab:'+k,s,k===active?'cc-selected':'')).join('')+'</div>':''}
@@ -357,7 +358,10 @@ function truckIcon(type){
     if(tab!=='loads')window.CaucasMyLoads?.reset();
     if(group(tab)!=='subscriptions')window.CaucasRouteSubscriptions?.reset();
     window.CaucasResponses?.select(tab);
-    top();update();
+    top();
+    if(group(tab)==='subscriptions'&&window.CaucasRouteSubscriptions){
+      window.CaucasRouteSubscriptions.render(el('cabTab-'+tab),tab);
+    }else update();
   }
   function reset(){
     window.CaucasMyTransport?.reset();
