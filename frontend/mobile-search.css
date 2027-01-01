@@ -1,4 +1,6 @@
 /* Mobile only. Keep the existing submitted fields and one shared results list. */
+/* Reserve space for the Georgian controls until the parser reaches the scope bar. */
+.ms-ka-pending :is(#mobileLangBtn,#mobileAuthBtn,.scope-bar) { visibility:hidden; }
 /* Keep the shell usable. Reveal search as soon as both panels have mounted. */
 html.ms-boot:not(.ms-ready) { background:#f0f2f5; }
 .ms-boot:not(.ms-ready) :is(.load-filters,#marketplaceTaskBar,#sec-loads,#sec-trucks),

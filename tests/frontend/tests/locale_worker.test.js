@@ -76,8 +76,10 @@ test('early locale initialization recognizes /ka even with a saved Russian prefe
  const start=source.lastIndexOf('<script>',marker)+8;
  const end=source.indexOf('</script>',marker);
  const store=new Map([['ch_lang','ru']]);
- const document={documentElement:{lang:'ru'},addEventListener(){},querySelector(){return null;}};
+ const classes=new Set();
+ const document={documentElement:{lang:'ru',classList:classes},addEventListener(){},querySelector(){return null;}};
  const window={};
  vm.runInNewContext(source.slice(start,end),{location:{pathname:'/ka/',search:''},localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},document,window});
+ assert.ok(classes.has('ms-ka-pending'));
  assert.equal(window._initLang,'ge');assert.equal(store.get('ch_lang'),'ge');assert.equal(document.documentElement.lang,'ka');
 });
