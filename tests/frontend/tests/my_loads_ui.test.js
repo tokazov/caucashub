@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 const {JSDOM}=createRequire(import.meta.url)('jsdom');
-const script=readFileSync(new URL('../../../frontend/my-loads.js',import.meta.url),'utf8');
+const script=readFileSync(new URL('../../../frontend/owner-listing-ui.js',import.meta.url),'utf8')+readFileSync(new URL('../../../frontend/my-loads.js',import.meta.url),'utf8');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const load=(id,rest={})=>({id,serverId:id,userId:7,status:'active',from:'Tbilisi',to:'Poti',
   type:'tent',kg:1250,price:220,cur:'₾',scope:'local',desc:'Crates',load_date:'2027-01-02',...rest});

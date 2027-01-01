@@ -200,8 +200,9 @@ window.loadYmapsLazy = function(cb, onError) {
 <link rel="stylesheet" href="cabinet-chat.css?v=20270102-msg">
 <link rel="stylesheet" href="messages-list.css?v=20270102-msg">
 <link rel="stylesheet" href="deals-ui.css?v=20270102-deals">
-<link rel="stylesheet" href="my-loads.css?v=20270102-my-loads">
-<link rel="stylesheet" href="responses-ui.css?v=20270102-responses">
+<link rel="stylesheet" href="my-loads.css?v=20270102-my-transport">
+<link rel="stylesheet" href="my-transport.css?v=20270102-my-transport">
+<link rel="stylesheet" href="responses-ui.css?v=20270102-my-transport">
 <link rel="stylesheet" href="listing-cards.css?v=20261230-cards">
 <link rel="stylesheet" href="compact-forms.css?v=20261230-cards">
 <link rel="stylesheet" href="market-footer.css?v=20261230-rates">
@@ -806,7 +807,7 @@ window.loadYmapsLazy = function(cb, onError) {
 
  <!-- Вкладка: МОИ ПРЕДЛОЖЕНИЯ ТРАНСПОРТА (carrier/both) -->
  <div id="cabTab-my-transport" class="cab-tab-content" style="display:none">
-  <div style="padding:12px 16px 0;display:flex;justify-content:space-between;align-items:center">
+  <div class="mt-legacy-head" style="padding:12px 16px 0;display:flex;justify-content:space-between;align-items:center">
    <div style="font-size:13px;font-weight:700;color:#555" data-i18n="my_transport_title">Мои транспортные предложения</div>
    <button onclick="openPostTransportOffer()" style="background:#2ecc71;color:#fff;border:none;padding:7px 14px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer" data-i18n="my_transport_add">+ Добавить</button>
   </div>
@@ -1892,9 +1893,11 @@ window.loadYmapsLazy = function(cb, onError) {
 <script src="location-presentation.js?v=20261030-address-language"></script>
 <script src="public-profile.js?v=20270101-reputation"></script>
 <script src="deals-ui.js?v=20270102-deals"></script>
-<script src="responses-ui.js?v=20270102-my-loads"></script>
-<script src="my-loads.js?v=20270102-my-loads"></script>
-<script src="main.js?v=20270102-my-loads"></script>
+<script src="responses-ui.js?v=20270102-my-transport"></script>
+<script src="owner-listing-ui.js?v=20270102-my-transport"></script>
+<script src="my-transport.js?v=20270102-my-transport"></script>
+<script src="my-loads.js?v=20270102-my-transport"></script>
+<script src="main.js?v=20270102-my-transport"></script>
 <script src="account-settings.js?v=20270101-account"></script>
 <script src="account-metrics.js?v=20270102-analytics"></script>
 <script src="account-analytics.js?v=20270102-analytics"></script>
@@ -2343,7 +2346,7 @@ window.loadYmapsLazy = function(cb, onError) {
 <script src="rates-data.js?v=20261230-rates"></script>
 <script src="rates.js?v=20261230-rates"></script>
 <script src="desktop-market.js?v=20261230-cards"></script>
-<script src="cabinet.js?v=20270102-my-loads"></script>
+<script src="cabinet.js?v=20270102-my-transport"></script>
 <script src="market-footer.js?v=20261230-rates"></script>
 </body>
 </html>

@@ -1,6 +1,7 @@
 /* Actual transport controls; disposable literal-loopback fixture only. */
 const siteHeader = require('./header_steps.cjs');
 const openCabinetTab = require('./cabinet_steps.cjs');
+const {backToTransport,openTransport}=openCabinetTab;
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -60,6 +61,7 @@ async function clickPost(page,selector,endpoint,status){
    const page=await context.newPage();page.setDefaultTimeout(20000);await page.addLocatorHandler(page.locator('#pwaInstallBanner'),async()=>page.locator('#pwaInstallClose').click());return page;
   }
   const desktop=await view(false);await login(desktop,owner,false);
+  const detail=await openTransport(desktop,first.id);
   const button='[data-transport-bump-id="'+first.id+'"]';await desktop.locator(button).waitFor({state:'visible'});assert.equal(await desktop.locator(button).isEnabled(),true);
   const bumped=await clickPost(desktop,button,'/api/transport/'+first.id+'/bump',200);assert.equal(bumped.offer.id,first.id);assert.ok(bumped.offer.bumped_at);assert.ok(bumped.offer.next_bump_at);assert.equal(bumped.offer.can_bump,false);
   assert.equal(bumped.offer.created_at,first.created_at);assert.equal(bumped.offer.available_from,first.available_from);assert.equal(bumped.offer.last_confirmed_at,first.last_confirmed_at);
@@ -68,9 +70,26 @@ async function clickPost(page,selector,endpoint,status){
   const cooldown=await api('/api/transport/'+first.id+'/bump',{method:'POST',token:owner.token,status:429});assert.equal(cooldown.detail.code,'bump_cooldown');
   await api('/api/transport/'+first.id+'/bump',{method:'POST',token:other.token,status:403});
   await desktop.screenshot({path:path.join(ARTIFACTS,'desktop-ru-bump.jpg'),type:'jpeg',fullPage:true});result.checks.push('owner-bump-reorders-without-changing-publication-or-availability; server-cooldown-and-owner-guard');
+  await detail.locator('[data-mt="edit"]').click();
+  await desktop.locator('#postTransportTitle[data-i18n="post_transport_edit_title"]').waitFor({state:'visible'});
+  assert.equal(await desktop.locator('#ptDateFrom').inputValue(),date);
+  await desktop.locator('#ptPrice').fill('975');
+  const update=desktop.waitForResponse(r=>r.url()===BASE+'/api/transport/'+first.id&&r.request().method()==='PATCH');
+  await desktop.locator('#postTransportOverlay .btn-primary').click();
+  const saved=await update;assert.equal(saved.status(),200);assert.equal(saved.headers()['x-carrier-test-only'],'1');
+  await desktop.locator('#postTransportOverlay').waitFor({state:'hidden'});
+  const afterEdit=await api('/api/transport/my',{token:owner.token});
+  assert.equal(afterEdit.total,2);
+  const edited=afterEdit.offers.find(o=>o.id===first.id);
+  assert.equal(edited.price,975);assert.equal(edited.available_from,first.available_from);
+  assert.equal(edited.last_confirmed_at,first.last_confirmed_at);assert.equal(edited.bumped_at,bumped.offer.bumped_at);
+  assert.equal(afterEdit.offers.find(o=>o.id===mobileOffer.id).price,1000);
+  result.checks.push('edit-price-updates-only-selected-offer-without-renewing-or-bumping');
   const mobile=await view(true);await login(mobile,owner,true);await siteHeader.language(mobile, 'ge');
+  await openTransport(mobile,mobileOffer.id);
   const mobileButton='[data-transport-bump-id="'+mobileOffer.id+'"]';await mobile.locator(mobileButton).waitFor({state:'visible'});await clickPost(mobile,mobileButton,'/api/transport/'+mobileOffer.id+'/bump',200);await mobile.locator(mobileButton+':disabled').waitFor({state:'visible'});
-  await mobile.locator('#cabinetPanel [data-cc="newTruck"]:visible, #cabTab-my-transport button[onclick*="openPostTransport"]:visible').click();
+  await backToTransport(mobile);
+  await mobile.locator('#myTransportList [data-mt="add"]:visible').click();
   await mobile.locator('#postTransportOverlay').waitFor({state:'visible'});
   for(const[id,value]of Object.entries({ptFrom:'თბილისი',ptTo:'ბათუმი',ptCapacity:'3500',ptDateFrom:date,ptPrice:'999',ptNotes:'Changed note cannot bypass duplicate protection'}))await mobile.locator('#'+id).fill(value);
   await mobile.locator('#ptTruckType').selectOption('gazel');

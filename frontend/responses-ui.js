@@ -34,6 +34,7 @@
  const icon=k=>'<svg class="cr-i" viewBox="0 0 24 24" aria-hidden="true">'+glyphs[k]+'</svg>';
 const lex={
  trucks:['Транспорт','ტრანსპორტი'],
+ allRequests:['Все запросы','ყველა მოთხოვნა'],
  title:['Отклики','გამოხმაურებები'],
  in:['Входящие','შემოსული'],sent:['Отправленные','გაგზავნილი'],old:['Архив','არქივი'],
  myLoad:['На мой груз','ჩემს ტვირთზე'],myTruck:['На мой транспорт','ჩემს ტრანსპორტზე'],
@@ -47,7 +48,7 @@ const lex={
  const x=k=>t(...lex[k]);
  const pages=['inbox','responses','transport-requests-in','transport-requests-out'];
  let owner=null,ownerId=0,session=0,host=null,source=[],sent=null,requests=null,errors=new Set();
- let requestedLoad=0;
+ let requestedLoad=0,transportTarget=null;
  let query='',tab='in',kind='all',selected='',reading=false,cheap=false,working='',waiting=false;
  let moreSent=0,moreRequests=0;
  const currentId=()=>typeof user!=='undefined'&&user?Number(user.userId??user.id??(typeof currentUserId!=='undefined'?currentUserId:null)):0;
@@ -58,7 +59,7 @@ const lex={
   if(dialog){dialog.close?.();dialog.remove();}
  }
  function leave(){
-  requestedLoad=0;dismiss();host?.remove();host=null;source=[];query=selected='';reading=cheap=false;kind='all';tab='in';
+  requestedLoad=0;transportTarget=null;dismiss();host?.remove();host=null;source=[];query=selected='';reading=cheap=false;kind='all';tab='in';
  }
  function reset(){
   leave();session++;working='';owner=null;ownerId=0;sent=requests=null;errors.clear();moreSent=moreRequests=0;
@@ -216,7 +217,7 @@ const lex={
    r.state!=='active'?t('Объявление уже не активно.','განცხადება აღარ არის აქტიური.'):
    t('Контакты откроются после принятия. До этого можно написать в чат.','კონტაქტები მიღების შემდეგ გამოჩნდება. მანამდე შეგიძლიათ ჩატში მიწერა.');
   const old=r.offers.filter(o=>!visible.includes(o));
-  return '<div class="cr-return">'+cta('back','back',x('title'))+chip(r)+'</div>'+banner(r)+'<div class="cr-inner"><div class="cr-sub cr-between"><h4>'+
+  return '<div class="cr-return">'+cta('back','back',x(transportTarget?'allRequests':'title'))+chip(r)+'</div>'+banner(r)+'<div class="cr-inner"><div class="cr-sub cr-between"><h4>'+
    heading+(n>1?' <span>'+n+'</span>':'')+'</h4>'+sorting+'</div>'+visible.map(o=>offer(r,o)).join('')+info(note,won.length||!n||r.out?'info':'lock')+
    (old.length?'<details><summary>'+t('История','ისტორია')+' · '+old.length+'</summary>'+old.map(o=>offer(r,o)).join('')+'</details>':'')+'</div>';
  }
@@ -227,6 +228,7 @@ const lex={
    '</div><div class="cr-filters"></div></div><div class="cr-notice" role="status"></div><div class="cr-content"></div>';
  }
  function empty(){
+  if(transportTarget)return '<div class="cr-blank">'+icon('truck')+'<h3>'+(waiting?t('Загрузка…','იტვირთება…'):t('Запросы по этому объявлению недоступны','ამ განცხადების მოთხოვნები მიუწვდომელია'))+'</h3></div>';
   const filtered=!!(query||kind!=='all');
   const title=waiting?t('Загрузка…','იტვირთება…'):filtered?t('Ничего не найдено','ვერაფერი მოიძებნა'):
    tab==='old'?t('Архив пока пуст','არქივი ჯერ ცარიელია'):tab==='sent'?t('Вы пока не отправляли откликов','ჯერ არაფერი გაგიგზავნიათ'):t('Пока нет откликов','ჯერ არ არის გამოხმაურებები');
@@ -246,7 +248,11 @@ const lex={
    requestedLoad=0;
    if(target){tab=bucket(target);selected=target.key;reading=true;cheap=false;query='';kind='all';}
   }
-  const list=matched(rows),active=list.find(r=>r.key===selected);
+  // A refresh can arrive after the handoff. Never fall back to another listing.
+  const target=transportTarget;
+  const list=target?rows.filter(r=>r.key===target.key&&(!target.request||r.offers.some(o=>o.key===target.request))):matched(rows);
+  if(target&&list.length){tab=bucket(list[0]);selected=target.key;reading=true;}
+  const active=list.find(r=>r.key===selected);
   if(!active){reading=false;selected=list[0]?.key||'';}
   const n=rows.reduce((sum,r)=>sum+(r.out?0:count(r)),0);
   host.classList.toggle('cr-reading',reading);
@@ -257,7 +263,8 @@ const lex={
   const more=tab!=='in'&&(moreSent||moreRequests);
   const notice=failed?t('Не всё удалось загрузить.','ზოგიერთი ჩანაწერი ვერ ჩაიტვირთა.')+cta('retry','',t('Повторить','ხელახლა ცდა')):
    more?cta('more','',t('Загрузить более ранние отклики','წინა გამოხმაურებების ჩატვირთვა')):'';
-  html(find('.cr-notice'),notice);
+  const scope=target?x('trucks')+' № '+target.key.slice(1)+cta('all-requests','',x('allRequests')):'';
+  html(find('.cr-notice'),scope+notice);
   const content=find('.cr-content');
   if(!list.length){html(content,empty());return;}
   html(content,'<div class="cr-rows"></div><section class="cr-detail"></section>');
@@ -268,6 +275,17 @@ const lex={
   html(right,detail(active||list[0]));
   if(right.dataset.key!==selected){right.scrollTop=0;right.dataset.key=selected;}
   else if(wasOpen&&right.querySelector('details'))right.querySelector('details').open=true;
+  if(target?.request&&!target.focused){
+   const article=right.querySelector('[data-cr-key="'+target.request+'"]');
+   if(article){
+    target.focused=true;
+    const history=article.closest('details');
+    if(history)history.open=true;
+    article.tabIndex=-1;
+    article.focus({preventScroll:true});
+    article.scrollIntoView({block:'nearest'});
+   }
+  }
  }
  function render(target,page,entries,loads,transport){
   if(!target||!pages.includes(page)||!bind())return false;
@@ -278,7 +296,7 @@ const lex={
   if(!host||host.parentNode!==target){
    host?.remove();host=document.createElement('div');host.id='crPanel';host.className='cr-ready';
    host.addEventListener('click',click);
-   host.addEventListener('input',event=>{if(event.target.type==='search'){query=event.target.value;paint();}});
+   host.addEventListener('input',event=>{if(event.target.type==='search'){transportTarget=null;query=event.target.value;paint();}});
    target.append(host);
   }
   if(host.dataset.language!==String(ge())){
@@ -303,7 +321,7 @@ const lex={
  function pick(){
   dialog(x('filter'),'<div class="cr-picker">'+['all','cargo','car'].map(k=>cta('kind',k==='car'?'truck':k==='cargo'?'box':'filter',
     x(k)+(k===kind?icon('mark'):''),'data-kind="'+k+'" aria-pressed="'+(kind===k)+'"')).join('')+'</div>',b=>{
-   kind=b.dataset.kind;selected='';reading=false;paint();
+   transportTarget=null;kind=b.dataset.kind;selected='';reading=false;paint();
   });
  }
  function review(r,o,action){
@@ -380,7 +398,7 @@ const lex={
   if(!b||!signed()||!host?.contains(b)||b.disabled)return;
   const data=b.dataset;
   if(data.crTab){
-   tab=data.crTab;reading=false;selected='';cheap=false;
+   transportTarget=null;tab=data.crTab;reading=false;selected='';cheap=false;
    if(tab!=='in'&&!requests)loadMyTransportRequestsOut();
    if(tab!=='sent'&&typeof loadIncomingTransportRequests==='function'&&user.role!=='shipper')loadIncomingTransportRequests();
    update();
@@ -396,7 +414,8 @@ const lex={
    paint();
    if(window.innerWidth<=768)host.querySelector('[data-cr-back]')?.focus({preventScroll:true});
    return;
-  }else if('crBack' in data){
+  }else if('crBack' in data||'crAllRequests' in data){
+   if(transportTarget){transportTarget=null;tab='in';kind='car';cheap=false;}
    reading=false;paint();host.querySelector('.cr-row[aria-pressed=true]')?.focus({preventScroll:true});return;
   }else if('crSort' in data)cheap=!cheap;
   else{
@@ -419,6 +438,12 @@ const lex={
  }
  window.CaucasResponses={render,select,reset,sent:(rows,total)=>receive('sent',rows,total),
   requests:(rows,total)=>receive('requests',rows,total),failed:which=>receive(which,null),
-  openLoad(id){if(signed()&&positive(id)){requestedLoad=Number(id);update();}},
-  archive(){tab='old';reading=false;selected='';update();}};
+  openLoad(id){if(signed()&&positive(id)){transportTarget=null;requestedLoad=Number(id);update();}},
+  openTransport(id,requestId){
+   if(!signed()||!positive(id)||(requestId!=null&&!positive(requestId)))return;
+   requestedLoad=0;tab='in';kind='all';query='';cheap=false;
+   transportTarget={key:'t'+Number(id),request:requestId==null?'':'t'+Number(requestId),focused:false};
+   update();
+  },
+  archive(){transportTarget=null;tab='old';reading=false;selected='';update();}};
 })();

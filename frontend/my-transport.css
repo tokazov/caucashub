@@ -1,0 +1,64 @@
+/* Use the same listing grid, search, menu, bottom sheets and phone navigation
+   as My Loads. The transport art and availability actions are specific here. */
+#cabTab-my-transport:has(.ml-ready) .mt-legacy-head {display:none!important}
+#myTransportList {--listing-art:url('./deals-truck.svg')}
+#myTransportList .ml-meta,.mt-aux,.mt-aux span,.mt-dates,.mt-trip b {display:flex;align-items:center;gap:6px}
+#myTransportList .ml-buttons button.mt-up {background:#e8f0ff;color:#235299;border-color:#cadbf7}
+#myTransportList .ml-buttons button.mt-up:disabled:not([aria-busy]) {cursor:default;color:#526480;background:#f2f5fa;opacity:1}
+#myTransportList .ml-orange {--tint:#fff7ef;--edge:#f5dabe}
+.mt-aux {gap:8px 15px;flex-wrap:wrap;color:#576e89;font-size:12.5px;margin-top:14px}
+.mt-aux .ml-i {width:16px;height:16px}
+.mt-feedback:not(:empty) {margin-top:9px;color:#344f76;font-size:13px}
+#myTransportList .ml-prompt {flex-wrap:wrap}
+#myTransportList .ml-prompt>div:first-of-type {min-width:120px;flex:1}
+.mt-dates {margin-left:auto;gap:8px}
+#myTransportList .mt-dates .ml-btn {margin:0;max-width:none;min-height:44px}
+#myTransportList .ml-heading h3 {flex-wrap:wrap}
+#myTransportList .ml-price {flex-wrap:wrap}
+#myTransportList .ml-itinerary b {max-width:44%;white-space:normal;text-align:right;overflow-wrap:anywhere}
+#myTransportDialog .mt-trip {margin:15px 0 13px}
+.mt-trip b {min-width:0;letter-spacing:-.3px}
+.mt-trip .ml-i {color:#c48108;width:16px;height:16px}
+.mt-trip small {flex:none}
+.mt-quote {padding:13px 14px;border-radius:14px;border:1px solid var(--ml-line);margin-bottom:10px}
+.mt-quote small {display:block;color:var(--ml-soft);font-size:12px;margin-top:4px}
+.mt-quote b {font-size:17px;letter-spacing:-.4px;flex:none}
+#myTransportDialog .mt-quote p {margin:7px 0 0;color:#52617b;font-size:14px;line-height:1.44}
+#myTransportDialog .mt-quote .ml-buttons {margin-top:13px;gap:7px}
+#myTransportDialog .mt-quote .ml-btn {font-size:13px;padding-inline:7px;min-height:44px}
+#myTransportDialog .mt-quote .ml-primary {background:#ffca50;color:#191e33;border-color:#ffca50}
+@media (max-width:1020px) {
+ #myTransportList .ml-prompt .ml-orb {display:none}
+ #myTransportList[data-lang=ge] .ml-tools h2 {font-size:20px}
+}
+@media (max-width:768px) {
+ #myTransportList .ml-tools h2 {font-size:22px}
+ #myTransportList .ml-heading {width:93%}
+ #myTransportList .ml-heading h3 {font-size:20px;gap:5px}
+ #myTransportList .ml-prompt {gap:10px}
+ #myTransportList .ml-prompt .ml-btn {font-size:13px}
+ #myTransportList .ml-prompt h4 {letter-spacing:-.32px}
+ #myTransportList .ml-prompt .mt-dates {flex-basis:100%;margin-top:1px}
+ #myTransportList .mt-dates .ml-btn {flex:1;padding-inline:8px;max-width:none}
+ #myTransportList .mt-dates .ml-primary {flex:1.5}
+ #myTransportList .ml-buttons .ml-btn {padding-inline:8px}
+ #myTransportList .ml-buttons {gap:7px}
+ #myTransportList .ml-return .ml-chip {max-width:45%}
+ #myTransportList[data-lang=ge] .ml-tools h2 {font-size:clamp(16px,4.7vw,19px)}
+ #myTransportList[data-lang=ge] .ml-return button {font-size:14px}
+ #myTransportList[data-lang=ge] .ml-prop small {font-size:11px}
+ .mt-aux {font-size:12px}
+}
+@media (max-width:370px) {
+ #myTransportList .ml-tools h2 {font-size:18px}
+ #myTransportList .ml-buttons .ml-btn {font-size:12.5px;gap:5px;padding-inline:6px}
+ #myTransportList .ml-prompt .ml-btn {font-size:12.5px;max-width:100%}
+ #myTransportList .ml-heading h3 {font-size:18px}
+ #myTransportList .ml-price {display:block}
+ #myTransportList .ml-price span {display:block;margin-top:4px}
+ #myTransportList .ml-tabs button b {padding-inline:2px;min-width:14px}
+ #myTransportList[data-lang=ge] .ml-tabs button {font-size:10.6px}
+ #myTransportList[data-lang=ge] .ml-return button {font-size:12.5px}
+ #myTransportList .ml-return .ml-chip {font-size:10.5px;padding-inline:5px}
+ #myTransportDialog .mt-quote {padding:11px}
+}

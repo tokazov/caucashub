@@ -240,7 +240,9 @@ for(const path of ['main.js','frontend/main.js']) {
         closeModal:id=>closed.push(id),pushNotif:message=>notifications.push(message),showToastWarn:message=>notifications.push(message),
         setTimeout:callback=>timers.push(callback),loadTransportOffers:()=>{}};
       vm.createContext(context);
+      const renderedOffers=[];
       if(method==='submitTransportOffer'&&path==='frontend/main.js'){
+        context.renderMyTransportOffers=offers=>renderedOffers.push(offers.map(row=>row.id).join(','));
         const calendar=source('frontend/api.js');
         const dates=calendar.indexOf('// Calendar days in Georgia');
         vm.runInContext(calendar.slice(dates,calendar.indexOf('// ── AUTH',dates)),context);
@@ -260,6 +262,7 @@ for(const path of ['main.js','frontend/main.js']) {
         assert.equal(context._transportRequestSubmitting,false);
       } else {
         assert.equal(fields.postTransportSuccess.style.display,valid?'block':'none');
+        if(path==='frontend/main.js')assert.deepEqual(renderedOffers,valid?['72']:[]);
         assert.equal(button.disabled,valid);
         assert.equal(context._transportOfferSubmitting,false);
         if(valid) {await context.window[method]();assert.equal(requests.length,1);}

@@ -224,6 +224,9 @@ function truckIcon(type){
     frame=0;
     if(!signed())return;
     counts();
+    if(active==='my-transport'&&window.CaucasMyTransport){
+      window.CaucasMyTransport.render(el('myTransportList'),incoming,transportState);return;
+    }
     if(active==='loads'&&window.CaucasMyLoads){window.CaucasMyLoads.render(el('myLoadsList'),loadState);return;}
     if(window.CaucasResponses?.render(el('cabTab-'+active),active,entries(),loadState,transportState))return;
     if(active!=='overview'&&active!=='inbox')return;
@@ -347,11 +350,13 @@ function truckIcon(type){
     sheet.close();detail=null;
     if(active!==tab)filter='all';
     active=tab;
+    if(tab!=='my-transport')window.CaucasMyTransport?.reset();
     if(tab!=='loads')window.CaucasMyLoads?.reset();
     window.CaucasResponses?.select(tab);
     top();update();
   }
   function reset(){
+    window.CaucasMyTransport?.reset();
     window.CaucasMyLoads?.reset();
     window.CaucasResponses?.reset();
     sheet.close();sheet.replaceChildren();detail=null;
@@ -377,10 +382,11 @@ function truckIcon(type){
   new MutationObserver(()=>{if(signed())counts();}).observe(el('cabMessagesBadge'),{childList:true,subtree:true,attributes:true});
   window.CaucasCabinet={
     select,update,reset,
-    opened(){if(active!=='transport-requests-in')reload();},
+    opened(){if(active!=='transport-requests-in'&&!(active==='my-transport'&&window.CaucasMyTransport))reload();},
     language(){if(signed()){sheet.close();top();update();}},
     loads(count){expected=count;loadState=count?'loading':'ready';update();},
     responses(){if(--expected===0&&loadState!=='error')loadState='ready';update();},
+    loadingTransport(){transportState='loading';update();},
     failed(key){if(key==='loads')loadState='error';else transportState='error';update();},
     incoming(rows,partial){incoming=rows;transportState=partial?'error':'ready';update();}
   };

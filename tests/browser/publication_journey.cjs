@@ -6,7 +6,7 @@
 const siteHeader = require('./header_steps.cjs');
 const {backToDeals, openDeal} = require('./deal_steps.cjs');
 const openCabinetTab = require('./cabinet_steps.cjs');
-const {openLoad} = openCabinetTab;
+const {openLoad, openTransport} = openCabinetTab;
 const {backToResponses, openResponse, reviewAcceptance} = require('./response_steps.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -283,6 +283,23 @@ async function transportPath(shipper,carrier,configuration,accounts,label){
  const acceptPath='/api/transport-requests/'+requested.request.id+'/accept';
  const attempts=()=>diagnostics.mutations.filter(item=>item.method==='POST'&&item.path===acceptPath).length;
  const before=attempts();
+ await cabinetTab(carrier,configuration,'my-transport');
+ const offer=await openTransport(carrier,created.offer.id);
+ await offer.locator('[data-mt="requests"]').click();
+ const requests=carrier.locator('#myTransportDialog');
+ await requests.waitFor({state:'visible'});
+ const requestText=await requests.innerText();
+ assert.ok(requestText.includes(label+' cargo'));
+ assert.equal(requestText.includes(accounts.shipper.phone),false);
+ assert.equal(requestText.includes(accounts.shipper.email),false);
+ assert.equal(await requests.locator('a[href^="tel:"],a[href^="mailto:"]').count(),0);
+ await requests.locator('[data-mt="review"][data-key="'+requested.request.id+'"]').click();
+ // The same request must open without a second selection or implicit acceptance.
+ await requests.waitFor({state:'hidden'});
+ await carrier.locator('#crPanel [data-cr-all-requests]').waitFor({state:'attached'});
+ await incoming.locator('[data-cr-accept]').waitFor({state:'visible'});
+ assert.equal(await incoming.locator('a[href^="tel:"],a[href^="mailto:"]').count(),0);
+ assert.equal(attempts(),before,'Opening a transport request must not submit it');
  const dialog=await reviewAcceptance(carrier,incoming,requested.request.id);
  assert.match(await dialog.innerText(),/Тбилиси.*Батуми/s);
  await carrier.keyboard.press('Escape');
@@ -294,6 +311,15 @@ async function transportPath(shipper,carrier,configuration,accounts,label){
  assert.ok(accepted.deal_id);
  if(notificationsEnabled)await notificationSteps.afterAccept({shipper,carrier,source:'transport',dealId:accepted.deal_id,accounts});
  await incoming.locator('a[href^="tel:"]').waitFor({state:'visible'});
+ await cabinetTab(carrier,configuration,'my-transport');
+ const booked=await openTransport(carrier,created.offer.id);
+ await booked.locator('[data-mt="deal"]').waitFor({state:'visible'});
+ assert.equal(await booked.locator('[data-mt="edit"],[data-mt="bump"],[data-mt="renew"],[data-mt="remove"]').count(),0);
+ await booked.locator('[data-mt="deal"]').click();
+ const linked=carrier.locator('#myDealsList .cd-detail[data-deal-id="'+accepted.deal_id+'"]');
+ await linked.waitFor({state:'visible'});
+ const phone='tel:'+String(accounts.shipper.phone).replace(/[^+\d]/g,'');
+ await linked.locator('a[href="'+phone+'"]').first().waitFor({state:'visible'});
  const contacts=[
   await dealContactCheck(shipper,configuration,accepted.deal_id,accounts.carrier),
   await dealContactCheck(carrier,configuration,accepted.deal_id,accounts.shipper)
