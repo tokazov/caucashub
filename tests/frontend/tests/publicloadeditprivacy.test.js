@@ -38,7 +38,7 @@ function harness(t,{own=[],locale='ru'}={}){
   w.eval(part(main,'const TRANSLATIONS =','function applyLang('));
   w.eval(part(api,'// Calendar days in Georgia','// ── AUTH'));
   w.eval(part(api,'function mapServerLoad(','// FIX: openPlansModal'));
-  w.eval(fn('closeModal'));w.eval(fn('resetCabinetState'));
+  w.eval(fn('closeModal'));w.eval(fn('resetCabinetState'));w.eval(fn('updateFormForIntl'));
   w.eval(part(main,'function readPostLoadingDates()','async function doPostLoad()'));
   w.eval(part(main,'// Редактирование своего груза','// ── FILTER')+'\nwindow.getEditingLoadId=()=>_editingLoadId;');
   w.eval(part(main,'async function doPostLoad()','// Массив своих грузов'));
@@ -158,4 +158,47 @@ test('late create success cannot restore raw data or lock the next account form'
   assert.equal(h.node('pDesc').value,'Next account draft');assert.equal(h.w._myLoads.length+h.w.LOCAL.length+h.w.INTL.length,0);
   assert.equal(h.node('postSuccess').style.display,'none');assert.equal(h.calls.refreshes,0);
   assert.equal(h.w.document.querySelector('#postOverlay .btn-primary').disabled,false);assert.equal(h.w._postLoadSubmitting,false);
+});
+
+
+for(const locale of ['ru','ge'])test('owner load uses its own currency and returns to a clean new publication in '+locale,async t=>{
+  const h=harness(t,{locale}),{w,node}=h;
+  const post=w.document.querySelector('#postOverlay .btn-primary');
+  w.respond=async()=>reply({loads:[{...raw,cur:'$',route_scope:'intl',pay:'bank_7d',type:'bort',urgent:true}]});
+  await w.editMyLoad(17);
+  assert.equal(node('priceCurLabel').textContent,w.TRANSLATIONS[locale].lbl_rate_intl);
+  w.updateFormForIntl();
+  assert.equal(node('priceCurLabel').textContent,w.TRANSLATIONS[locale].lbl_rate_intl);
+  assert.equal(node('postModalTitle').textContent,w.TRANSLATIONS[locale].modal_edit_title);
+  assert.equal(post.onclick,w.saveEditedLoad);
+  assert.equal(node('pPay').value,'bank_7d');assert.equal(node('pPay').options.length,4);
+  assert.equal(node('pDate2').min,raw.load_date);
+  if(locale==='ru'){
+    await w.saveEditedLoad();
+    assert.equal(h.calls.updates[0].updates.pay,'bank_7d');
+    assert.equal(h.calls.updates[0].updates.cur,'$');
+  }else w.closeModal('postOverlay');
+  w.openPostLoad();
+  assert.equal(node('priceCurLabel').textContent,w.TRANSLATIONS[locale].lbl_rate_form);
+  assert.equal(node('postModalTitle').textContent,w.TRANSLATIONS[locale].modal_post_title);
+  assert.equal(post.textContent,w.TRANSLATIONS[locale].btn_post_submit);
+  assert.equal(post.onclick,w.doPostLoad);
+  for(const id of ['pDesc','pFromAddr','pToAddr','pWeight','pDate2'])assert.equal(node(id).value,'',id);
+  assert.equal(node('pTruck').value,'tent');assert.equal(node('pPay').selectedIndex,0);
+  assert.equal(node('pUrgent').checked,false);assert.equal(node('pPrice').value,'350');
+  assert.equal(node('pDate2').min,node('pDate').value);
+  assert.equal(w.addrSelected.pFrom,null);assert.equal(w.addrSelected.pTo,null);
+  assert.deepEqual(h.calls.locationResets,[{field:'pFrom',value:''},{field:'pTo',value:''}]);
+  assert.equal(node('pPay').querySelector('[value="bank_7d"]'),null);
+  assert.equal(h.calls.created,0);
+});
+
+test('reopening an unfinished new publication preserves its fields and chosen endpoints',t=>{
+  const h=harness(t),{w,node}=h;w.openPostLoad();
+  const draft={pFromAddr:'Тбилиси',pToAddr:'Батуми',pWeight:'600',pPrice:'480',pTruck:'bort',pDesc:'Boxes',pDate:'2036-06-01',pDate2:'2036-06-02'};
+  for(const [id,value] of Object.entries(draft))node(id).value=value;
+  w.addrSelected.pTo={city:'Батуми',addr:'Батуми'};
+  w.closeModal('postOverlay');w.openPostLoad();
+  for(const [id,value] of Object.entries(draft))assert.equal(node(id).value,value,id);
+  assert.equal(w.addrSelected.pTo.city,'Батуми');assert.equal(h.calls.locationResets.length,0);
 });

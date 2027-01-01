@@ -425,6 +425,7 @@ function mapServerLoad(l){
     id:        l.id,
     serverId:  l.id,
     status:    l.status,
+    is_demo:   l.is_demo===true,
     userId:    l.user_id || null,   // ← владелец груза
     from:      l.from  || '',
     from2:     l.from2 || l.from || '',

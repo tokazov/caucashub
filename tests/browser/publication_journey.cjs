@@ -6,6 +6,7 @@
 const siteHeader = require('./header_steps.cjs');
 const {backToDeals, openDeal} = require('./deal_steps.cjs');
 const openCabinetTab = require('./cabinet_steps.cjs');
+const {openLoad} = openCabinetTab;
 const {backToResponses, openResponse, reviewAcceptance} = require('./response_steps.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -208,17 +209,37 @@ async function cargoPath(shipper,carrier,configuration,accounts,label){
  await sent.locator('[data-cr-withdraw]').waitFor({state:'visible'});
  assert.equal(await sent.locator('a[href^="tel:"],a[href^="mailto:"]').count(),0);
  await cabinetTab(shipper,configuration,'loads');
- const card=shipper.locator('#myLoadsList .cab-load-card').first();
- await card.locator('.cab-accept-btn').waitFor({state:'visible'});
- assert.equal(await card.locator('a[href^="tel:"]:visible').count(),0,'No phone before acceptance');
- const accepted=await clickRequest(shipper,'#myLoadsList .cab-accept-btn','/api/responses/accept/'+response.response_id,'POST',200);
+ const card=await openLoad(shipper,load.id);
+ await card.locator('[data-ml="bids"]').waitFor({state:'visible'});
+ assert.equal(await card.locator('a[href^="tel:"],a[href^="mailto:"]').count(),0,'No contacts before acceptance');
+ await card.locator('[data-ml="bids"]').click();
+ // Enter the correct incoming offer directly, without selecting another row.
+ await incoming.locator('[data-cr-accept]').waitFor({state:'visible'});
+ assert.equal(await incoming.locator('a[href^="tel:"],a[href^="mailto:"]').count(),0);
+ const acceptPath='/api/responses/accept/'+response.response_id;
+ const attempts=()=>diagnostics.mutations.filter(item=>item.method==='POST'&&item.path===acceptPath).length;
+ const before=attempts();
+ await reviewAcceptance(shipper,incoming,response.response_id);
+ assert.equal(attempts(),before,'Previewing a cargo offer must not accept it');
+ const accepted=await clickRequest(shipper,'#crConfirm [data-cr-approve]',acceptPath,'POST',200);
+ assert.equal(attempts(),before+1,'One confirmation must accept the selected offer once');
  assert.ok(accepted.deal_id);
  if(notificationsEnabled)await notificationSteps.afterAccept({shipper,carrier,source:'cargo',dealId:accepted.deal_id,accounts});
- // Acceptance navigates asynchronously. Check the exact deal before returning to My loads.
- await shipper.locator('#myDealsList .cd-detail[data-deal-id="'+accepted.deal_id+'"]').waitFor({state:'visible'});
- // Existing accepted-response path also exposes the carrier phone to the shipper.
+ // Acceptance navigates asynchronously. Verify the same deal opens from My Loads.
+ const deal=shipper.locator('#myDealsList .cd-detail[data-deal-id="'+accepted.deal_id+'"]');
+ await deal.waitFor({state:'visible'});
  await cabinetTab(shipper,configuration,'loads');
- await card.locator('a[href^="tel:"]').waitFor({state:'visible'});
+ const booked=await openLoad(shipper,load.id);
+ await booked.locator('[data-ml="deal"]').waitFor({state:'visible'});
+ assert.equal(await booked.locator('[data-ml="edit"],[data-ml="remove"],[data-ml="renew"]').count(),0);
+ const phone='tel:'+String(accounts.carrier.phone).replace(/[^+\d]/g,'');
+ await booked.locator('[data-ml="bids"]').click();
+ await incoming.locator('a[href="'+phone+'"]').waitFor({state:'visible'});
+ await cabinetTab(shipper,configuration,'loads');
+ const linked=await openLoad(shipper,load.id);
+ await linked.locator('[data-ml="deal"]').click();
+ await deal.waitFor({state:'visible'});
+ await deal.locator('a[href="'+phone+'"]').first().waitFor({state:'visible'});
  const contacts=[
   await dealContactCheck(shipper,configuration,accepted.deal_id,accounts.carrier),
   await dealContactCheck(carrier,configuration,accepted.deal_id,accounts.shipper)

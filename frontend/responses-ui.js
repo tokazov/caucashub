@@ -47,6 +47,7 @@ const lex={
  const x=k=>t(...lex[k]);
  const pages=['inbox','responses','transport-requests-in','transport-requests-out'];
  let owner=null,ownerId=0,session=0,host=null,source=[],sent=null,requests=null,errors=new Set();
+ let requestedLoad=0;
  let query='',tab='in',kind='all',selected='',reading=false,cheap=false,working='',waiting=false;
  let moreSent=0,moreRequests=0;
  const currentId=()=>typeof user!=='undefined'&&user?Number(user.userId??user.id??(typeof currentUserId!=='undefined'?currentUserId:null)):0;
@@ -57,7 +58,7 @@ const lex={
   if(dialog){dialog.close?.();dialog.remove();}
  }
  function leave(){
-  dismiss();host?.remove();host=null;source=[];query=selected='';reading=cheap=false;kind='all';tab='in';
+  requestedLoad=0;dismiss();host?.remove();host=null;source=[];query=selected='';reading=cheap=false;kind='all';tab='in';
  }
  function reset(){
   leave();session++;working='';owner=null;ownerId=0;sent=requests=null;errors.clear();moreSent=moreRequests=0;
@@ -239,7 +240,13 @@ const lex={
  function paint(){
   if(!host||!signed())return;
   const find=s=>host.querySelector(s);
-  const rows=records(),list=matched(rows),active=list.find(r=>r.key===selected);
+  const rows=records();
+  if(requestedLoad){
+   const target=rows.find(r=>r.key==='l'+requestedLoad);
+   requestedLoad=0;
+   if(target){tab=bucket(target);selected=target.key;reading=true;cheap=false;query='';kind='all';}
+  }
+  const list=matched(rows),active=list.find(r=>r.key===selected);
   if(!active){reading=false;selected=list[0]?.key||'';}
   const n=rows.reduce((sum,r)=>sum+(r.out?0:count(r)),0);
   host.classList.toggle('cr-reading',reading);
@@ -412,5 +419,6 @@ const lex={
  }
  window.CaucasResponses={render,select,reset,sent:(rows,total)=>receive('sent',rows,total),
   requests:(rows,total)=>receive('requests',rows,total),failed:which=>receive(which,null),
+  openLoad(id){if(signed()&&positive(id)){requestedLoad=Number(id);update();}},
   archive(){tab='old';reading=false;selected='';update();}};
 })();

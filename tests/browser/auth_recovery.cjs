@@ -4,6 +4,7 @@
  */
 const siteHeader = require('./header_steps.cjs');
 const openCabinetTab = require('./cabinet_steps.cjs');
+const {backToLoads, loadMarker, openLoad} = openCabinetTab;
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -212,8 +213,10 @@ async function cabinetLoads(page, configuration) {
   await page.locator('#cabTab-loads').waitFor({state: 'visible'});
 }
 
-function editMarker(loadId) {
-  return '#myLoadsList button[onclick="editMyLoad(' + loadId + ')"]';
+async function verifyEditableLoad(page, loadId) {
+  const detail = await openLoad(page, loadId);
+  await detail.locator('[data-ml="edit"]').waitFor({state: 'visible'});
+  await backToLoads(page);
 }
 
 async function publishOwnCargo(page, configuration) {
@@ -231,7 +234,7 @@ async function publishOwnCargo(page, configuration) {
   assert.ok(data.id);
   await page.locator('#postOverlay').waitFor({state: 'hidden'});
   await cabinetLoads(page, configuration);
-  await page.locator(editMarker(data.id)).waitFor({state: 'visible'});
+  await verifyEditableLoad(page, data.id);
   return data.id;
 }
 
@@ -285,7 +288,7 @@ async function run(configuration, index) {
     const originalToken = await page.evaluate(() => localStorage.getItem('ch_token'));
     assert.ok(originalToken);
     await logout(page);
-    assert.equal(await page.locator(editMarker(loadId)).count(), 0, 'Logout must clear private cabinet HTML');
+    assert.equal(await page.locator(loadMarker(loadId)).count(), 0, 'Logout must clear private cabinet HTML');
 
     await openLogin(page);
     await page.locator('#formLogin button[onclick="showForgotForm()"]').click();
@@ -324,7 +327,7 @@ async function run(configuration, index) {
     await login(page, accountA.email, RECOVERED);
     const recoveredToken = await page.evaluate(() => localStorage.getItem('ch_token'));
     await cabinetLoads(page, configuration);
-    await page.locator(editMarker(loadId)).waitFor({state: 'visible'});
+    await verifyEditableLoad(page, loadId);
 
     await openSettings(page);
     await page.locator('#settingsOverlay [data-settings-nav="security"]').click();
@@ -347,7 +350,7 @@ async function run(configuration, index) {
     await login(page, accountA.email, CHANGED);
     const currentAToken = await page.evaluate(() => localStorage.getItem('ch_token'));
     await cabinetLoads(page, configuration);
-    await page.locator(editMarker(loadId)).waitFor({state: 'visible'});
+    await verifyEditableLoad(page, loadId);
 
     // Hold a genuine authorized A response, then deliver it after the same tab
     // switches to B. The response body is fetched from the real local router.
@@ -372,7 +375,7 @@ async function run(configuration, index) {
     await cabinetLoads(page, configuration);
     await Promise.race([held, delay(10000).then(() => { throw Error('No actual A cabinet response to hold'); })]);
     await logout(page);
-    assert.equal(await page.locator(editMarker(loadId)).count(), 0);
+    assert.equal(await page.locator(loadMarker(loadId)).count(), 0);
     const accountB = await register(page, configuration, index * 2 + 2, 'B');
     const delayed = page.waitForResponse(response =>
       response.url().split('?')[0] === myLoadsUrl &&
@@ -381,9 +384,10 @@ async function run(configuration, index) {
     await (await delayed).finished();
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await cabinetLoads(page, configuration);
-    await page.locator('#myLoadsList .cab-empty').waitFor({state: 'visible'});
-    assert.equal(await page.locator(editMarker(loadId)).count(), 0, 'Delayed A data must not enter B cabinet');
-    assert.equal(await page.locator('#myLoadsList .cab-load-card').count(), 0);
+    await page.locator('#myLoadsList .ml-blank [data-ml="add"]').waitFor({state: 'visible'});
+    assert.equal(await page.locator(loadMarker(loadId)).count(), 0, 'Delayed A data must not enter B cabinet');
+    assert.equal(await page.locator('#cabTab-loads [data-ml="open"],#cabTab-loads .ml-detail,#cabTab-loads [data-ml="edit"]').count(), 0);
+    assert.ok(!(await page.locator('#cabTab-loads').textContent()).includes('Synthetic auth account-isolation cargo'));
     assert.ok(!(await page.locator('#cabinetPanel').innerText()).includes(accountA.email));
     const mineB = await localApi(page, '/api/loads/my/loads');
     assert.equal(mineB.status, 200);

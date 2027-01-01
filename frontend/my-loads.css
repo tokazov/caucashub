@@ -1,0 +1,303 @@
+#cabinetPanel.cab-ready:has(.cab-workspace .ml-ready) {
+  width:min(95%,1420px);grid-template-columns:minmax(0,1fr);margin:0 auto 18px;
+}
+#cabinetPanel:has(.cab-workspace .ml-ready) .cab-side,
+.cab-workspace:has(.ml-ready) :is(.cc-heading h1,.cc-shortcuts,.cc-create,.cc-sub,.cc-return) {display:none}
+.cab-workspace:has(.ml-ready) {position:relative}
+.cab-workspace:has(.ml-ready) .cc-tools {position:absolute;z-index:2;top:18px;left:0;padding:0}
+.cab-workspace:has(.ml-ready) .cc-heading {margin:0;min-height:0}
+.cab-workspace:has(.ml-ready) .cc-btn.cc-menu {
+  display:flex;align-items:center;justify-content:center;gap:0;padding:0;width:40px;height:40px;
+  border:1px solid #dce4ef;border-radius:11px;background:white;font-size:0;color:#3e4c67;
+}
+.cab-workspace:has(.ml-ready) .cc-btn.cc-menu svg {height:20px;width:20px}
+#cabinetPanel .cab-tab-content:has(.ml-ready) {padding:0;border:0;box-shadow:none;background:transparent;overflow:visible}
+#myLoadsList.ml-ready,#myLoadsDialog {
+  --ml-line:#dce4ef;--ml-ink:#191e33;--ml-soft:#566883;
+  color:var(--ml-ink);font:inherit;font-size:14px;line-height:1.4;text-align:left;overflow-wrap:anywhere;
+}
+#myLoadsList.ml-ready {display:flex;flex-direction:column;min-height:0;height:clamp(490px,calc(100dvh - 92px),970px)}
+:is(#myLoadsList.ml-ready,#myLoadsDialog) :is(h2,h3,h4,p,dl,dd) {margin:0}
+:is(#myLoadsList.ml-ready,#myLoadsDialog) :is(h2,h3,h4) {line-height:1.24;letter-spacing:-.55px;color:var(--ml-ink)}
+:is(#myLoadsList.ml-ready,#myLoadsDialog) button {font-family:inherit;cursor:pointer;touch-action:manipulation}
+:is(#myLoadsList.ml-ready,#myLoadsDialog) button:disabled {opacity:.55;cursor:wait}
+:is(#myLoadsList.ml-ready,#myLoadsDialog) button:focus-visible {outline:2px solid #316eb4;outline-offset:-2px}
+.ml-i {width:20px;height:20px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round;display:block;flex:none}
+.ml-between,.ml-query,.ml-search,.ml-tabs,.ml-buttons,.ml-return {display:flex;align-items:center}
+.ml-between {justify-content:space-between;gap:10px;min-width:0}
+#myLoadsList .ml-tools {display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;flex:none;padding:18px 0 13px;gap:8px 10px}
+#myLoadsList .ml-tools h2 {font-size:26px;letter-spacing:-.9px;font-weight:760;padding-left:51px}
+#myLoadsList .ml-search {gap:9px;height:40px;padding:0 12px;border-radius:12px;border:1px solid var(--ml-line);background:white;color:#71809a;width:clamp(251px,29vw,348px)}
+.ml-search .ml-i {width:18px;height:18px}
+#myLoadsList .ml-search input {
+  flex:1;min-width:0;margin:0;padding:0;border:0;outline:none;box-shadow:none;background:none;color:inherit;
+  font:inherit;font-size:13.5px;color:var(--ml-ink);height:auto;
+}
+.ml-search input::placeholder {color:#6a7c95}
+.ml-search input::-webkit-search-cancel-button {appearance:none}
+.ml-search:focus-within {box-shadow:0 0 0 2px #7488a555}
+#myLoadsList .ml-search button,#myLoadsDialog .ml-square {
+  display:grid;place-items:center;border:0;background:none;width:38px;height:38px;padding:0;border-radius:10px;color:#455673;
+}
+#myLoadsList .ml-search button {margin-right:-10px}
+#myLoadsList .ml-search button[hidden] {display:none}
+.ml-tabs {gap:24px;grid-column:1/-1;border-bottom:1px solid var(--ml-line)}
+#myLoadsList .ml-tabs button {
+  display:flex;align-items:center;justify-content:center;height:42px;position:relative;gap:6px;
+  font-weight:560;font-size:14px;letter-spacing:-.16px;color:#57657c;background:none;border:0;padding:0;
+}
+.ml-tabs b {font-size:11px;line-height:18px;min-width:18px;padding-inline:4px;border-radius:6px;background:#ffce5e;color:#242133}
+#myLoadsList .ml-tabs button[aria-pressed=true] {font-weight:710;color:var(--ml-ink)}
+.ml-tabs button[aria-pressed=true]::after {content:"";position:absolute;bottom:-1px;left:0;right:0;height:3px;background:#ffb42d;border-radius:3px}
+.ml-content {display:grid;grid-template-columns:minmax(307px,35%) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:16px;flex:1;min-height:0}
+#myLoadsList :is(.ml-rows,.ml-detail,.ml-blank) {
+  min-height:0;padding:0;background:white;border:1px solid var(--ml-line);border-radius:18px;
+  box-shadow:0 2px 6px #1c325004;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#cbd5e0 transparent;
+}
+.ml-rows {position:relative}
+#myLoadsList .ml-row {
+  display:block;padding:14px 16px;border:0;width:100%;border-bottom:1px solid #e3e8f0;line-height:1.4;
+  position:relative;text-align:left;background:white;color:var(--ml-ink);font-weight:400;
+}
+#myLoadsList .ml-row:last-child {border-bottom:0}
+#myLoadsList .ml-row:hover {background:#f8faff}
+@media(min-width:769px){
+  #myLoadsList .ml-row[aria-pressed=true] {background:#fff6dd;box-shadow:inset 4px 0 #ffbd30}
+}
+.ml-row small {font-size:12px;color:#65758d;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ml-itinerary {margin:8px 0 5px}
+.ml-itinerary strong,.ml-heading h3,#myLoadsDialog dd,.ml-summary {display:flex;align-items:center;gap:6px}
+.ml-itinerary strong {font-size:16.5px;letter-spacing:-.52px;line-height:1.3;font-weight:705;min-width:0}
+.ml-itinerary strong span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ml-itinerary .ml-i,.ml-heading h3 .ml-i,#myLoadsDialog dd .ml-i {width:17px;height:17px;color:#ca8507;stroke-width:2}
+.ml-itinerary b {font-size:15.5px;letter-spacing:-.32px;font-weight:725;white-space:nowrap}
+.ml-meta {font-size:13px;color:var(--ml-soft);letter-spacing:-.1px}
+.ml-meta>span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ml-meta i,.ml-heading i,#myLoadsDialog i {font-style:normal;margin-inline:6px}
+.ml-meta .ml-i {width:16px;height:16px;color:#718198}
+.ml-gold {--fg:#875005;--bg:#ffefc4;--tint:#fffbef;--edge:#f5e1a8}
+.ml-blue {--fg:#1d60ac;--bg:#e2efff;--tint:#f4f9ff;--edge:#d4e5f7}
+.ml-green {--fg:#067554;--bg:#dff6ec;--tint:#f0fbf6;--edge:#cbeadf}
+.ml-gray {--fg:#55657c;--bg:#edf1f6;--tint:#f5f7fa;--edge:#dae3ef}
+#myLoadsList .ml-chip {
+  display:inline-flex;align-items:center;gap:5px;min-width:0;font-size:12px;font-weight:620;padding:4px 9px;
+  line-height:1.22;letter-spacing:-.08px;color:var(--fg);background:var(--bg);border-radius:8px;white-space:normal;
+}
+.ml-chip .ml-i {height:14px;width:14px;stroke-width:1.95}
+.ml-return {display:none}
+.ml-banner {
+  display:flex;align-items:center;min-height:148px;border-bottom:1px solid var(--ml-line);
+  background:url('./my-loads.svg') no-repeat right bottom / min(54%,333px) auto,linear-gradient(109deg,#f5f9ff 3%,#e7f1fc 74%,#e3ecfa);
+}
+#myLoadsList .ml-heading {width:55%;padding:19px 4px 20px 22px}
+.ml-heading small {font-size:12.5px;font-weight:530;color:#526583;font-variant-numeric:tabular-nums}
+#myLoadsList .ml-heading h3 {font-size:clamp(22px,2.5vw,29px);font-weight:750;letter-spacing:-.9px;margin:6px 0 7px;gap:9px}
+.ml-heading h3 .ml-i {height:24px;width:24px;color:#cb8500}
+.ml-summary {font-size:14px;color:#445776}
+.ml-summary .ml-i {height:17px;width:17px}
+#myLoadsList .ml-inner {display:block;padding:0 24px 19px}
+#myLoadsList .ml-blank p {margin-top:6px;line-height:1.45;color:#51617a;font-size:14px;text-wrap:pretty}
+.ml-buttons {gap:9px;flex-wrap:wrap;margin-top:14px}
+#myLoadsList :is(.ml-buttons button,.ml-blank button,.ml-btn:not(.ml-square,[data-ml=back])),
+#myLoadsDialog .ml-buttons button {
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  margin:0;min-height:43px;max-width:100%;padding:10px 15px;border-radius:12px;
+  font-size:14px;font-weight:650;line-height:1.35;text-align:center;white-space:normal;background:white;
+  color:var(--ml-ink);border:1px solid #d9e2ee;box-shadow:0 1px 2px #18254407;
+}
+.ml-buttons .ml-i {width:18px;height:18px}
+#myLoadsList .ml-btn.ml-primary,#myLoadsDialog .ml-buttons button[type=submit] {
+  background:#ffca50;color:#191e33;border-color:#ffca50;font-weight:710;
+}
+#myLoadsList .ml-buttons button:hover,#myLoadsDialog .ml-buttons button:hover {filter:brightness(.97)}
+.ml-hint {display:flex;align-items:flex-start;gap:8px;color:#536580;line-height:1.45;font-size:13px;margin-top:4px}
+.ml-hint .ml-i {width:16px;height:16px;margin-top:1px}
+#myLoadsList .ml-blank {display:flex;align-items:center;justify-content:center;text-align:center;flex-direction:column;grid-column:1/-1;padding:28px;flex:1}
+#myLoadsList .ml-blank>.ml-i {width:36px;height:36px;color:#8492ac;margin-bottom:12px}
+#myLoadsList .ml-blank button {margin:14px 0 0}
+#myLoadsDialog {
+  position:fixed;inset:0;margin:auto;width:min(440px,94vw);max-width:100%;max-height:90dvh;overflow:auto;
+  background:white;box-shadow:0 16px 58px #18234231;border:0;border-radius:22px;padding:22px;overscroll-behavior:contain;
+}
+#myLoadsDialog::backdrop {background:#10162a80;backdrop-filter:blur(3px)}
+body:has(#myLoadsDialog[open]) {overflow:hidden}
+#myLoadsDialog .ml-square {background:#f3f6fa;flex:none}
+#myLoadsDialog h3 {font-size:21px}
+#myLoadsDialog dl {background:#f5f8fc;border-radius:15px;margin:16px 0;padding:9px 15px}
+#myLoadsDialog dl .ml-between {padding:8px 0;align-items:baseline}
+#myLoadsDialog dt {color:#52647d;font-size:13px}
+#myLoadsDialog dd {font-size:14px;font-weight:670;text-align:right;justify-content:flex-end;min-width:0}
+#myLoadsDialog .ml-buttons {margin-top:19px;flex-wrap:nowrap}
+#myLoadsDialog .ml-buttons button {flex:1;min-height:46px}
+#myLoadsDialog .ml-buttons button[type=submit] {flex:2}
+@media(min-width:769px) and (max-width:1020px) {
+  #myLoadsList .ml-inner {padding-inline:15px}
+  #myLoadsList .ml-heading {width:64%;padding-left:15px}
+  .ml-banner {background-size:51% auto,cover;min-height:140px}
+}
+@media(max-width:768px) {
+  #cabinetPanel.cab-ready:has(.cab-workspace .ml-ready) {width:100%;margin:0 auto;padding:0 12px calc(86px + env(safe-area-inset-bottom))}
+  .cab-workspace:has(.ml-ready) .cc-tools {top:10px;right:2px;left:auto}
+  #myLoadsList.ml-ready {height:calc(100dvh - 145px - env(safe-area-inset-bottom))}
+  #myLoadsList .ml-tools {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:9px 4px;padding:10px 2px 9px}
+  #myLoadsList .ml-tools h2 {padding:0;font-size:23px;grid-column:1;grid-row:1}
+  #myLoadsList .ml-search {width:100%;height:42px;min-width:0}
+  #myLoadsList .ml-search input {width:0;font-size:16px}
+  #myLoadsList .ml-search input::placeholder {font-size:14px}
+  .ml-tabs {gap:4px;justify-content:space-between}
+  #myLoadsList .ml-tabs button {font-size:13.4px;gap:4px;line-height:1.15}
+  .ml-content {display:flex;flex-direction:column;gap:0}
+  #myLoadsList .ml-rows {flex:1;border:none;border-radius:14px;background:transparent;scrollbar-width:none;box-shadow:none}
+  #myLoadsList .ml-row,#myLoadsList .ml-row:last-child {margin-bottom:9px;border-radius:15px;border:1px solid var(--ml-line);padding:14px}
+  #myLoadsList:not(.ml-reading) .ml-detail,#myLoadsList.ml-reading :is(.ml-tools,.ml-rows),
+  .cab-workspace:has(.ml-reading) .cc-tools {display:none}
+  body:has(#sec-orders.active #cabinetPanel.cab-ready .cab-workspace #myLoadsList.ml-reading) :is(.bnav,.ai-fab,#pwaInstallBanner) {display:none!important}
+  #cabinetPanel.cab-ready:has(.cab-workspace .ml-ready.ml-reading) {padding:0}
+  #myLoadsList.ml-ready.ml-reading {height:calc(100dvh - var(--header-height,56px))}
+  #myLoadsList .ml-detail {flex:1;border-radius:0;border:0;padding-bottom:calc(21px + env(safe-area-inset-bottom))}
+  .ml-return {display:flex;justify-content:space-between;gap:8px;padding:6px 16px 6px 11px}
+  #myLoadsList .ml-return button {display:flex;gap:5px;align-items:center;color:var(--ml-ink);font-weight:660;background:none;border:0;font-size:15px;min-height:42px;padding:3px 4px}
+  .ml-banner {min-height:145px;background-size:min(52%,310px) auto,cover}
+  #myLoadsList .ml-heading {width:100%;padding:15px 16px}
+  #myLoadsList .ml-heading h3 {font-size:23px;gap:6px}
+  #myLoadsList .ml-heading h3 .ml-i {width:21px;height:21px}
+  .ml-summary {max-width:61%;font-size:13px;align-items:flex-start}
+  #myLoadsList .ml-inner {padding:0 16px 15px}
+  #myLoadsDialog {margin:auto 0 0;width:100%;padding:20px 17px calc(20px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0}
+}
+@media(max-width:365px) {
+  #myLoadsList .ml-tabs button {font-size:12px}
+  .ml-itinerary strong {font-size:15px}
+  #myLoadsList .ml-row,#myLoadsList .ml-row:last-child {padding:12px}
+  #myLoadsList .ml-inner {padding-inline:12px}
+  #myLoadsDialog .ml-buttons button {padding-inline:7px}
+}
+#myLoadsList .ml-return button {flex:none;white-space:nowrap}
+#myLoadsDialog[open] dl {margin:16px 0}
+@media(max-width:365px){
+  #myLoadsList .ml-return {padding-inline:7px;gap:4px}
+  #myLoadsList .ml-return button {font-size:13px;gap:2px;padding-inline:2px}
+  #myLoadsList .ml-return .ml-chip {font-size:11px;padding:5px}
+}
+.ml-summary>span,.ml-heading h3 span {min-width:0;overflow-wrap:anywhere}
+.ml-banner {position:relative;isolation:isolate}
+.ml-banner::before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#f4f8ff 0%,#eff6ffeb 45%,transparent 63%)}
+
+.ml-query {gap:8px;min-width:0}
+#myLoadsList .ml-tools .ml-post,#myLoadsList .ml-blank .ml-post {background:#177959;color:white;min-height:40px;border-radius:11px;font-size:13.5px;padding:8px 14px;white-space:nowrap;border:0}
+.ml-post .ml-i {height:17px;width:17px;stroke-width:2.3}
+#myLoadsList .ml-btn.ml-post:hover {background:#116348}
+.ml-tools .ml-post span:last-child {display:none}
+.ml-notice:not(:empty){text-align:center;padding:5px 0 10px}
+#myLoadsList .ml-notice .ml-btn {color:#22589a;text-decoration:underline;padding:6px 10px;border:0;background:none}
+#myLoadsList [data-ml=filter],#myLoadsList .ml-buttons button.ml-square {width:42px;height:42px;flex:none;display:grid;place-items:center;position:relative;padding:0;border:1px solid var(--ml-line);background:white;border-radius:11px;color:#425673}
+#myLoadsList [data-ml=filter][aria-pressed=true]{background:#ffedbd;border-color:#ffcf68}
+.ml-tabs button[aria-pressed=false] b {color:#536783;background:#e6ebf3}
+.ml-chip i {display:block;height:6px;width:6px;background:currentColor;border-radius:50%}
+.ml-orange {--fg:#a74c16;--bg:#ffebdb}
+.ml-meta {display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.ml-itinerary b {flex:none;max-width:47%;white-space:normal;overflow-wrap:anywhere;text-align:right}
+.ml-rowfoot {margin-top:8px;color:var(--ml-soft);font-size:12px;min-height:22px;line-height:1.24}
+.ml-rowfoot>* {display:flex;align-items:center;gap:4px}
+.ml-rowfoot strong {padding:4px 7px;font-weight:640;border-radius:7px}
+.ml-rowfoot .ml-i {height:15px;width:15px}
+.ml-num {color:#875004;background:#ffefc4}
+.ml-amber {color:#a14c18;background:#ffefe3}
+.ml-linked {color:#305ba0;font-weight:560}.ml-linked .ml-i {width:13px}
+.ml-price {display:flex;align-items:baseline;gap:9px;font-size:23px;font-weight:730;margin-top:11px}
+.ml-price span {color:#556580;font-size:13px;letter-spacing:-.15px;font-weight:450}
+.ml-prompt {display:flex;align-items:center;gap:13px;background:var(--tint);border:1px solid var(--edge);padding:14px;border-radius:16px;margin-top:18px}
+.ml-orb {height:42px;width:42px;flex:none;border-radius:12px;color:var(--fg);background:var(--bg);display:grid;place-items:center}
+.ml-orb .ml-i {height:22px;width:22px}
+#myLoadsList .ml-prompt .ml-btn {margin-left:auto;flex:none;max-width:41%;min-height:42px;font-size:14px;padding-inline:16px}
+.ml-prompt h4,.ml-sect h4 {font-size:17px;font-weight:705}
+#myLoadsList :is(.ml-prompt,.ml-comment) p {margin:4px 0 0;color:#52617b;font-size:14px;line-height:1.44;text-wrap:pretty}
+.ml-sect {margin-top:17px}
+.ml-facts {display:grid;grid-template-columns:1fr 1fr;gap:14px 25px;padding:14px 0 16px}
+.ml-prop {display:flex;align-items:center;gap:11px;min-width:0}
+.ml-prop .ml-i {width:21px;height:21px;color:#5f7597}
+.ml-prop div {display:grid;gap:2px}
+.ml-prop small {font-size:12.5px;color:var(--ml-soft)}
+.ml-prop b {font-weight:620;font-size:15px;letter-spacing:-.28px;overflow-wrap:anywhere}
+.ml-comment {border-top:1px solid var(--ml-line);padding-top:13px;overflow-wrap:anywhere}
+.ml-comment h4 {font-size:15px;letter-spacing:-.3px;font-weight:680}
+.ml-buttons {display:flex}
+#myLoadsDialog button {font:inherit}
+#myLoadsDialog .ml-picker {display:grid;gap:9px;margin-top:18px}
+#myLoadsDialog .ml-picker button {display:flex;gap:10px;align-items:center;color:var(--ml-ink);background:white;border-radius:12px;padding:13px;border:1px solid var(--ml-line)}
+#myLoadsDialog .ml-picker button[aria-pressed=true] {background:#fff6df;border-color:#edba55}
+#myLoadsDialog .ml-picker .ml-danger {color:#ae3e33}
+.ml-picker button svg:nth-child(2) {margin-left:auto}
+.ml-dates {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;color:#506080;font-size:13px}
+.ml-dates input {display:block;width:100%;min-width:0;min-height:44px;padding:8px;background:#fff;border:1px solid #d8e1ef;border-radius:11px;margin-top:5px;color:var(--ml-ink);font:inherit;font-size:14px}
+.ml-quick {display:flex;gap:5px;flex-wrap:wrap;margin:8px 0 15px}
+#myLoadsDialog .ml-quick button {padding:8px 9px;background:#edf3ff;color:#2459a4;border:0;font-size:12px;border-radius:8px;font-weight:560}
+#myLoadsDialog [role=alert]:not(:empty) {margin-top:10px;color:#a82a34}
+
+@media(min-width:769px) and (max-width:1060px) {
+ #myLoadsList .ml-tools h2 {font-size:22px}
+ #myLoadsList .ml-search {width:clamp(190px,25vw,250px)}
+ #myLoadsList .ml-search input {width:0;font-size:12px}
+ #myLoadsList .ml-tools .ml-post {font-size:12px;padding-inline:9px}
+ #myLoadsList .ml-content {grid-template-columns:minmax(265px,35%) minmax(0,1fr)}
+ .ml-orb {display:none}
+ .ml-prompt {gap:9px;padding:12px}
+ #myLoadsList .ml-prompt .ml-btn {padding:8px;font-size:13px}
+ #myLoadsList .ml-row {padding:12px}
+ .ml-itinerary strong,.ml-itinerary b {font-size:15px}
+}
+@media(max-width:768px){
+ #myLoadsList .ml-query {grid-row:2;grid-column:1/-1}
+ #myLoadsList .ml-tools .ml-post {grid-column:2;grid-row:1;margin-right:48px;padding:8px 10px;gap:4px}
+ .ml-tools .ml-post span:last-child {display:block}
+ .ml-tools .ml-post span:first-of-type {display:none}
+ #myLoadsList .ml-tabs button {height:38px}
+ .ml-tabs {gap:3px}
+ #myLoadsList .ml-heading h3 {align-items:flex-start;font-size:21px;text-shadow:0 0 5px #f3f8ff}
+ #myLoadsList .ml-heading h3 .ml-i {margin-top:3px}
+ #myLoadsList .ml-summary {max-width:54%;font-size:13px}
+ .ml-banner::before {background:linear-gradient(90deg,#f4f8ff 0%,#eff6ffed 43%,transparent 58%)}
+ .ml-price {font-size:21px}
+ .ml-price span {font-size:12px}
+ .ml-orb,.ml-sect .ml-chip {display:none!important}
+ .ml-prompt {gap:8px;padding:13px;margin-top:16px}
+ .ml-prompt h4,.ml-sect h4 {font-size:16px}
+ #myLoadsList .ml-prompt p {font-size:13px}
+ #myLoadsList .ml-prompt .ml-btn {font-size:13px;min-height:44px;padding-inline:12px}
+ .ml-facts {gap:16px 10px;padding:16px 0 18px}
+ .ml-prop {gap:8px}
+ .ml-prop b {font-size:14px}
+ .ml-prop small {font-size:12px}
+ #myLoadsList .ml-buttons button:not(.ml-square){flex:auto}
+ #myLoadsList .ml-buttons .ml-btn {min-height:46px}
+ .ml-reading .ml-notice {display:none}
+}
+@media(max-width:375px){
+ #myLoadsList .ml-tabs button {font-size:12px;gap:3px}
+ #myLoadsList .ml-tools h2 {font-size:20px}
+ #myLoadsList .ml-tools .ml-post {padding-inline:7px;font-size:12px;margin-right:45px}
+ #myLoadsList .ml-heading {padding-inline:12px}
+ #myLoadsList .ml-heading h3 {font-size:19px}
+ #myLoadsList .ml-prompt .ml-btn {font-size:12px;padding:8px}
+ .ml-prompt {padding:11px 10px}
+ .ml-prompt h4 {font-size:15px}
+ .ml-prop b {font-size:13px}
+ #myLoadsDialog {padding-inline:12px}
+ .ml-dates input {font-size:13px;padding:5px}
+ #myLoadsDialog .ml-quick button {font-size:11px;padding-inline:7px}
+ #myLoadsList .ml-search input::placeholder {font-size:13px}
+ .ml-rowfoot {font-size:11.5px;gap:4px;flex-wrap:wrap}
+}
+
+@media(max-width:386px){
+ #myLoadsList[data-lang=ge] .ml-tools h2 {font-size:clamp(17px,5.3vw,20px);letter-spacing:-.5px}
+ #myLoadsList[data-lang=ge] .ml-tabs button {font-size:clamp(11.5px,3.45vw,12.5px);gap:2px;letter-spacing:-.35px;white-space:nowrap}
+ #myLoadsList[data-lang=ge] .ml-tabs b {min-width:14px;padding-inline:2px}
+ #myLoadsList[data-lang=ge] .ml-tools .ml-post {padding-inline:7px;font-size:12px;margin-right:45px}
+}
+.ml-tabs {overflow-x:auto;scrollbar-width:thin}
+.ml-tabs button {white-space:nowrap}
+@media(max-width:319px){
+ #myLoadsList .ml-tools .ml-post span {display:none}
+ #myLoadsList .ml-tools .ml-post {width:40px}
+}
