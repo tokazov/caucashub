@@ -72,7 +72,10 @@
     document.documentElement.lang = _lang === 'ge' ? 'ka' : 'ru';
     try { if(_pathLang || _urlLang) localStorage.setItem('ch_lang', _lang); } catch(e){}
     if(_lang === 'ge') {
+      // A streamed header can paint before its translation script arrives.
+      document.documentElement.classList.add('ms-ka-pending');
       document.addEventListener('DOMContentLoaded', function(){
+        document.documentElement.classList.remove('ms-ka-pending');
         document.title = 'CaucasHub.ge — კავკასიის სატვირთო ბირჟა';
         var desc = document.querySelector('meta[name="description"]');
         if(desc) desc.setAttribute('content', 'ტვირთებისა და გადამზიდველების საძიებო პლატფორმა საქართველოში და საერთაშორისო მიმართულებებზე.');
@@ -191,7 +194,7 @@ window.loadYmapsLazy = function(cb, onError) {
 
 
 <link rel="stylesheet" href="styles.css?v=20270101-reputation">
-<link rel="stylesheet" href="mobile-search.css?v=20270102-first-paint" media="(max-width: 768px)">
+<link rel="stylesheet" href="mobile-search.css?v=20270102-header-paint" media="(max-width: 768px)">
 <link rel="stylesheet" href="desktop-market.css?v=20261230-cab" media="(min-width: 769px)">
 <link rel="stylesheet" href="cabinet.css?v=20261230-rates">
 <link rel="stylesheet" href="cabinet-chat.css?v=20261230-cab">
@@ -299,6 +302,7 @@ window.loadYmapsLazy = function(cb, onError) {
         if (text) node.textContent = text;
       });
     }
+    root.classList.remove('ms-ka-pending');
   })();
 </script>
 
