@@ -1,0 +1,353 @@
+/* Route subscriptions share the private workspace header, menu and mobile dock. */
+#cabinetPanel.cab-ready:has(.cab-workspace #routeSubscriptions) {
+ width:min(95%,1420px);grid-template-columns:minmax(0,1fr);margin:0 auto 18px;
+}
+#cabinetPanel:has(#routeSubscriptions) .cab-side,
+.cab-workspace:has(#routeSubscriptions) .cc-tools,
+.cab-tab-content:has(>#routeSubscriptions)>:not(#routeSubscriptions) {display:none!important}
+#cabinetPanel .cab-tab-content:has(>#routeSubscriptions) {padding:0;border:0;box-shadow:none;background:transparent;overflow:visible}
+#routeSubscriptions {
+ --green:#16785a;--gold:#ffbc2d;--slate:#52637d;--hair:#e0e7f0;--ink:#171c32;--brd:#dae3ee;
+ container:routes/size;isolation:isolate;position:relative;display:flex;flex-direction:column;min-height:0;height:clamp(500px,calc(100dvh - 92px),970px);
+ color:var(--ink);font:inherit;font-size:14px;line-height:1.4;text-align:left;overflow-wrap:anywhere
+}
+#routeSubscriptions *{box-sizing:border-box}
+#routeSubscriptions :is(h2,h3,h4,p,form){margin:0}
+#routeSubscriptions :is(h2,h3,h4){line-height:1.24;letter-spacing:-.6px;color:inherit}
+#routeSubscriptions :where(button,input,select){appearance:none;color:inherit;padding:0;margin:0;font:inherit;letter-spacing:inherit;border:0;background:none;border-radius:0;box-shadow:none;text-align:left;outline:none;min-width:0}
+#routeSubscriptions :is(button,select){cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#routeSubscriptions button:focus-visible{outline:3px solid #3176da;outline-offset:-3px}
+#routeSubscriptions button:disabled{cursor:wait;opacity:.6}
+.rs-i{width:20px;height:20px;stroke:currentColor;stroke-width:1.75;fill:none;stroke-linecap:round;stroke-linejoin:round;display:block;flex:none}
+#routeSubscriptions.rs-locked{cursor:wait}
+#routeSubscriptions.rs-locked .rs-desk{pointer-events:none}
+#routeSubscriptions [hidden]{display:none!important}
+#routeSubscriptions :where(.rs-flat,.rs-primary,.rs-soft,.rs-trash,.rs-mag,.rs-clear,.rs-flip,.rs-switcher,.rs-check,.rs-channelIcon,.rs-symbol,.rs-magnifier){display:inline-flex;align-items:center;justify-content:center;flex:none}
+#routeSubscriptions .rs-desk{min-width:0}
+@media (max-width:768px) {
+ #cabinetPanel.cab-ready:has(.cab-workspace #routeSubscriptions){width:100%;margin:0 auto;padding:0 12px calc(86px + env(safe-area-inset-bottom))}
+ #routeSubscriptions{height:calc(100dvh - 145px - env(safe-area-inset-bottom))}
+ body:has(#sec-orders.active #cabinetPanel #routeSubscriptions.rs-reading) :is(.bnav,.ai-fab,#pwaInstallBanner){display:none!important}
+ #cabinetPanel.cab-ready:has(.cab-workspace #routeSubscriptions.rs-reading){padding:0}
+ #routeSubscriptions.rs-reading{height:calc(100dvh - var(--header-height,56px))}
+}
+html[lang=ka] #routeSubscriptions :is(h2,h3,h4,#routeSubscriptions .rs-journey,#routeSubscriptions .rs-card,#routeSubscriptions .rs-tabs,#routeSubscriptions .rs-statline){letter-spacing:0}
+#routeSubscriptions .rs-view,#routeSubscriptions .rs-desk{display:flex;flex-direction:column;flex:1;min-height:0;padding:0}
+#routeSubscriptions .rs-heading,#routeSubscriptions .rs-tabs,#routeSubscriptions .rs-tabs button,#routeSubscriptions .rs-searchbox,#routeSubscriptions .rs-delivery,#routeSubscriptions .rs-spec,#routeSubscriptions .rs-via,#routeSubscriptions .rs-badge,#routeSubscriptions .rs-statline,#routeSubscriptions .rs-eyebrow,#routeSubscriptions .rs-crumb,#routeSubscriptions .rs-crumb button,#routeSubscriptions .rs-actions,#routeSubscriptions .rs-channel,#routeSubscriptions .rs-input,#routeSubscriptions .rs-notice,#routeSubscriptions .rs-question .rs-journey,#routeSubscriptions .rs-statline button,#routeSubscriptions .rs-choose,#routeSubscriptions .rs-toast,#routeSubscriptions .rs-err button{display:flex;align-items:center}
+#routeSubscriptions .rs-heading{padding:19px 0 7px;gap:10px}
+#routeSubscriptions h2{font-size:26px;letter-spacing:-1.15px;font-weight:765;margin-right:auto}
+#routeSubscriptions .rs-flat,#routeSubscriptions .rs-searchbox,#routeSubscriptions .rs-soft,#routeSubscriptions .rs-flip{background:white;border:1px solid var(--brd);border-radius:11px}
+#routeSubscriptions .rs-flat,#routeSubscriptions .rs-mag,#routeSubscriptions .rs-clear,#routeSubscriptions .rs-flip{width:40px;height:40px;color:#415778}
+#routeSubscriptions .rs-flat:hover,#routeSubscriptions .rs-mag:hover,#routeSubscriptions .rs-clear:hover,#routeSubscriptions .rs-flip:hover,#routeSubscriptions .rs-soft:hover{background:#edf3fc;color:#215197}
+#routeSubscriptions .rs-searchbox{padding:0 11px;gap:9px;color:#687c9a;width:clamp(170px,24cqw,330px);height:41px}
+#routeSubscriptions .rs-searchbox:focus-within,#routeSubscriptions .rs-input:focus-within{outline:2px solid #3384d8;outline-offset:-1px}
+#routeSubscriptions .rs-searchbox input{width:100%;border:none;background:none;font-size:14px}
+#routeSubscriptions .rs-searchbox input::-webkit-search-cancel-button{display:none}
+#routeSubscriptions .rs-searchbox input::placeholder,#routeSubscriptions .rs-weight input::placeholder{color:#6c7e9a;opacity:1}
+#routeSubscriptions .rs-searchbox .rs-i,#routeSubscriptions .rs-menu .rs-i{width:18px;height:18px}
+#routeSubscriptions .rs-clear{margin-right:-10px}
+#routeSubscriptions .rs-primary,#routeSubscriptions .rs-soft,#routeSubscriptions .rs-trash{min-height:42px;padding:8px 15px;border-radius:11px;gap:7px;font-weight:660;letter-spacing:-.18px;text-align:center;font-size:14px;line-height:1.25}
+#routeSubscriptions .rs-primary{background:var(--green);color:white}
+#routeSubscriptions .rs-primary:hover{background:#106549}
+#routeSubscriptions .rs-primary .rs-i,#routeSubscriptions .rs-soft .rs-i,#routeSubscriptions .rs-trash .rs-i,#routeSubscriptions .rs-statline button .rs-i,#routeSubscriptions .rs-err .rs-i{width:17px;height:17px}
+#routeSubscriptions .rs-heading .rs-primary .rs-i{height:19px;width:19px;stroke-width:2.1}
+#routeSubscriptions .rs-heading .rs-primary{min-height:41px;gap:5px;padding:8px 14px 8px 11px}
+#routeSubscriptions .rs-tabs{gap:26px;border-bottom:1px solid var(--brd);margin-bottom:13px}
+#routeSubscriptions .rs-tabs button{gap:7px;position:relative;color:#52627c;font-size:14px;font-weight:580;letter-spacing:-.17px;min-height:46px}
+#routeSubscriptions .rs-tabs button[aria-pressed=true],#routeSubscriptions .rs-tabs button:hover{color:var(--ink);font-weight:700}
+#routeSubscriptions .rs-tabs button[aria-pressed=true]:after{content:"";position:absolute;bottom:-1px;left:0;right:0;background:var(--gold);border-radius:3px;height:3px}
+#routeSubscriptions .rs-tabs .rs-i{width:18px;height:18px}
+#routeSubscriptions .rs-tabs em{display:grid;place-items:center;min-width:19px;height:19px;padding:0 5px;border-radius:6px;font:750 11px/1 Inter;color:#50647d;background:#e5ecf4}
+#routeSubscriptions .rs-tabs [aria-pressed=true] em{color:#292131;background:#ffd066}
+#routeSubscriptions .rs-mag{margin-left:auto;border-radius:10px}
+#routeSubscriptions .rs-columns{min-height:0;flex:1;display:grid;grid-template-columns:minmax(304px,35fr) minmax(0,65fr);gap:16px}
+#routeSubscriptions .rs-items,#routeSubscriptions .rs-fscroll,#routeSubscriptions .rs-blank{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c8d4e2 transparent}
+#routeSubscriptions .rs-items,#routeSubscriptions .rs-detail,#routeSubscriptions .rs-blank{background:white;border:1px solid var(--brd);border-radius:17px;box-shadow:0 2px 6px #14284c03}
+#routeSubscriptions .rs-items{position:relative}
+#routeSubscriptions .rs-one{position:relative;border-bottom:1px solid var(--hair)}
+#routeSubscriptions .rs-card{width:100%;display:block;padding:20px 17px;position:relative}
+#routeSubscriptions .rs-card:hover{background:#f6f9fd}
+#routeSubscriptions .rs-one.rs-selected .rs-card{background:#fff6df}
+#routeSubscriptions .rs-one.rs-selected .rs-card:before{position:absolute;content:"";width:4px;left:0;top:0;bottom:0;background:#ffbe26}
+#routeSubscriptions .rs-journey{display:flex;align-items:center;flex-wrap:wrap;gap:4px 7px;letter-spacing:-.48px;font-weight:710;min-width:0;overflow-wrap:anywhere}
+#routeSubscriptions .rs-journey .rs-i{width:1.07em;height:1.07em;color:#df8c00;stroke-width:2}
+#routeSubscriptions .rs-card .rs-journey{font-size:17px;line-height:1.38;padding-right:49px}
+#routeSubscriptions .rs-spec{color:var(--slate);font-size:13px;margin:7px 0 13px;gap:6px;letter-spacing:-.1px;line-height:1.42;flex-wrap:wrap;row-gap:1px}
+#routeSubscriptions .rs-spec b{font-size:13px;font-weight:750;color:#8e9bb0}
+#routeSubscriptions .rs-spec .rs-i,#routeSubscriptions .rs-via .rs-i{width:16px;height:16px}
+#routeSubscriptions .rs-spec .rs-i{color:#627895}
+#routeSubscriptions .rs-delivery{gap:10px;font-size:12px;color:var(--slate)}
+#routeSubscriptions .rs-delivery>i{height:13px;width:1px;background:#d6dfea}
+#routeSubscriptions .rs-delivery>.rs-i{width:16px;height:16px;margin-left:auto;color:#6c7f9c}
+#routeSubscriptions .rs-badge{background:#ddf6ed;color:#096448;padding:4px 8px;font-size:11.6px;line-height:1.23;font-weight:650;letter-spacing:-.09px;border-radius:8px;gap:6px;width:fit-content}
+#routeSubscriptions .rs-badge i{width:6px;height:6px;display:inline-block;background:#13855d;border-radius:50%}
+#routeSubscriptions .rs-badge .rs-i{width:13px;height:13px}
+#routeSubscriptions .rs-badge.rs-paused{background:#e9eef6;color:#53647e;gap:3px}
+#routeSubscriptions .rs-badge.rs-off,#routeSubscriptions .rs-notice.rs-issue{background:#fff1d6;color:#894900}
+#routeSubscriptions .rs-via{gap:4px;line-height:1.3}
+#routeSubscriptions .rs-via .rs-i{color:#5175ae;width:15px}
+#routeSubscriptions .rs-via:first-of-type{color:inherit}
+#routeSubscriptions .rs-via:has(path[fill=currentColor]) .rs-i,#routeSubscriptions .rs-via:nth-child(3) .rs-i:has(path[fill=currentColor]){color:#157dbf}
+#routeSubscriptions .rs-via.rs-warning{color:#894900}
+#routeSubscriptions .rs-switcher{width:49px;height:44px;position:absolute;top:10px;right:10px;border-radius:11px}
+#routeSubscriptions .rs-switcher span{width:39px;height:23px;border-radius:18px;background:#c4cede;padding:3px;display:flex}
+#routeSubscriptions .rs-switcher b{display:grid;place-items:center;width:17px;height:17px;background:white;box-shadow:0 1px 2px #10224022;color:#526884;border-radius:50%}
+#routeSubscriptions .rs-switcher .rs-i{width:11px;height:11px;stroke-width:3}
+#routeSubscriptions .rs-switcher[aria-checked=true] span{background:#188460;justify-content:flex-end}
+#routeSubscriptions .rs-switcher[aria-checked=true] b{color:#127856}
+#routeSubscriptions .rs-switcher:hover span{box-shadow:0 0 0 4px #acc7e33f}
+#routeSubscriptions .rs-stopped .rs-card>.rs-journey{color:#576780}
+#routeSubscriptions .rs-only{display:flex;flex:1;min-height:0;width:min(100%,680px);margin:auto}
+#routeSubscriptions .rs-detail{flex:1;display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden;--pad:clamp(18px,2.45cqw,32px)}
+#routeSubscriptions .rs-hero{overflow:hidden;display:flex;align-items:center;position:relative;background:linear-gradient(110deg,#f3f8ff 15%,#e5f0ff);border-bottom:1px solid var(--hair);min-height:145px;padding:20px var(--pad)}
+#routeSubscriptions .rs-hero img{position:absolute;right:0;bottom:0;width:min(53%,395px);pointer-events:none}
+#routeSubscriptions .rs-htext{position:relative;width:58%}
+#routeSubscriptions .rs-eyebrow{font-size:13px;color:#435e84;gap:7px;font-weight:550}
+#routeSubscriptions .rs-eyebrow .rs-i{width:17px;height:17px}
+#routeSubscriptions .rs-hero h3{margin:10px 0 0;font-size:clamp(22px,2.4cqw,30px);font-weight:750;line-height:1.2;letter-spacing:-.9px}
+#routeSubscriptions .rs-hero .rs-journey{font-weight:inherit;letter-spacing:inherit}
+#routeSubscriptions .rs-statline{margin-top:14px;gap:12px;flex-wrap:wrap;row-gap:6px}
+#routeSubscriptions .rs-statline button{color:#245caa;gap:5px;font-size:13px;font-weight:590;letter-spacing:-.12px}
+#routeSubscriptions .rs-statline button:hover,#routeSubscriptions .rs-err button:hover,#routeSubscriptions .rs-notice button:hover{text-decoration:underline}
+#routeSubscriptions .rs-config{padding:22px var(--pad) 18px}
+#routeSubscriptions .rs-config h4{font-size:17px;font-weight:710;line-height:1.35;letter-spacing:-.53px;margin-bottom:14px}
+#routeSubscriptions .rs-duo{display:grid;grid-template-columns:1.12fr 1fr;gap:14px;align-items:end}
+#routeSubscriptions .rs-duo label{display:grid;gap:7px;font-size:13px;font-weight:520;line-height:1.3;color:var(--slate);min-width:0}
+#routeSubscriptions .rs-input{position:relative;min-width:0;width:100%;height:45px;border:1px solid #d3ddeb;border-radius:11px;background:white;gap:8px;color:var(--ink);font-size:14px;font-weight:550}
+#routeSubscriptions .rs-input select{appearance:none;height:100%;padding-left:40px;padding-right:29px;width:100%;outline:none;border-radius:inherit;text-overflow:ellipsis}
+#routeSubscriptions .rs-input .rs-i{width:18px;height:18px;color:#607798;pointer-events:none}
+#routeSubscriptions .rs-input:has(select) .rs-i{position:absolute;left:12px}
+#routeSubscriptions .rs-input:has(select) .rs-i:last-child{left:auto;right:10px;width:15px}
+#routeSubscriptions .rs-input.rs-weight{padding:0 13px;color:var(--slate);font-weight:450}
+#routeSubscriptions .rs-weight input{width:20px;flex:1;border:none;background:none;font-weight:600}
+#routeSubscriptions .rs-cities{grid-template-columns:1fr 36px 1fr;gap:7px;margin-bottom:22px}
+#routeSubscriptions .rs-flip{width:36px;height:36px;margin-bottom:5px}
+#routeSubscriptions .rs-flip .rs-i{width:18px}
+#routeSubscriptions .rs-divider{margin:23px 0 21px;height:1px;background:var(--hair)}
+#routeSubscriptions .rs-channels{display:grid;gap:10px}
+#routeSubscriptions .rs-channel{gap:13px;padding:11px 15px 11px 13px;border:1px solid var(--brd);border-radius:13px;min-height:68px;color:var(--ink)}
+#routeSubscriptions .rs-channel:hover{background:#f6f9fd}
+#routeSubscriptions .rs-channelIcon{width:38px;height:38px;border-radius:11px;background:#e6ecfe;color:#355aa2}
+#routeSubscriptions .rs-tg .rs-channelIcon{background:#e2f4ff;color:#1084c0}
+#routeSubscriptions .rs-channelIcon .rs-i{width:22px;height:22px}
+#routeSubscriptions .rs-channelText{flex:1;display:grid;gap:2px}
+#routeSubscriptions .rs-channelText strong{font-size:14px;font-weight:665}
+#routeSubscriptions .rs-channelText small{color:var(--slate);font-size:12.75px;line-height:1.33}
+#routeSubscriptions .rs-warn .rs-channelText small{color:#9e5602}
+#routeSubscriptions .rs-check{width:21px;height:21px;border-radius:7px;border:1.5px solid #a1b0c3;color:#fff}
+#routeSubscriptions .rs-check .rs-i{width:15px;height:15px;stroke-width:3}
+#routeSubscriptions .rs-channel[aria-checked=true] .rs-check{background:var(--green);border-color:var(--green)}
+#routeSubscriptions .rs-actions{margin-top:auto;gap:12px;justify-content:space-between;padding:15px calc(var(--pad) + 48px) 15px var(--pad);border-top:1px solid var(--hair)}
+#routeSubscriptions .rs-soft{color:#2e4465}
+#routeSubscriptions .rs-trash{color:#bb4247;font-weight:550}
+#routeSubscriptions .rs-trash:hover{background:#fff1f0}
+#routeSubscriptions .rs-save{color:#1b1b30;background:#ffca52}
+#routeSubscriptions .rs-save:hover{background:#ffbc32}
+
+
+#routeSubscriptions .rs-notice,#routeSubscriptions .rs-err:not(:empty),#routeSubscriptions .rs-validation{background:#f1f5fb;color:#415775;border-radius:10px;padding:12px;font-size:13px;gap:9px;margin:0 0 17px;line-height:1.4}
+#routeSubscriptions .rs-err:not(:empty),#routeSubscriptions .rs-validation,#routeSubscriptions .rs-notice.rs-issue{margin:13px 0 0}
+#routeSubscriptions .rs-err:not(:empty),#routeSubscriptions .rs-validation{background:#fff1e8;color:#933c1a}
+#routeSubscriptions .rs-notice button,#routeSubscriptions .rs-err button{font-weight:650;color:#23559d;margin-left:auto}
+#routeSubscriptions .rs-err button{margin:8px 0 0;gap:5px}
+#routeSubscriptions .rs-blank{flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:20px 20px 40px;line-height:1.52}
+#routeSubscriptions .rs-blank img{width:min(345px,96%);mask-image:linear-gradient(to right,black 75%,transparent),linear-gradient(0deg,transparent,black 13%);mask-composite:intersect}
+#routeSubscriptions .rs-blank h3{font-size:22px;margin:15px 0 8px}
+#routeSubscriptions .rs-blank p{max-width:400px;color:var(--slate);margin-bottom:21px}
+#routeSubscriptions .rs-magnifier,#routeSubscriptions .rs-symbol{width:48px;height:48px;background:#eaf1ff;color:#2c62af;border-radius:16px}
+#routeSubscriptions .rs-magnifier .rs-i,#routeSubscriptions .rs-symbol .rs-i{width:24px;height:24px}
+#routeSubscriptions .rs-toast:not([hidden]){background:#1a1d33;color:white;position:absolute;z-index:9;bottom:72px;left:50%;transform:translateX(-50%);max-width:90%;width:max-content;gap:8px;border-radius:12px;padding:12px 15px;font-size:13px;box-shadow:0 5px 20px #15234324;pointer-events:none}
+#routeSubscriptions .rs-toast .rs-i{color:#50dfac}
+#routeSubscriptions .rs-shade{position:absolute;inset:0;background:#10172963;backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+#routeSubscriptions .rs-sheet{background:white;width:min(406px,100%);border-radius:20px;padding:23px;max-height:100%;overflow:auto;box-shadow:0 12px 42px #17274222}
+#routeSubscriptions .rs-symbol.rs-red{background:#ffeded;color:#ba3839}
+#routeSubscriptions .rs-sheet h3{margin:16px 0 10px;font-size:20px;font-weight:735}
+#routeSubscriptions .rs-question{color:#52657d;font-size:14px;line-height:1.49}
+#routeSubscriptions .rs-question .rs-journey{color:var(--ink);font-size:16px;margin-bottom:6px}
+#routeSubscriptions .rs-choose{gap:10px;margin-top:22px}
+#routeSubscriptions .rs-choose button{flex:auto;min-height:44px}
+#routeSubscriptions .rs-primary.rs-danger{background:#c3363b}
+@container routes (max-width:1020px){
+ .rs-card{padding:17px 14px}#routeSubscriptions .rs-switcher{top:7px;right:8px}#routeSubscriptions .rs-card .rs-journey{font-size:16px;gap:5px}
+ .rs-delivery{gap:8px;font-size:11.75px}#routeSubscriptions .rs-spec{margin-bottom:12px}#routeSubscriptions .rs-detail{--pad:20px}#routeSubscriptions .rs-hero{min-height:135px}#routeSubscriptions .rs-htext{width:63%}
+ .rs-actions{padding-right:72px}#routeSubscriptions h2{font-size:24px}
+ .rs-config{padding-block:18px}#routeSubscriptions .rs-channel{min-height:61px}#routeSubscriptions .rs-channels{gap:8px}
+}
+@container routes (min-width:690px) and (max-width:885px){
+ #routeSubscriptions h2{font-size:21px}#routeSubscriptions.rs-pc .rs-heading{gap:7px}#routeSubscriptions.rs-pc .rs-heading .rs-primary{font-size:13px}#routeSubscriptions.rs-pc .rs-searchbox input{font-size:13px}
+ .rs-columns{grid-template-columns:minmax(283px,36fr) minmax(0,64fr);gap:12px}
+ .rs-detail{--pad:15px}#routeSubscriptions .rs-hero img{width:47%}#routeSubscriptions .rs-hero h3{font-size:20px}#routeSubscriptions .rs-hero{padding-block:14px;min-height:130px}#routeSubscriptions .rs-statline{gap:6px 8px}#routeSubscriptions .rs-statline button{font-size:12px}
+ .rs-delivery{gap:6px}#routeSubscriptions .rs-badge{font-size:11px;padding-inline:6px}
+ .rs-duo{gap:9px}#routeSubscriptions .rs-specs{grid-template-columns:1.1fr 1fr}#routeSubscriptions .rs-duo label{font-size:12.5px}
+ .rs-input{font-size:13px;gap:5px}#routeSubscriptions .rs-input .rs-i:first-child{display:none}#routeSubscriptions .rs-input select{padding-left:11px}
+ .rs-actions button{padding:8px 10px;font-size:13px}
+}
+
+#routeSubscriptions.rs-phone .rs-heading{padding:12px 1px 4px;gap:8px}
+#routeSubscriptions.rs-phone .rs-heading .rs-menu{order:3}
+#routeSubscriptions.rs-phone .rs-heading .rs-primary,#routeSubscriptions.rs-phone .rs-menu{height:39px;min-height:39px}
+#routeSubscriptions.rs-phone .rs-menu{width:39px}
+#routeSubscriptions.rs-phone .rs-heading .rs-primary{font-size:13.5px;padding:0 11px 0 8px}
+#routeSubscriptions.rs-phone h2{font-size:22px;letter-spacing:-.93px}
+#routeSubscriptions.rs-phone .rs-tabs{gap:23px;margin:0 2px 10px}
+#routeSubscriptions.rs-phone .rs-tabs button{gap:6px;min-height:43px;font-size:14px}
+#routeSubscriptions.rs-phone .rs-searchbox{width:100%;margin-bottom:10px;flex:none}
+#routeSubscriptions.rs-phone .rs-searchbox input{font-size:16px}
+#routeSubscriptions.rs-phone .rs-columns{display:flex;gap:0}
+#routeSubscriptions.rs-phone .rs-items{flex:1;display:flex;flex-direction:column;gap:10px;background:none;border:0;box-shadow:none;border-radius:13px;scrollbar-width:none}
+#routeSubscriptions.rs-phone .rs-one{background:white;flex:none;border-radius:15px;border:1px solid var(--brd);overflow:hidden}
+#routeSubscriptions.rs-phone .rs-card,#routeSubscriptions.rs-phone .rs-selected .rs-card{padding:16px 14px 14px;background:white}
+#routeSubscriptions.rs-phone .rs-card:hover{background:#f9fbff}
+#routeSubscriptions.rs-phone .rs-selected .rs-card:before{display:none}
+#routeSubscriptions.rs-phone .rs-card .rs-journey{font-size:17px;gap:6px}
+#routeSubscriptions.rs-phone .rs-spec{margin:6px 0 12px;font-size:13px}
+#routeSubscriptions.rs-phone .rs-delivery{gap:10px;font-size:12px}
+#routeSubscriptions.rs-phone .rs-switcher{top:6px;right:9px}
+#routeSubscriptions.rs-phone .rs-detail{border-radius:0;border:0;--pad:16px}
+#routeSubscriptions .rs-crumb{background:white;border-bottom:1px solid var(--hair);justify-content:space-between;padding:0 12px 0 15px}
+#routeSubscriptions .rs-crumb>button:first-child{min-height:48px;font-size:14px;font-weight:630;gap:7px}
+#routeSubscriptions .rs-crumb .rs-switcher{position:static}
+#routeSubscriptions.rs-phone .rs-hero{min-height:124px;padding-block:14px}
+#routeSubscriptions.rs-phone .rs-hero img{width:47%;max-width:280px}
+#routeSubscriptions.rs-phone .rs-htext{width:71%}
+#routeSubscriptions.rs-phone .rs-hero h3{font-size:21px;letter-spacing:-.85px;margin-top:7px}
+#routeSubscriptions.rs-phone .rs-eyebrow{font-size:12px}
+#routeSubscriptions.rs-phone .rs-statline{margin-top:11px;gap:9px}
+#routeSubscriptions.rs-phone .rs-statline button{font-size:12.5px;gap:4px;min-height:26px}
+#routeSubscriptions.rs-phone .rs-config{padding:18px var(--pad) 14px}
+#routeSubscriptions.rs-phone .rs-config h4{font-size:16px;margin-bottom:12px}
+#routeSubscriptions.rs-phone .rs-duo{gap:10px}
+#routeSubscriptions.rs-phone .rs-cities{grid-template-columns:1fr 31px 1fr;gap:6px;margin-bottom:20px}
+#routeSubscriptions.rs-phone .rs-flip{width:31px;height:34px}
+#routeSubscriptions.rs-phone .rs-input:not(.rs-weight) .rs-i:first-child{display:none}
+#routeSubscriptions.rs-phone .rs-input{gap:6px;font-size:14px}
+#routeSubscriptions.rs-phone .rs-input select{padding:0 22px 0 10px}
+#routeSubscriptions.rs-phone .rs-input:has(select) .rs-i:last-child{right:6px}
+#routeSubscriptions.rs-phone .rs-weight input{font-size:16px}
+#routeSubscriptions.rs-phone .rs-duo label{font-size:12.5px}
+#routeSubscriptions.rs-phone .rs-divider{margin:19px 0}
+#routeSubscriptions.rs-phone .rs-channel{min-height:65px;gap:12px}
+#routeSubscriptions.rs-phone .rs-actions{padding:12px var(--pad) calc(12px + env(safe-area-inset-bottom));flex:none}
+#routeSubscriptions.rs-phone .rs-actions button{min-height:44px;padding-inline:13px}
+#routeSubscriptions.rs-phone .rs-actions .rs-save{flex:1;max-width:65%}
+#routeSubscriptions.rs-phone .rs-toast{bottom:87px}
+#routeSubscriptions.rs-phone .rs-blank h3{font-size:19px}
+#routeSubscriptions.rs-phone .rs-shade{padding:0;align-items:end}
+#routeSubscriptions.rs-phone .rs-sheet{width:100%;border-radius:22px 22px 0 0;box-shadow:none;padding:20px 18px calc(18px + env(safe-area-inset-bottom))}
+@container routes (max-width:365px){
+ #routeSubscriptions.rs-phone .rs-desk{padding-inline:0}#routeSubscriptions.rs-phone .rs-tabs{gap:14px}#routeSubscriptions.rs-phone .rs-tabs button{font-size:13px;gap:4px}
+ #routeSubscriptions.rs-phone h2{font-size:20px}#routeSubscriptions.rs-phone .rs-heading .rs-primary{font-size:12.5px}#routeSubscriptions.rs-phone .rs-card{padding-inline:11px}
+ #routeSubscriptions.rs-phone .rs-delivery{gap:6px;font-size:11.5px}#routeSubscriptions.rs-phone .rs-badge{font-size:11px;padding-inline:6px}
+ #routeSubscriptions.rs-phone .rs-card .rs-journey{font-size:16px}#routeSubscriptions.rs-phone .rs-hero h3{font-size:18px}#routeSubscriptions.rs-phone .rs-statline{gap:4px 6px}
+ #routeSubscriptions.rs-phone .rs-htext{width:77%}#routeSubscriptions.rs-phone .rs-statline button{font-size:11px}
+ #routeSubscriptions.rs-phone .rs-detail{--pad:12px}#routeSubscriptions.rs-phone .rs-weight .rs-i{display:none}
+ #routeSubscriptions.rs-phone .rs-duo label{font-size:12px}#routeSubscriptions.rs-phone .rs-actions button{font-size:13px;padding:7px}
+ #routeSubscriptions.rs-phone .rs-channels{gap:7px}#routeSubscriptions.rs-phone .rs-channel{min-height:60px;padding:9px 11px}
+}
+
+
+#routeSubscriptions.rs-pc .rs-desk .rs-detail[data-new] .rs-hero{min-height:98px;padding-block:14px}
+#routeSubscriptions.rs-pc .rs-detail[data-new] .rs-hero img{width:min(45%,254px)}
+#routeSubscriptions.rs-pc .rs-detail[data-new] .rs-config{padding-block:14px}
+#routeSubscriptions.rs-pc .rs-detail[data-new] .rs-cities{margin-bottom:15px}
+#routeSubscriptions.rs-pc .rs-detail[data-new] h4{margin-bottom:10px}
+#routeSubscriptions.rs-pc .rs-detail[data-new] .rs-divider{margin:15px 0}
+#routeSubscriptions.rs-pc .rs-detail[data-new] .rs-channel{padding-block:8px;min-height:58px}
+#routeSubscriptions.rs-phone .rs-hero{min-height:119px}
+#routeSubscriptions.rs-phone .rs-statline{margin-top:5px}
+#routeSubscriptions.rs-phone .rs-statline button{padding-block:6px;text-align:left}
+#routeSubscriptions.rs-phone .rs-hero img{width:47%}
+#routeSubscriptions.rs-phone .rs-hero h3{margin-top:5px}
+#routeSubscriptions.rs-phone .rs-crumb .rs-badge{font-size:12px;padding:5px 9px}
+#routeSubscriptions.rs-phone .rs-detail[data-new] .rs-hero{min-height:94px}
+#routeSubscriptions.rs-phone .rs-detail[data-new] img{width:min(44%,205px)}
+#routeSubscriptions.rs-phone .rs-htext{width:70%}
+#routeSubscriptions.rs-phone .rs-weight .rs-i{display:none}
+#routeSubscriptions.rs-phone .rs-weight{gap:5px;padding-inline:10px}
+#routeSubscriptions.rs-phone .rs-specs{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+#routeSubscriptions.rs-phone .rs-hero .rs-journey{font-size:clamp(16px,5.05cqw,21px)}
+#routeSubscriptions.rs-phone .rs-detail[data-new] h3{font-size:clamp(17px,5.1cqw,21px)}
+#routeSubscriptions.rs-phone .rs-actions button{min-width:92px}
+#routeSubscriptions.rs-phone .rs-actions button.rs-trash{padding-inline:9px}
+@container routes (max-width:365px){
+ #routeSubscriptions.rs-phone .rs-hero img{width:43%}
+ #routeSubscriptions.rs-phone .rs-hero h3{margin-top:7px}
+ #routeSubscriptions.rs-phone .rs-statline button{font-size:11.8px}
+ #routeSubscriptions.rs-phone .rs-card .rs-journey{font-size:16px}
+ #routeSubscriptions.rs-phone .rs-delivery{gap:6px}
+ #routeSubscriptions.rs-phone .rs-channelText small{font-size:12px}
+ #routeSubscriptions.rs-phone .rs-input{font-size:13px}
+}
+@container routes (min-width:700px) and (max-width:909px){#routeSubscriptions.rs-pc .rs-hero img{width:40%}#routeSubscriptions.rs-pc .rs-statline{flex-wrap:wrap}#routeSubscriptions.rs-pc .rs-hero .rs-htext{width:64%}#routeSubscriptions.rs-pc .rs-heading .rs-searchbox{width:169px}#routeSubscriptions.rs-pc .rs-heading h2{font-size:20px}#routeSubscriptions.rs-pc .rs-tabset{gap:15px}}
+@container routes (min-width:1030px){#routeSubscriptions.rs-pc .rs-detail[data-new] .rs-channel{min-height:59px}}
+@container routes (max-height:759px) and (min-width:700px){#routeSubscriptions.rs-pc .rs-config{padding-block:14px}#routeSubscriptions.rs-pc .rs-hero{min-height:119px}#routeSubscriptions.rs-pc .rs-divider{margin-block:14px}#routeSubscriptions.rs-pc .rs-channel{padding-block:8px;min-height:56px}#routeSubscriptions.rs-pc .rs-card{padding-block:14px}}
+
+
+#routeSubscriptions .rs-delivery{flex-wrap:wrap;row-gap:6px}
+@container routes (max-width:352px){
+ html[lang=ka] #routeSubscriptions.rs-phone .rs-tabs [data-rs=tab] .rs-i{display:none}
+ html[lang=ka] #routeSubscriptions.rs-phone .rs-tabs{gap:7px}
+ html[lang=ka] #routeSubscriptions.rs-phone .rs-tabs [data-rs=tab]{gap:4px;font-size:12px}
+ html[lang=ka] #routeSubscriptions.rs-phone .rs-heading .rs-primary{width:40px;padding:0;gap:0}
+ html[lang=ka] #routeSubscriptions.rs-phone .rs-heading .rs-primary span{display:none}
+ html[lang=ka] #routeSubscriptions .rs-delivery>.rs-i{display:none}
+ html[lang=ka] #routeSubscriptions.rs-phone .rs-delivery{gap:5px}
+}
+@container routes (min-width:690px) and (max-width:949px){
+ html[lang=ka] #routeSubscriptions .rs-delivery>.rs-i{display:none}
+ html[lang=ka] #routeSubscriptions .rs-delivery{gap:5px;font-size:11.5px}
+ html[lang=ka] #routeSubscriptions .rs-delivery .rs-badge{padding-inline:5px;font-size:11px}
+}
+
+
+@container routes (min-width:1021px) and (max-height:830px){
+ #routeSubscriptions.rs-pc .rs-hero{min-height:130px;padding-block:16px}#routeSubscriptions.rs-pc .rs-hero img{width:min(46%,330px)}
+ #routeSubscriptions.rs-pc .rs-config{padding-block:16px}#routeSubscriptions.rs-pc .rs-divider{margin:16px 0}#routeSubscriptions.rs-pc .rs-config h4{margin-bottom:12px}
+ #routeSubscriptions.rs-pc .rs-channel{min-height:60px;padding-block:9px}#routeSubscriptions.rs-pc .rs-card{padding-block:14px}#routeSubscriptions.rs-pc .rs-switcher{top:5px}
+ #routeSubscriptions.rs-pc .rs-spec{margin:6px 0 10px}
+}
+@container routes (min-width:700px) and (max-height:775px){
+ #routeSubscriptions.rs-pc .rs-desk .rs-detail[data-new] .rs-hero{min-height:80px;padding-block:12px}
+ #routeSubscriptions.rs-pc .rs-detail[data-new] .rs-hero h3{margin-top:5px;font-size:22px}
+ #routeSubscriptions.rs-pc .rs-detail[data-new] .rs-hero img{width:198px}
+ #routeSubscriptions.rs-pc .rs-detail[data-new] .rs-config{padding-block:12px}
+ #routeSubscriptions.rs-pc .rs-detail[data-new] .rs-channel{padding-block:7px;min-height:53px}
+ #routeSubscriptions.rs-pc .rs-detail[data-new] .rs-channels{gap:6px}
+ #routeSubscriptions.rs-pc .rs-detail[data-new] .rs-divider{margin:12px 0}
+ #routeSubscriptions.rs-pc .rs-detail[data-new] .rs-cities{margin-bottom:12px}
+}
+@container routes (min-height:786px) and (max-height:855px){
+ #routeSubscriptions.rs-phone .rs-card,#routeSubscriptions.rs-phone .rs-selected .rs-card{padding-block:13px 12px}
+ #routeSubscriptions.rs-phone .rs-spec{margin:5px 0 9px}
+ #routeSubscriptions.rs-phone .rs-switcher{top:3px}
+ #routeSubscriptions.rs-phone .rs-items{gap:8px}
+}
+@container routes (min-height:786px) and (max-height:802px){
+ #routeSubscriptions.rs-phone .rs-card,#routeSubscriptions.rs-phone .rs-selected .rs-card{padding-block:12px 11px}
+}
+@container routes (min-width:700px) and (max-height:720px){
+ #routeSubscriptions.rs-pc .rs-config{padding-block:12px}#routeSubscriptions.rs-pc .rs-hero h3{font-size:22px;margin-top:6px}#routeSubscriptions.rs-pc .rs-hero{min-height:101px;padding-block:11px}#routeSubscriptions.rs-pc .rs-hero img{max-width:260px}#routeSubscriptions.rs-pc .rs-config h4{margin-bottom:9px}
+ #routeSubscriptions.rs-pc .rs-statline{margin-top:9px}#routeSubscriptions.rs-pc .rs-divider{margin-block:11px}#routeSubscriptions.rs-pc .rs-actions{padding-block:10px}
+}
+
+
+#routeSubscriptions .rs-crumb{flex:none}
+#routeSubscriptions .rs-config{display:block}
+#routeSubscriptions .rs-input input{width:100%;padding:0 10px 0 38px;font:inherit;color:var(--ink);height:100%}
+#routeSubscriptions .rs-input:has(input:not([name=n])) .rs-i{position:absolute;left:12px}
+#routeSubscriptions .rs-input.rs-weight input{width:1px;padding:0;font-weight:600}
+#routeSubscriptions.rs-phone .rs-input input:not([name=n]){padding-left:10px}
+#routeSubscriptions.rs-phone .rs-input input{font-size:16px}
+#routeSubscriptions .rs-crumb button{touch-action:manipulation}
+#routeSubscriptions .rs-only{width:min(100%,680px)}
+#routeSubscriptions .rs-msg{margin:auto;text-align:center;color:var(--slate);padding:20px}
+#routeSubscriptions .rs-msg button{margin-top:12px}
+#routeSubscriptions button.rs-soft{border:1px solid var(--brd)}
+#routeSubscriptions .rs-err:empty{display:none}
+#routeSubscriptions .rs-notice button{flex:none}
+#routeSubscriptions .rs-toast{z-index:3}
+#routeSubscriptions dialog{padding:0;border:0;margin:auto;width:min(406px,95vw);max-height:92dvh;overflow:auto;border-radius:20px;background:white;color:inherit}
+#routeSubscriptions dialog::backdrop{background:#10172963;backdrop-filter:blur(3px)}
+#routeSubscriptions .rs-sheet{box-shadow:none}
+#routeSubscriptions.rs-phone dialog{margin:auto auto 0;width:100%;max-width:100%;border-radius:22px 22px 0 0}
+#routeSubscriptions .rs-mag{justify-content:center}
