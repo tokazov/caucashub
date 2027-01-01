@@ -1,0 +1,158 @@
+/* The bell remains in the shared signed-in header. */
+#notifBtn{align-items:center;justify-content:center;min-width:42px;min-height:42px;border-radius:13px}
+#notifBtn[aria-expanded=true]{background:#ffffff15}
+#notifBtn[aria-expanded=true] svg.header-mobile{color:#ffca4c}
+#notifBtn #notifBadge.has{top:0;right:0;background:#ffc446;color:#191a30;border:2px solid #191a30;width:auto;min-width:19px;height:19px;padding:0 3px;border-radius:10px;font:800 10.5px/15px Inter,sans-serif}
+#notifShade{display:none;position:fixed;inset:var(--nc-top,70px) 0 0;z-index:299;background:#18203a2e;backdrop-filter:blur(2px)}
+#notifPanel.open + #notifShade{display:block}
+#notifPanel{
+  --pad:21px;--ink:#191c34;--night:#191a30;--line:#e2e7ef;--sub:#5b6b83;--sun:#ffbd30;--pale:#f1f4f9;
+  color:var(--ink);font:14px/1.4 Inter,'Noto Sans Georgian',Arial,sans-serif;letter-spacing:normal;
+  display:none;flex-direction:column;position:fixed;overflow:visible;top:calc(var(--nc-top,70px) + 10px);right:var(--nc-right,20px);
+  width:min(458px,calc(100% - 32px));height:659px;max-height:calc(100vh - 96px);max-height:calc(100dvh - var(--nc-top,70px) - 26px);
+  background:#fff;border-radius:19px;box-shadow:0 16px 50px #111c3a24,0 2px 8px #111c3a0c;z-index:300;
+}
+#notifPanel.open{display:flex}
+#notifPanel:before{content:'';position:absolute;width:16px;height:16px;background:white;transform:rotate(45deg);right:var(--nc-tip,68px);top:-6px;border-radius:3px}
+#notifPanel [hidden]{display:none!important}
+#notifPanel .grab{display:none}
+#notifPanel button{font:inherit;cursor:pointer;touch-action:manipulation;letter-spacing:inherit;border:0;color:inherit;background:none;padding:0;text-align:inherit;-webkit-tap-highlight-color:transparent}
+#notifPanel button:disabled{cursor:default}
+#notifPanel :focus-visible{outline:3px solid #3176da;outline-offset:-3px}
+#notifPanel :is(h2,h3,p){margin:0}
+#notifPanel .i{display:block;flex:none;width:20px;height:20px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#notifPanel :is(.tabset,.mark,.nhead,.nbutton,.act,.foot,.tray-head,.what,.leg,.logomark){display:flex;align-items:center}
+#notifPanel :is(.foot,.nbutton,.act,.mark,.logomark){justify-content:center}
+#notifPanel .nhead,#notifPanel .grab{touch-action:pan-x}
+#notifPanel .foot{border-radius:0 0 19px 19px}
+#notifPanel .feed:last-of-type{border-radius:0 0 19px 19px}
+#notifPanel .nhead{gap:11px;padding:16px var(--pad) 6px}
+#notifPanel .nhead h2{font-size:21px;letter-spacing:-.65px;font-weight:735;line-height:1.3}
+#notifPanel .logomark{width:34px;height:34px;background:var(--night);border-radius:11px;color:#ffbe30;flex:none}
+#notifPanel .logomark .i{width:21px;height:21px;stroke-width:2}
+#notifPanel .nbutton{width:35px;height:35px;flex:none;border-radius:50%;background:var(--pale);color:#364156;position:relative}
+#notifPanel .nbutton .i{width:19px;height:19px}
+#notifPanel .nbutton.gear{margin-left:auto;background:transparent;color:#50607a}
+#notifPanel .gear .i{width:21px;height:21px}
+#notifPanel .nbutton::after{content:'';position:absolute;inset:-4px}
+#notifPanel .tray-head{border-bottom:1px solid #dbe2ec;padding:0 var(--pad);justify-content:space-between;gap:4px}
+#notifPanel .tabset{gap:21px}
+#notifPanel .tabset button{height:46px;font-size:14px;display:flex;align-items:center;justify-content:center;gap:7px;color:#566680;font-weight:570;position:relative}
+#notifPanel .tabset button[aria-pressed=true]{font-weight:710;color:var(--night)}
+#notifPanel .tabset button[aria-pressed=true]:after{content:'';position:absolute;bottom:-1px;left:0;right:0;background:var(--sun);height:3px;border-radius:5px 5px 0 0}
+#notifPanel .tabset button:first-child{min-width:36px}
+#notifPanel .count{color:#432c04;min-width:19px;background:#ffce64;padding:1px 5px;border-radius:7px;font-weight:750;font-size:11.5px;text-align:center;line-height:17px}
+#notifPanel .mark{height:44px;gap:6px;font-weight:590;color:#245899;font-size:12.5px}
+#notifPanel .mark .i{width:18px;height:18px;stroke-width:2}
+#notifPanel .mark:disabled{color:var(--sub);font-weight:500}
+#notifPanel .mark:disabled .i{color:#148366}
+#notifPanel .feed{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ccd4e3 transparent;padding:2px 0 0}
+#notifPanel .feed::-webkit-scrollbar{width:4px}
+#notifPanel .feed::-webkit-scrollbar-thumb{background:#c8d3df;border-radius:12px}
+#notifPanel .date{margin:0;display:flex;align-items:center;gap:12px;color:#5c6b80;padding:11px var(--pad) 4px;line-height:18px;font-weight:660;letter-spacing:.06px;font-size:12.5px}
+#notifPanel .date:after{content:'';height:1px;background:#e4e9f1;flex:1}
+#notifPanel .note{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;width:100%;gap:14px;padding:0 var(--pad);text-align:left;min-height:72px}
+#notifPanel .note+.note::before{content:'';height:1px;position:absolute;top:0;left:calc(var(--pad) + 58px);right:var(--pad);background:#edf0f5}
+#notifPanel .note .copy{min-width:0;padding:10px 0;display:flex;flex-direction:column;gap:5px}
+#notifPanel .what,#notifPanel .leg{justify-content:space-between;gap:7px}
+#notifPanel .what strong{font-size:14.5px;font-weight:565;letter-spacing:-.28px;line-height:1.33;min-width:0;overflow-wrap:anywhere}
+#notifPanel .note.fresh .what strong{font-weight:705}
+#notifPanel .what time{font-size:12px;line-height:1.4;color:#607088;white-space:nowrap;font-weight:480}
+#notifPanel .leg{color:#53637d;font-size:13.5px;line-height:1.42;letter-spacing:-.06px;overflow-wrap:anywhere}
+#notifPanel .leg b{font-size:13px;font-weight:640;white-space:nowrap;color:#334965}
+#notifPanel .leg small{font-size:12px}
+#notifPanel .leg em{font-style:normal;color:#8d9aaf;padding:0 4px}
+#notifPanel .kind{width:44px;height:44px;display:grid;place-items:center;border-radius:15px;position:relative;background:var(--fill);color:var(--stroke);flex:none}
+#notifPanel .fresh .kind::after{content:'';background:#246fe7;width:9px;height:9px;border:2px solid white;position:absolute;top:-2px;right:-2px;border-radius:100%}
+#notifPanel .truck{--fill:#e9f1ff;--stroke:#245fb2}
+#notifPanel .box{--fill:#fff2d6;--stroke:#ab6300}
+#notifPanel .chat{--fill:#f1ecff;--stroke:#724dc3}
+#notifPanel .done{--fill:#e0f6ee;--stroke:#08805c}
+#notifPanel .confirm{--fill:#ffebe4;--stroke:#c04c26}
+#notifPanel .file{--fill:#eaf0f7;--stroke:#526687}
+#notifPanel .rejected{--fill:#faecef;--stroke:#b24e5f}
+#notifPanel .chatLink{color:#285eaa;font-size:13px;font-weight:530}
+#notifPanel .foot{border-top:1px solid var(--line);min-height:51px;padding:3px 0;gap:8px;font-size:13px;font-weight:630;background:white;width:100%;color:#374d6e}
+#notifPanel .foot .i{width:17px;height:17px}
+#notifPanel .blank{display:flex;flex-direction:column;align-items:center;text-align:center;justify-content:center;gap:13px;padding:22px;min-height:100%}
+#notifPanel .blank h3{font-size:19px;letter-spacing:-.5px;margin:0}
+#notifPanel .blank p{color:var(--sub);font-size:13.5px;line-height:1.54;max-width:305px}
+#notifPanel .blank .vista{width:100%;max-width:370px;margin:0 0 8px;display:block}
+#notifPanel .act{background:var(--ink);color:white;gap:12px;border-radius:12px;font-weight:650;font-size:14px;min-height:46px;padding:8px 22px;margin-top:9px}
+
+#notifPanel .leg .detail-text{overflow-wrap:anywhere}
+#notifPanel .leg .chev{height:7px;width:7px;flex:none;margin-right:5px;border:solid #8292ab;border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
+#notifPanel .kind:before{content:"";background:currentColor;width:23px;height:23px;mask:var(--glyph) center/contain no-repeat;-webkit-mask:var(--glyph) center/contain no-repeat}
+#notifPanel .note{border:0;border-radius:0;background:none;white-space:normal}
+#notifPanel .date{background:none;border:0}
+#notifPanel .note:active{background:#edf2fa}
+#notifPanel .ni-actions{display:flex;gap:7px;flex-wrap:wrap;padding:0 var(--pad) 9px calc(var(--pad) + 54px)}
+#notifPanel .ni-actions button{background:var(--sun);border-radius:8px;padding:7px 11px;font-weight:600}
+#notifPanel .notice{padding:10px var(--pad);color:#98331e;background:#fff3ed;font-size:13px}
+#notifPanel .notice button{font-weight:650;color:#285eaa;margin-left:6px}
+#notifPanel .loading{padding:22px var(--pad);display:grid;gap:32px}
+#notifPanel .loading div{height:44px;background:linear-gradient(#edf1f7 0 0) 0 0 / 44px 44px,linear-gradient(#e8edf6 0 0) 59px 3px / 62% 15px,linear-gradient(#f0f4f8 0 0) 59px 28px / 40% 12px;background-repeat:no-repeat;border-radius:12px}
+#notifPanel .kind.box{--glyph:url("data:image/svg+xml,%3Csvg xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22 viewBox%3D%220 0 24 24%22 fill%3D%22none%22 stroke%3D%22black%22 stroke-width%3D%221.8%22 stroke-linecap%3D%22round%22 stroke-linejoin%3D%22round%22%3E%3Cpath d%3D%22m12 2 9 5v10l-9 5-9-5V7l9-5ZM3.4 7.3 12 12l8.6-4.7M12 12v9.7M7.5 4.5l9 5V13%22%2F%3E%3C%2Fsvg%3E")}
+#notifPanel .kind.chat{--glyph:url("data:image/svg+xml,%3Csvg xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22 viewBox%3D%220 0 24 24%22 fill%3D%22none%22 stroke%3D%22black%22 stroke-width%3D%221.8%22 stroke-linecap%3D%22round%22 stroke-linejoin%3D%22round%22%3E%3Cpath d%3D%22M21 11.3c0 4.6-4.1 8.3-9 8.3-1.3 0-2.6-.2-3.8-.6L3 21l1.3-5.5A8 8 0 0 1 3 11.3C3 6.7 7 3 12 3s9 3.7 9 8.3Z%22%2F%3E%3Cpath d%3D%22M8 9.5h8M8 13.5h5%22%2F%3E%3C%2Fsvg%3E")}
+#notifPanel .kind.truck{--glyph:url("data:image/svg+xml,%3Csvg xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22 viewBox%3D%220 0 24 24%22 fill%3D%22none%22 stroke%3D%22black%22 stroke-width%3D%221.8%22 stroke-linecap%3D%22round%22 stroke-linejoin%3D%22round%22%3E%3Cpath d%3D%22M3 17H2V5h12v12H8m6-9h4l4 5v4h-1.7M14 17h2.3M18 9v4h3%22%2F%3E%3Ccircle cx%3D%226%22 cy%3D%2217%22 r%3D%222.15%22%2F%3E%3Ccircle cx%3D%2218.3%22 cy%3D%2217%22 r%3D%222.15%22%2F%3E%3C%2Fsvg%3E")}
+#notifPanel .kind.confirm{--glyph:url("data:image/svg+xml,%3Csvg xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22 viewBox%3D%220 0 24 24%22 fill%3D%22none%22 stroke%3D%22black%22 stroke-width%3D%221.8%22 stroke-linecap%3D%22round%22 stroke-linejoin%3D%22round%22%3E%3Crect x%3D%225%22 y%3D%224%22 width%3D%2214%22 height%3D%2218%22 rx%3D%222%22%2F%3E%3Crect x%3D%229%22 y%3D%222%22 width%3D%226%22 height%3D%224%22 rx%3D%221%22 fill%3D%22none%22%2F%3E%3Cpath d%3D%22m9 13 2 2 4-4%22%2F%3E%3C%2Fsvg%3E")}
+#notifPanel .kind.file{--glyph:url("data:image/svg+xml,%3Csvg xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22 viewBox%3D%220 0 24 24%22 fill%3D%22none%22 stroke%3D%22black%22 stroke-width%3D%221.8%22 stroke-linecap%3D%22round%22 stroke-linejoin%3D%22round%22%3E%3Cpath d%3D%22M6 2h8l5 5v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 1-2ZM14 2v6h5M9 12h6M9 16h4%22%2F%3E%3C%2Fsvg%3E")}
+#notifPanel .kind.rejected{--glyph:url("data:image/svg+xml,%3Csvg xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22 viewBox%3D%220 0 24 24%22 fill%3D%22none%22 stroke%3D%22black%22 stroke-width%3D%221.8%22 stroke-linecap%3D%22round%22 stroke-linejoin%3D%22round%22%3E%3Ccircle cx%3D%2212%22 cy%3D%2212%22 r%3D%229%22%2F%3E%3Cpath d%3D%22m9 9 6 6m-6 0 6-6%22%2F%3E%3C%2Fsvg%3E")}
+#notifPanel .kind.done{--glyph:url("data:image/svg+xml,%3Csvg xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22 viewBox%3D%220 0 24 24%22 fill%3D%22none%22 stroke%3D%22black%22 stroke-width%3D%221.8%22 stroke-linecap%3D%22round%22 stroke-linejoin%3D%22round%22%3E%3Ccircle cx%3D%2212%22 cy%3D%2212%22 r%3D%229%22%2F%3E%3Cpath d%3D%22m8 12 3 3 5-6%22%2F%3E%3C%2Fsvg%3E")}
+@media(hover:hover){
+  #notifPanel :is(.note,.nbutton,.foot):not(:disabled):hover{background:#f2f6fc}
+  #notifPanel :is(.mark,.tabset button):not(:disabled):hover{color:#0a428c}
+  #notifPanel .act:hover{background:#2a3052}
+}
+@media(prefers-reduced-motion:no-preference){
+  #notifPanel.open{animation:nc-in .16s ease-out}
+  @keyframes nc-in{from{transform:translateY(10px);opacity:.65}}
+}
+@media(max-width:768px){
+  html:has(#notifPanel.open){overflow:hidden}
+  #notifShade{background:#13182d61;backdrop-filter:blur(1.2px)}
+  #notifPanel{--pad:clamp(14px,4.5vw,22px);inset:auto 0 0;width:100%;height:728px;max-height:calc(100vh - 74px);max-height:calc(100dvh - 74px);padding-bottom:env(safe-area-inset-bottom,0);border-radius:25px 25px 0 0}
+  #notifPanel:before{display:none}
+  #notifPanel .grab{display:block;width:40px;height:4px;flex:none;border-radius:10px;background:#d6dee9;margin:9px auto 0}
+  #notifPanel .nhead{padding-top:11px;gap:10px}
+  #notifPanel .logomark{width:32px;height:32px;border-radius:10px}
+  #notifPanel .logomark .i{width:20px;height:20px}
+  #notifPanel h2{font-size:19px}
+  #notifPanel .note{min-height:clamp(76px,calc((100dvh - 310px)/6),82px);grid-template-columns:42px minmax(0,1fr);gap:12px}
+  #notifPanel .note .kind{width:42px;height:42px;border-radius:14px}
+  #notifPanel .tabset{gap:18px}
+  #notifPanel .nhead h2{font-size:19px}
+  #notifPanel .what strong{font-size:14px}
+  #notifPanel .what time{font-size:11.5px}
+  #notifPanel .leg{font-size:13px}
+  #notifPanel .mark{font-size:12.5px}
+  #notifPanel .foot{min-height:56px}
+  #notifPanel .note+.note:before{left:calc(var(--pad) + 54px)}
+}
+#notifPanel[lang=ka] .what strong{font-size:13.5px;letter-spacing:-.15px}
+#notifPanel[lang=ka] .leg,#notifPanel[lang=ka] .chatLink{font-size:12.5px}
+#notifPanel[lang=ka] .tabset{gap:14px}
+#notifPanel[lang=ka] .tabset button{font-size:13px}
+#notifPanel[lang=ka] .mark{font-size:12px}
+#notifPanel[lang=ka] h2{letter-spacing:-.35px}
+@media(max-width:375px){
+  #notifPanel .tabset{gap:12px}
+  #notifPanel .mark{gap:3px;font-size:11.5px}
+  #notifPanel .note{gap:10px;grid-template-columns:37px minmax(0,1fr)}
+  #notifPanel .note .kind:before{width:21px;height:21px}
+  #notifPanel .note .kind{width:37px;height:37px;border-radius:12px}
+  #notifPanel .what strong{font-size:13.5px}
+  #notifPanel .leg{font-size:12px}
+  #notifPanel .leg b{font-size:12px}
+  #notifPanel .nhead{gap:7px}
+  #notifPanel .nhead h2{font-size:17px}
+  #notifPanel .leg em{padding:0 1px}
+  #notifPanel .nhead .logomark{width:29px;height:29px}
+  #notifPanel .nhead .gear{margin-left:auto}
+  #notifPanel .note+.note:before{left:calc(var(--pad) + 47px)}
+}
+@media(max-width:350px){
+  #notifPanel .tabset button{font-size:13px}
+  #notifPanel .what time{font-size:11px}
+  #notifPanel[lang=ka] .mark span{font-size:10.75px}
+}

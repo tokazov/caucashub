@@ -6111,6 +6111,8 @@ function _notificationCurrent(snapshot){
 }
 function resetNotifications(){
   _notificationGeneration++;
+  _notificationView=notificationView();
+  notificationTouch=null;
   if(_notificationTimer!==null) clearInterval(_notificationTimer);
   _notificationTimer=null;_notificationPending=null;
   _notificationOwner=null;_notificationToken=null;_notificationUserId=null;
@@ -6140,33 +6142,96 @@ function startNotificationPolling(){
   if(_notificationTimer===null)_notificationTimer=setInterval(()=>refreshNotifications(),30000);
   refreshNotifications();
 }
-async function refreshNotifications(force=false){
+function notificationView(){
+  return {filter:'all',limit:10,total:0,ready:false,error:'',loading:false,html:null};
+}
+let _notificationView=notificationView(),notificationTouch=null;
+function notificationFilter(filter){
+  _notificationView.filter=filter==='new'?'new':'all';
+  _notificationView.limit=10;
+  const list=document.getElementById('notifList');
+  if(list)list.scrollTop=0;
+  renderNotifs();
+}
+function filteredNotifications(records){
+  return _notificationView.filter==='new'?records.filter(n=>!n.read_at):records;
+}
+async function moreNotifications(){
+  const snapshot=_ensureNotificationOwner();
+  if(!snapshot)return;
+  const view=_notificationView;
+  if(_notificationPending)await _notificationPending;
+  if(!_notificationCurrent(snapshot)||view!==_notificationView)return;
+  const list=document.getElementById('notifList');
+  const previous=list?.scrollTop||0;
+  const tab=view.filter;
+  const cached=filteredNotifications(_notifs).length;
+  if(view.limit>=cached&&_notifs.filter(n=>n.server).length<view.total){
+    await refreshNotifications(true,true);
+    if(!_notificationCurrent(snapshot)||view.error)return;
+  }
+  if(view.filter!==tab)return;
+  view.limit+=10;
+  renderNotifs();
+  if(list?.clientHeight)list.scrollTop=previous+Math.max(0,list.clientHeight-50);
+}
+function mergeNotificationPage(payload,append){
+  const old=_notifs.filter(n=>n.server);
+  const records=new Map(append?old.map(row=>[row.key,row]):[]);
+  for(const row of payload.notifications){
+    if(!row||!Number.isSafeInteger(row.id)||row.id<=0)continue;
+    records.set('server:'+row.id,{id:row.id,key:'server:'+row.id,server:true,
+      type:typeof row.type==='string'?row.type:'',
+      created_at:typeof row.created_at==='string'?row.created_at:'',
+      read_at:typeof row.read_at==='string'?row.read_at:null,
+      data:row.data&&typeof row.data==='object'&&!Array.isArray(row.data)?row.data:{},
+      target:row.target?.type==='conversation'&&Number.isSafeInteger(row.target.id)&&row.target.id>0?{type:'conversation',id:row.target.id}:null});
+  }
+  // A new head page can overlap expanded history. Only keep a contiguous tail.
+  const view=_notificationView;
+  const total=Number.isSafeInteger(payload.total)?payload.total:records.size;
+  const unread=Number.isSafeInteger(payload.unread_count)&&payload.unread_count>=0?payload.unread_count:0;
+  if(!append&&records.size<total&&total>=view.total){
+    const last=old.findIndex(n=>n.id===payload.notifications.at(-1)?.id);
+    if(last>=0){
+      const tail=old.slice(last+1);
+      const unseen=[...records.values(),...tail].filter(n=>!n.read_at).length;
+      if(unseen<=unread && (records.size+tail.length<total || unseen===unread)){
+        for(const row of tail)records.set(row.key,row);
+      }
+    }
+  }
+  const local=_notifs.filter(n=>!n.server);
+  _notifs=[...records.values(),...local].sort((a,b)=>(Date.parse(b.created_at)||0)-(Date.parse(a.created_at)||0));
+  _notificationServerUnread=unread;
+  view.total=payload.notifications.length?total:records.size;
+  view.ready=true;
+}
+async function refreshNotifications(force=false,append=false){
   const snapshot=_ensureNotificationOwner();
   if(!snapshot||(!force&&document.visibilityState==='hidden'))return;
   if(_notificationPending)return _notificationPending;
-  const revision=_notificationReadRevision;
+  if(_notificationReads.size)await _notificationReadQueue;
+  if(!_notificationCurrent(snapshot)||_notificationPending)return _notificationPending;
+  const view=_notificationView,revision=_notificationReadRevision;
+  const offset=append?_notifs.filter(n=>n.server).length:0;
+  const current=()=>_notificationCurrent(snapshot)&&revision===_notificationReadRevision;
+  view.error='';view.loading=true;
+  if(!view.ready||append)renderNotifs();
   const request=(async()=>{
     try{
-      const response=await fetch(API_BASE+'/api/notifications?limit=50&offset=0',{
-        headers:{Authorization:'Bearer '+snapshot.token}
+      const response=await fetch(API_BASE+'/api/notifications?limit=50&offset='+offset,{
+        headers:{Authorization:'Bearer '+snapshot.token},cache:'no-store'
       });
       const payload=response.ok?await response.json():null;
-      if(!_notificationCurrent(snapshot)||revision!==_notificationReadRevision||!Array.isArray(payload?.notifications))return;
-      const records=new Map();
-      for(const row of payload.notifications){
-        if(!row||!Number.isSafeInteger(row.id)||row.id<=0)continue;
-        records.set('server:'+row.id,{id:row.id,key:'server:'+row.id,server:true,
-          type:typeof row.type==='string'?row.type:'',
-          created_at:typeof row.created_at==='string'?row.created_at:'',
-          read_at:typeof row.read_at==='string'?row.read_at:null,
-          data:row.data&&typeof row.data==='object'&&!Array.isArray(row.data)?row.data:{},
-          target:row.target?.type==='conversation'&&Number.isSafeInteger(row.target.id)&&row.target.id>0?{type:'conversation',id:row.target.id}:null});
-      }
-      const local=_notifs.filter(n=>!n.server);
-      _notifs=[...records.values(),...local].sort((a,b)=>(Date.parse(b.created_at)||0)-(Date.parse(a.created_at)||0));
-      _notificationServerUnread=Number.isSafeInteger(payload.unread_count)&&payload.unread_count>=0?payload.unread_count:0;
-      renderNotifs();
-    }catch(e){}
+      if(!current())return;
+      if(!Array.isArray(payload?.notifications))throw new Error('Invalid notifications response');
+      mergeNotificationPage(payload,append);
+    }catch(e){
+      if(current())view.error=append?'more':'initial';
+    }finally{
+      if(current()){view.loading=false;renderNotifs();}
+    }
   })();
   _notificationPending=request;
   try{await request;}finally{if(_notificationPending===request)_notificationPending=null;}
@@ -6180,25 +6245,32 @@ function pushNotif(title,body,actions){
   _notifs=[..._notifs.filter(n=>n.server),...local].sort((a,b)=>(Date.parse(b.created_at)||0)-(Date.parse(a.created_at)||0));
   renderNotifs();
 }
+function notifLabel(ru,ka){return lang==='ge'?ka:ru;}
 function _notificationText(notification){
-  if(!notification.server)return{title:notification.title,body:notification.body};
-  const labels=lang==='ge'?{
-    new_response:'ახალი გამოხმაურება ტვირთზე',new_transport_request:'ახალი მოთხოვნა ტრანსპორტზე',new_message:'ახალი შეტყობინება',
-    deal_created:'გარიგება შეიქმნა',delivery_waiting:'დადასტურება გაგზავნილია',
-    delivery_confirmation_required:'დაადასტურეთ მიწოდება',deal_completed:'გარიგება დასრულებულია',
-    response_rejected:'გამოხმაურება უარყოფილია',transport_request_rejected:'ტრანსპორტის მოთხოვნა უარყოფილია'
-  }:{
-    new_response:'Новый отклик на груз',new_transport_request:'Новый запрос на транспорт',new_message:'Новое сообщение',
-    deal_created:'Сделка создана',delivery_waiting:'Подтверждение отправлено',
-    delivery_confirmation_required:'Подтвердите доставку',deal_completed:'Сделка завершена',
-    response_rejected:'Отклик отклонён',transport_request_rejected:'Запрос на транспорт отклонён'
-  };
+  if(!notification.server)return {icon:'done',title:notification.title,body:notification.body};
   const data=notification.data;
-  if(notification.type==='new_message')return{title:labels.new_message,body:lang==='ge'?'გახსენით მიმოწერა პირად კაბინეტში.':'Откройте переписку в кабинете.'};
-  const city=value=>typeof translateCity==='function'?translateCity(String(value||'')):String(value||'');
-  const route=data.from_city&&data.to_city?city(data.from_city)+' → '+city(data.to_city):'';
-  const parts=[route,data.deal_number?String(data.deal_number):'',data.actor_name?String(data.actor_name):''].filter(Boolean);
-  return{title:labels[notification.type]||(lang==='ge'?'შეტყობინება':'Уведомление'),body:parts.join(' · ')};
+  if(notification.type==='new_message')return {
+    icon:'chat',title:notifLabel('Новое сообщение','ახალი შეტყობინება'),
+    body:_notificationTarget(notification)?notifLabel('Открыть переписку','მიმოწერის გახსნა'):''
+  };
+  const labels={
+    new_response:['box','Отклик на ваш груз','გამოხმაურება თქვენს ტვირთზე'],
+    new_transport_request:['truck','Запрос на ваш транспорт','მოთხოვნა თქვენს ტრანსპორტზე'],
+    deal_created:['file','Сделка создана','გარიგება შეიქმნა'],
+    delivery_waiting:['file','Ожидаем подтверждения доставки','ველოდებით მიწოდების დადასტურებას'],
+    delivery_confirmation_required:['confirm','Подтвердите доставку','დაადასტურეთ მიწოდება'],
+    deal_completed:['done','Сделка завершена','გარიგება დასრულებულია'],
+    response_rejected:['rejected','Отклик отклонён','გამოხმაურება უარყოფილია'],
+    transport_request_rejected:['rejected','Запрос на транспорт отклонён','ტრანსპორტის მოთხოვნა უარყოფილია']
+  };
+  const [icon,ru,ka]=Object.hasOwn(labels,notification.type)?labels[notification.type]:['file','Уведомление','შეტყობინება'];
+  const city=value=>typeof translateCity==='function'?translateCity(String(value)):String(value);
+  const body=data.from_city&&data.to_city?city(data.from_city)+' → '+city(data.to_city):'';
+  const amount=Number(data.price);
+  const currency=data.currency==='USD'?'$':data.currency==='GEL'?'₾':'';
+  const price=!data.deal_number&&currency&&Number.isFinite(amount)&&amount>0
+    ?amount.toLocaleString(lang==='ge'?'ka-GE':'ru-RU',{maximumFractionDigits:2})+' '+currency:'';
+  return {icon,title:notifLabel(ru,ka),body,price,reference:data.deal_number,actor:data.actor_name};
 }
 function _notificationTarget(notification){
   if(!notification.server)return null;
@@ -6211,6 +6283,59 @@ function _notificationTarget(notification){
     ['cargo','transport'].includes(notification.data.source)&&Number.isSafeInteger(notification.data.deal_id)&&notification.data.deal_id>0)return 'deals';
   return null;
 }
+function notificationItem(row,time){
+  const text=_notificationText(row),target=_notificationTarget(row);
+  const detail=[esc(text.body),text.price?'<b>'+esc(text.price)+'</b>':'',
+    text.reference?'<small>'+esc(text.reference)+'</small>':''].filter(Boolean).join('<em>·</em>');
+  const actions=row.actions?.length?'<div class="ni-actions">'+row.actions.map(action=>
+    '<button type="button" data-action="'+esc(action.actionId||'')+'" data-notif="'+esc(row.key)+'">'+esc(action.label||action.l||'')+'</button>'
+  ).join('')+'</div>':'';
+  return '<button type="button" class="notif-item '+(row.read_at?'':'unread fresh ')+'note" data-notification-key="'+esc(row.key)+'" data-notification-type="'+esc(row.type||'local')+'"'+
+    (text.actor?' title="'+esc(text.actor)+'"':'')+'>'+
+    '<span aria-hidden="true" class="kind '+text.icon+'"></span><span class="copy">'+
+    '<span class="what"><strong>'+(row.read_at?'':'<span class="header-sr">'+notifLabel('Новое. ','ახალი. ')+'</span>')+esc(text.title)+'</strong><time>'+esc(time)+'</time></span>'+
+    '<span class="leg"><span class="'+(text.icon==='chat'?'chatLink':'detail-text')+'">'+detail+'</span>'+
+    (target?'<span aria-hidden="true" class="chev"></span>':'')+'</span></span></button>'+actions;
+}
+function notificationPlaceholder(error,fresh,older){
+  const tr=notifLabel;
+  const title=error?tr('Не удалось загрузить уведомления','შეტყობინებები ვერ ჩაიტვირთა'):
+    older?tr('Новые уведомления есть в истории','წაუკითხავი შეტყობინებები ისტორიაშია'):
+    fresh?tr('Всё прочитано','ყველა წაკითხულია'):tr('Уведомлений пока нет','შეტყობინებები ჯერ არ გაქვთ');
+  const desc=error?tr('Проверьте соединение и попробуйте ещё раз.','შეამოწმეთ კავშირი და სცადეთ ხელახლა.'):
+    older?tr('Нажмите «Показать ещё», чтобы загрузить их.','მათ სანახავად დააჭირეთ „მეტის ნახვა“.'):
+    fresh?tr('История доступна во вкладке «Все».','ისტორია იხილეთ ჩანართში „ყველა“.'):
+    tr('Здесь появятся отклики на грузы, запросы на транспорт и новости по сделкам.','აქ გამოჩნდება გამოხმაურებები ტვირთებზე, მოთხოვნები ტრანსპორტზე და გარიგებების სიახლეები.');
+  const action=error?'<button type="button" class="act" data-a="retry">'+tr('Повторить','ხელახლა ცდა')+'</button>':
+    fresh&&!older?'<button type="button" class="act" data-a="history">'+tr('Все уведомления','ყველა შეტყობინება')+'</button>':'';
+  return '<div class="blank" role="status">'+(error?'<span class="kind rejected" aria-hidden="true"></span>':
+    '<img class="vista" alt="" src="/notification-empty.svg">')+'<h3>'+title+'</h3><p>'+desc+'</p>'+action+'</div>';
+}
+function notificationControls(unread,more){
+  const panel=document.getElementById('notifPanel');
+  const heading=document.getElementById('notifHeading');
+  if(!heading||!panel)return;
+  const view=_notificationView,tr=notifLabel;
+  const control=key=>panel.querySelector('[data-a="'+key+'"]');
+  panel.lang=lang==='ge'?'ka':'ru';
+  heading.textContent=tr('Уведомления','შეტყობინებები');
+  for(const [key,label] of [['close',tr('Закрыть','დახურვა')],['settings',tr('Настройки уведомлений','შეტყობინებების პარამეტრები')]]){
+    control(key).title=label;control(key).setAttribute('aria-label',label);
+  }
+  for(const key of ['new','all'])control(key).setAttribute('aria-pressed',String(key===view.filter));
+  control('new').firstElementChild.textContent=tr('Новые','ახალი');
+  control('all').textContent=tr('Все','ყველა');
+  const count=panel.querySelector('.count');
+  count.hidden=!unread;count.textContent=unread>99?'99+':String(unread);
+  const read=control('read');
+  read.hidden=!_notifs.length&&!unread;
+  read.disabled=!unread;
+  read.querySelector('span').textContent=unread?tr('Прочитать все','ყველას წაკითხვა'):tr('Всё прочитано','ყველა წაკითხულია');
+  const next=control('more');
+  next.hidden=!more;
+  next.disabled=view.loading;
+  next.querySelector('span').textContent=view.loading?tr('Загрузка…','იტვირთება…'):tr('Показать ещё','მეტის ნახვა');
+}
 function renderNotifs(){
   const list=document.getElementById('notifList');
   const current=_notificationOwner&&_notificationCurrent(_notificationSnapshot());
@@ -6219,18 +6344,41 @@ function renderNotifs(){
   const badge=document.getElementById('notifBadge');
   if(badge){badge.textContent=unread>9?'9+':(unread?String(unread):'');badge.classList.toggle('has',unread>0);}
   if(!list)return;
-  if(!records.length){list.innerHTML='<div class="notif-empty">'+esc((TRANSLATIONS[lang]||TRANSLATIONS.ru).no_notifs||(lang==='ge'?'შეტყობინება არ არის':'Уведомлений нет'))+'</div>';return;}
-  list.innerHTML=records.slice(0,10).map(n=>{
-    const text=_notificationText(n);
-    const date=new Date(n.created_at);
-    const time=Number.isFinite(date.getTime())?date.toLocaleString(lang==='ge'?'ka-GE':'ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
-    return '<div class="notif-item'+(!n.read_at?' unread':'')+'" data-notification-key="'+esc(n.key)+'" data-notification-type="'+esc(n.type||'local')+'">'
-      +'<div style="font-weight:600;font-size:13px">'+esc(text.title)+'</div>'
-      +'<div style="font-size:12px;color:#888;margin-top:2px">'+esc(text.body)+'</div>'
-      +'<div style="font-size:11px;color:#bbb;margin-top:4px">'+esc(time)+'</div>'
-      +(n.actions?.length?'<div class="ni-actions" style="display:flex;gap:6px;margin-top:6px">'+n.actions.map(a=>'<button data-action="'+esc(a.actionId||'')+'" data-notif="'+esc(n.key)+'" style="background:#f7b731;color:#1a1a2e;border:none;padding:4px 10px;border-radius:6px;font-size:11px;cursor:pointer">'+esc(a.label||a.l||'')+'</button>').join('')+'</div>':'')
-      +'</div>';
-  }).join('');
+  const view=_notificationView,filtered=filteredNotifications(records),fresh=view.filter==='new';
+  const older=records.filter(n=>n.server).length<view.total&&(!fresh||filtered.length<unread);
+  notificationControls(unread,!!current&&(older||filtered.length>view.limit));
+  if(!current){list.innerHTML='';view.html=null;return;}
+  let html='';
+  if(!filtered.length){
+    if(!view.ready&&view.loading)html='<div class="loading" role="status" aria-label="'+notifLabel('Загрузка','იტვირთება')+'">'+'<div></div>'.repeat(6)+'</div>';
+    else html=notificationPlaceholder(view.error,fresh,older);
+  }else{
+    if(view.error)html='<div class="notice" role="status">'+notifLabel('Не удалось обновить список','სია ვერ განახლდა')+
+      '<button type="button" data-a="retry">'+notifLabel('Повторить','ხელახლა ცდა')+'</button></div>';
+    const tr=notifLabel;
+    const today=new Date(),yesterday=new Date();
+    yesterday.setDate(today.getDate()-1);
+    const clock=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit'});
+    const shortDate=new Intl.DateTimeFormat('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric'});
+    let group='';
+    for(const row of filtered.slice(0,view.limit)){
+      const date=new Date(row.created_at),day=date.toDateString();
+      const title=day===today.toDateString()?tr('Сегодня','დღეს'):day===yesterday.toDateString()?tr('Вчера','გუშინ'):
+        Number.isFinite(+date)?shortDate.format(date):tr('Ранее','ადრე');
+      if(group!==title){group=title;html+='<h3 class="date">'+title+'</h3>';}
+      html+=notificationItem(row,Number.isFinite(+date)?clock.format(date):'');
+    }
+  }
+  // Do not disturb focus or scrolling when the background poll has not changed the rows.
+  if(view.html===html)return;
+  const focus=document.activeElement?.dataset?.notificationKey;
+  const top=list.scrollTop;
+  list.innerHTML=html;view.html=html;
+  list.scrollTop=top||0;
+  if(focus){
+    const same=[...list.querySelectorAll('[data-notification-key]')].find(el=>el.dataset.notificationKey===focus);
+    (same||list).focus({preventScroll:true});
+  }
 }
 function _updateBadge(){renderNotifs();}
 function _notificationRead(key,all=false){
@@ -6244,7 +6392,7 @@ function _notificationRead(key,all=false){
   if(_notificationReads.has(pendingKey))return _notificationReads.get(pendingKey);
   const task=_notificationReadQueue.then(async()=>{
     if(!_notificationCurrent(snapshot))return false;
-    _notificationReadRevision++;_notificationPending=null;
+    _notificationReadRevision++;_notificationPending=null;_notificationView.loading=false;
     try{
       const endpoint=all?'/api/notifications/read-all':'/api/notifications/'+record.id+'/read';
       const response=await fetch(API_BASE+endpoint,{method:'POST',headers:{Authorization:'Bearer '+snapshot.token}});
@@ -6283,7 +6431,7 @@ async function openNotification(key){
   const target=_notificationTarget(record);
   await markRead(key);
   if(!_notificationCurrent(snapshot)||!target)return;
-  const panel=document.getElementById('notifPanel');if(panel)panel.classList.remove('open');
+  closeNotifications();
   if(target.type==='conversation'){
     if(_notificationCurrent(snapshot)&&typeof window!=='undefined'&&typeof window.openPlatformConversation==='function')window.openPlatformConversation(target.id);
     return;
@@ -6294,12 +6442,34 @@ async function openNotification(key){
     switchCabTab(target,button||null);
   }
 }
+function positionNotifications(){
+  const panel=document.getElementById('notifPanel'),bell=document.getElementById('notifBtn');
+  if(!panel?.classList.contains('open')||!bell?.getBoundingClientRect)return;
+  const box=bell.getBoundingClientRect(),width=document.documentElement.clientWidth;
+  const top=Math.round(bell.closest('.header').getBoundingClientRect().bottom)+'px';
+  const distance=width-box.left-box.width/2;
+  const right=Math.max(16,distance-76);
+  panel.style.setProperty('--nc-top',top);
+  panel.style.setProperty('--nc-right',right+'px');
+  panel.style.setProperty('--nc-tip',Math.max(16,distance-right-8)+'px');
+  document.getElementById('notifShade')?.style.setProperty('--nc-top',top);
+}
+function closeNotifications(restore=false){
+  document.getElementById('notifPanel')?.classList.remove('open');
+  const bell=document.getElementById('notifBtn');
+  bell?.setAttribute?.('aria-expanded','false');
+  if(restore)bell?.focus?.({preventScroll:true});
+}
 function toggleNotifs(){
   const panel=document.getElementById('notifPanel');
   if(!panel)return;
-  if(!_ensureNotificationOwner()){panel.classList.remove('open');return;}
-  panel.style.display='';panel.classList.toggle('open');
-  if(panel.classList.contains('open'))refreshNotifications(true);
+  if(!_ensureNotificationOwner()||panel.classList.contains('open')){closeNotifications();return;}
+  panel.style.display='';panel.classList.add('open');
+  document.getElementById('notifBtn')?.setAttribute?.('aria-expanded','true');
+  positionNotifications();
+  notificationFilter('all');
+  refreshNotifications(true);
+  panel.querySelector?.('[data-a="all"]')?.focus({preventScroll:true});
 }
 function toggleNotifPanel(){toggleNotifs();}
 document.addEventListener('click',function(event){
@@ -6308,8 +6478,51 @@ document.addEventListener('click',function(event){
   const item=event.target.closest('[data-notification-key]');
   if(item){openNotification(item.dataset.notificationKey);return;}
   const panel=document.getElementById('notifPanel'),button=document.getElementById('notifBtn');
-  if(panel&&button&&!panel.contains(event.target)&&!button.contains(event.target))panel.classList.remove('open');
+  if(!panel?.classList.contains('open'))return;
+  if(!panel.contains(event.target)){
+    if(!button?.contains(event.target))closeNotifications(event.target.id==='notifShade');
+    return;
+  }
+  const control=event.target.closest('button[data-a]');
+  if(!control)return;
+  switch(control.dataset.a){
+    case 'close': closeNotifications(true);break;
+    case 'new': case 'all': notificationFilter(control.dataset.a);break;
+    case 'history':
+      notificationFilter('all');
+      panel.querySelector('[data-a="all"]').focus({preventScroll:true});break;
+    case 'retry':
+      if(_notificationView.error==='more')moreNotifications();
+      else refreshNotifications(true);
+      break;
+    case 'more': moreNotifications();break;
+    case 'settings':
+      if(!_ensureNotificationOwner())return;
+      closeNotifications(true);openSettings();globalThis.accountSettings?.show('notifications',true);break;
+  }
 });
+window.addEventListener?.('resize',positionNotifications);
+document.addEventListener('keydown',event=>{
+  const panel=document.getElementById('notifPanel');
+  if(!panel?.classList.contains('open'))return;
+  if(event.key==='Escape'){closeNotifications(true);return;}
+  if(event.key!=='Tab')return;
+  const buttons=[...panel.querySelectorAll('button:enabled:not([hidden]),[tabindex="0"]')];
+  const first=buttons[0],last=buttons.at(-1);
+  if(!panel.contains(event.target)||event.target===(event.shiftKey?first:last)){
+    event.preventDefault();(event.shiftKey?last:first)?.focus();
+  }
+});
+// A swipe on the title dismisses the sheet. Swipes on rows only scroll.
+
+document.addEventListener('touchstart',event=>{
+  notificationTouch=event.touches.length===1&&event.target.closest?.('#notifPanel .grab,#notifPanel .nhead')&&
+    !event.target.closest('button')&&window.matchMedia('(max-width:768px)').matches?event.touches[0]:null;
+},{passive:true});
+document.addEventListener('touchend',event=>{
+  const from=notificationTouch,to=event.changedTouches[0];notificationTouch=null;
+  if(from&&to&&to.clientY-from.clientY>62&&Math.abs(to.clientX-from.clientX)<55)closeNotifications(true);
+},{passive:true});
 document.addEventListener('visibilitychange',function(){
   if(document.visibilityState==='hidden'){
     if(_notificationTimer!==null)clearInterval(_notificationTimer);_notificationTimer=null;

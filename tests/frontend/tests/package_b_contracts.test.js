@@ -323,11 +323,12 @@ describe('NOTIF-DEDUP: notification function consolidation', () => {
     assert.ok(!mainJs.includes('function _renderNotifs('), '_renderNotifs must be removed (NOTIF-DEDUP)');
   });
 
-  test('renderNotifs uses esc() for title and body (XSS-3)', () => {
-    // Find renderNotifs body and check for esc()
-    const idx = mainJs.indexOf('function renderNotifs(');
-    const snippet = mainJs.slice(idx, idx + 1200);
-    assert.ok(snippet.includes('esc(n.title)') || snippet.includes('esc('), 'renderNotifs must use esc() for title');
+  test('notification renderer escapes both title and body (XSS-3)', () => {
+    const render = mainJs.slice(mainJs.indexOf('function renderNotifs('), mainJs.indexOf('function _updateBadge('));
+    assert.match(render, /notificationItem\(row,/);
+    const item = mainJs.slice(mainJs.indexOf('function notificationItem('), mainJs.indexOf('function notificationPlaceholder('));
+    assert.ok(item.includes('esc(text.title)'), 'escape notification title');
+    assert.ok(item.includes('esc(text.body)'), 'escape notification body');
   });
 
   test('no duplicate pushNotif definitions', () => {
