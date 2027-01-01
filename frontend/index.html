@@ -206,6 +206,7 @@ window.loadYmapsLazy = function(cb, onError) {
 <link rel="stylesheet" href="profile-menu.css?v=20261231-profile">
 <link rel="stylesheet" href="account-settings.css?v=20270101-account">
 <link rel="stylesheet" href="account-analytics.css?v=20270102-analytics">
+<link rel="stylesheet" href="notification-center.css?v=20270102-notifications">
 </head>
 <body data-document="application">
 
@@ -1725,15 +1726,26 @@ window.loadYmapsLazy = function(cb, onError) {
 <!-- Mari dispatcher -->
 <div id="aiChat" role="dialog" hidden></div>
 
-<!-- NOTIF PANEL -->
-<div class="notif-panel" id="notifPanel">
-  <div class="notif-header">
-    <span class="notif-title"><span data-i18n="None"><span data-i18n="cab_notifications">🔔 Уведомления</span></span></span>
-    <button class="notif-mark" data-i18n="header_read" onclick="clearNotifs()">Прочитать все</button>
+<!-- Authenticated notifications. Only the scrolling list changes on refresh. -->
+<section class="notif-panel" id="notifPanel" role="dialog" aria-labelledby="notifHeading">
+  <div class="grab" aria-hidden="true"></div>
+  <div class="nhead">
+    <span class="logomark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 6.5-2.6 6.6-2.6 9 0 .7.5 1 1.2 1h14.8c.7 0 1.2-.3 1.2-1 0-2.4-2.6-2.5-2.6-9ZM10 21a2.5 2.5 0 0 0 4 0"/></svg></span>
+    <h2 id="notifHeading">Уведомления</h2>
+    <button type="button" class="nbutton gear" data-a="settings" aria-label="Настройки уведомлений"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 2-.6 2.4-1.9.9-2.4-.8L3 8.1 4.8 10l-.1 2 .1 2L3 15.9l2.1 3.6 2.4-.8 1.9.9L10 22h4l.6-2.4 1.9-.9 2.4.8 2.1-3.6-1.8-1.9.1-2-.1-2L21 8.1l-2.1-3.6-2.4.8-1.9-.9L14 2Z"/><circle cx="12" cy="12" r="3.3"/></svg></button>
+    <button type="button" class="nbutton" data-a="close" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg></button>
   </div>
-  <div id="notifList"><div class="notif-empty">Нет уведомлений</div></div>
-</div>
-
+  <div class="tray-head">
+    <div class="tabset">
+      <button type="button" aria-controls="notifList" data-a="all" aria-pressed="true">Все</button>
+      <button type="button" aria-controls="notifList" data-a="new" aria-pressed="false"><span>Новые</span><span class="count" hidden></span></button>
+    </div>
+    <button type="button" class="notif-mark mark" data-a="read" onclick="clearNotifs()"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 12 4.5 4.5L16 7M11 15l1.5 1.5L22 7"/></svg><span>Прочитать все</span></button>
+  </div>
+  <div class="feed" id="notifList" tabindex="0"></div>
+  <button type="button" class="foot" data-a="more" aria-controls="notifList" hidden><span>Показать ещё</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+</section>
+<div id="notifShade" aria-hidden="true"></div>
 <!-- NOTIF-DEDUP: duplicate notifPanel removed — using .notif-panel above (toggled by toggleNotifs/classList) -->
 
 
@@ -1875,7 +1887,7 @@ window.loadYmapsLazy = function(cb, onError) {
 <script src="route-distance.js?v=20261030-road-distance"></script>
 <script src="location-presentation.js?v=20261030-address-language"></script>
 <script src="public-profile.js?v=20270101-reputation"></script>
-<script src="main.js?v=20270102-analytics"></script>
+<script src="main.js?v=20270102-notifications"></script>
 <script src="account-settings.js?v=20270101-account"></script>
 <script src="account-metrics.js?v=20270102-analytics"></script>
 <script src="account-analytics.js?v=20270102-analytics"></script>

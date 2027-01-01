@@ -244,3 +244,108 @@ for(const path of ['main.js','frontend/main.js']){
   assert.equal(context.rendered,1);assert.equal(context.refreshed,1);assert.equal(context._deals[0].status,'completed');
  });
 }
+
+// Exercise the published notification center with the same isolated API as the
+// legacy bell tests. No DOM, account, or storage is shared across scenarios.
+const displayedKeys=h=>Array.from(h.elements.notifList.innerHTML.matchAll(/data-notification-key="([^"]+)"/g),m=>m[1]);
+const readAt='2026-10-27T13:00:00Z';
+async function olderUnread(){
+ const h=inbox('frontend/main.js');
+ const first=Array.from({length:50},(_,i)=>({...row(52-i),read_at:readAt}));
+ h.context.respond=async()=>reply({notifications:first,total:52,unread_count:1,limit:50,offset:0});
+ await h.context.refreshNotifications();
+ return h;
+}
+test('notification center: expands cached history in tens, then filters unread without a write',async()=>{
+ const h=inbox('frontend/main.js');
+ const rows=Array.from({length:25},(_,i)=>({...row(25-i),read_at:i===14?null:readAt}));
+ await h.load(rows);
+ assert.equal(displayedKeys(h).length,10);
+ await h.context.moreNotifications();
+ assert.equal(displayedKeys(h).length,20);
+ assert.equal(new Set(displayedKeys(h)).size,20);
+ assert.equal(h.calls.fetch.length,1);
+ h.context.notificationFilter('new');
+ assert.deepEqual(displayedKeys(h),['server:11']);
+ assert.match(h.elements.notifList.innerHTML,/\bfresh\b/);
+ h.context.notificationFilter('all');
+ assert.ok(displayedKeys(h).length>=10);
+ assert.equal(h.elements.notifBadge.textContent,'1');
+ assert.ok(h.calls.fetch.every(x=>!x.options.method));
+});
+test('notification center: older unread is reachable, ignores local offsets and survives a poll',async()=>{
+ const h=await olderUnread(),firstPage=h.context.respond;
+ h.context.pushNotif('Local only','Acknowledgement',[]);
+ assert.equal(h.elements.notifBadge.textContent,'2');
+ h.context.respond=async url=>new URL(url).searchParams.get('offset')==='50'
+  ?reply({notifications:[{...row(2),read_at:readAt},row(1)],total:52,unread_count:1,limit:50,offset:50})
+  :firstPage();
+ h.context.notificationFilter('new');
+ await h.context.moreNotifications();
+ assert.ok(h.calls.fetch.some(({url})=>new URL(url).searchParams.get('offset')==='50'));
+ assert.equal(displayedKeys(h).length,2);
+ assert.ok(displayedKeys(h).includes('server:1'));
+ assert.ok(displayedKeys(h).some(k=>k.startsWith('local:')));
+ await h.context.refreshNotifications();
+ assert.equal(displayedKeys(h).length,2);
+ assert.equal(displayedKeys(h).filter(k=>k==='server:1').length,1);
+ assert.equal(h.elements.notifBadge.textContent,'2');
+ assert.equal(new Set(h.context._notifs.map(r=>r.key)).size,h.context._notifs.length);
+});
+test('notification center: a delayed history page cannot reappear after account change',async()=>{
+ const h=await olderUnread(),held=deferred();
+ h.context.respond=()=>held.promise;
+ h.context.notificationFilter('new');
+ assert.doesNotMatch(h.elements.notifList.innerHTML,/Всё прочитано/);
+ const page=h.context.moreNotifications();
+ await drain();
+ assert.match(h.calls.fetch.at(-1).url,/offset=50\b/);
+ h.context.user={userId:8};h.context.currentUserId=8;h.context.token='second-token';
+ await h.load([row(99)]);
+ held.resolve(reply({notifications:[row(2),row(1)],total:52,unread_count:2,limit:50,offset:50}));
+ await page;await drain();
+ assert.deepEqual(displayedKeys(h),['server:99']);
+ assert.equal(h.context._notifs.length,1);
+ assert.equal(h.elements.notifBadge.textContent,'1');
+});
+test('notification center: failed read-all keeps unread rows and badge until confirmed',async()=>{
+ const h=inbox('frontend/main.js');
+ await h.load([row(3),row(2),{...row(1),read_at:readAt}]);
+ h.context.notificationFilter('new');
+ const original=displayedKeys(h);
+ assert.equal(original.length,2);
+ h.context.respond=async()=>reply({detail:'Unavailable'},false);
+ await h.context.clearNotifs();
+ assert.deepEqual(displayedKeys(h),original);
+ assert.equal(h.elements.notifBadge.textContent,'2');
+ h.context.respond=async()=>reply({ok:true,read_at:readAt,unread_count:0});
+ await h.context.clearNotifs();
+ assert.deepEqual(displayedKeys(h),[]);
+ assert.equal(h.elements.notifBadge.textContent,'');
+ h.context.notificationFilter('all');
+ assert.equal(displayedKeys(h).length,3);
+});
+test('notification center: a chat never reveals unexpected fields and only opens a matching conversation',async()=>{
+ const h=inbox('frontend/main.js'),opened=[];
+ h.context.window.openPlatformConversation=id=>opened.push(id);
+ const chat={...row(4,'new_message',{conversation_id:41,actor_name:'PRIVATE_ACTOR',message:'PRIVATE_BODY',
+  phone:'PRIVATE_PHONE',from_city:'PRIVATE_FROM',to_city:'PRIVATE_TO',deal_number:'PRIVATE_NUMBER'}),
+  read_at:readAt,target:{type:'conversation',id:41}};
+ await h.load([chat,{...chat,id:5,target:{type:'conversation',id:42}}]);
+ assert.match(h.elements.notifList.innerHTML,/Новое сообщение/);
+ assert.doesNotMatch(h.elements.notifList.innerHTML,/PRIVATE_/);
+ await h.context.openNotification('server:5');
+ assert.deepEqual(opened,[]);
+ await h.context.openNotification('server:4');
+ assert.deepEqual(opened,[41]);
+});
+test('notification center: an initial API failure offers retry, not a misleading empty inbox',async()=>{
+ const h=inbox('frontend/main.js');
+ h.context.respond=async()=>reply({detail:'Unavailable'},false);
+ await h.context.refreshNotifications(true);
+ assert.match(h.elements.notifList.innerHTML,/data-a="retry"/);
+ assert.doesNotMatch(h.elements.notifList.innerHTML,/Уведомлений пока нет/);
+ await h.load([]);
+ assert.match(h.elements.notifList.innerHTML,/Уведомлений пока нет/);
+ assert.doesNotMatch(h.elements.notifList.innerHTML,/data-a="retry"/);
+});
