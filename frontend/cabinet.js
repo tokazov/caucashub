@@ -224,6 +224,7 @@ function truckIcon(type){
     frame=0;
     if(!signed())return;
     counts();
+    if(active==='loads'&&window.CaucasMyLoads){window.CaucasMyLoads.render(el('myLoadsList'),loadState);return;}
     if(window.CaucasResponses?.render(el('cabTab-'+active),active,entries(),loadState,transportState))return;
     if(active!=='overview'&&active!=='inbox')return;
     const target=el('cabTab-'+active);
@@ -346,10 +347,12 @@ function truckIcon(type){
     sheet.close();detail=null;
     if(active!==tab)filter='all';
     active=tab;
+    if(tab!=='loads')window.CaucasMyLoads?.reset();
     window.CaucasResponses?.select(tab);
     top();update();
   }
   function reset(){
+    window.CaucasMyLoads?.reset();
     window.CaucasResponses?.reset();
     sheet.close();sheet.replaceChildren();detail=null;
     cancelAnimationFrame(frame);frame=0;pendingActions.clear();

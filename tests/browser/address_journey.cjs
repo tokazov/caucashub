@@ -5,6 +5,7 @@
  */
 const siteHeader = require('./header_steps.cjs');
 const openCabinetTab = require('./cabinet_steps.cjs');
+const {backToLoads, editLoad} = openCabinetTab;
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -117,13 +118,13 @@ async function ownCargo(page,id){const r=await api(page,'GET','/api/loads/my/loa
 async function editCargo(page,configuration,id,label){
  await page.locator((configuration.mobile?'.bitem':'.nav-tab')+'[onclick*="showSection(\'orders\'"]').first().click();
  await openCabinetTab(page,'loads');
- await page.locator('button[onclick="editMyLoad('+id+')"]').first().click();await page.locator('#postOverlay').waitFor({state:'visible'});
+ await editLoad(page,id);
  await page.waitForFunction(value=>document.getElementById('pDesc').value===value,label);
  await openPicker(page,'pFrom');
  const center=JSON.parse(await page.locator('#locationPickerMap').getAttribute('data-test-map-center'));
  await page.locator('#locationPickerLabel').fill(label+' edited');
  const saved=await choosePin(page,configuration,label+' edited');
- const result=await clickRequest(page,'#postOverlay .btn-primary','/api/loads/'+id,'PUT',200);await page.locator('#postOverlay').waitFor({state:'hidden'});return{center,saved,result};
+ const result=await clickRequest(page,'#postOverlay .btn-primary','/api/loads/'+id,'PUT',200);await page.locator('#postOverlay').waitFor({state:'hidden'});await backToLoads(page);return{center,saved,result};
 }
 
 
@@ -246,10 +247,10 @@ async function reverseAddressLabelJourney(configuration,storageState){
    const stored=await ownCargo(page,created.id);assert.deepEqual(stored.from_location,created.from_location);
    await page.locator((configuration.mobile?'.bitem':'.nav-tab')+'[onclick*="showSection(\'orders\'"]').first().click();
    await openCabinetTab(page,'loads');
-   await page.locator('button[onclick="editMyLoad('+created.id+')"]').first().click();await page.locator('#postOverlay').waitFor({state:'visible'});
+   await editLoad(page,created.id);
    await page.waitForFunction(expected=>document.getElementById('pFromAddr').value===expected,expectedLabel);
    assert.equal(await page.locator('#pFromAddr').inputValue(),expectedLabel,'Reloaded edit form must retain the confirmed label');
-   await page.locator('#postOverlay .close-btn').click();await page.locator('#postOverlay').waitFor({state:'hidden'});
+   await page.locator('#postOverlay .close-btn').click();await page.locator('#postOverlay').waitFor({state:'hidden'});await backToLoads(page);
    // These newly-created disposable records have no deals. Withdraw them after
    // verifying persistence so the unchanged Free5 quota remains tested normally.
    const withdrawn=await api(page,'DELETE','/api/loads/'+created.id);assert.equal(withdrawn.status,200);assert.equal(withdrawn.data.ok,true);
@@ -308,11 +309,11 @@ async function nativePoiJourney(configuration,storageState){
    const created=await saveCargo(page),response=await posting,payload=response.request().postDataJSON();assertPoint(payload.from_location,place,label);assertPoint(created.from_location,place,label);assert.equal(payload.from_location.label_mode,place.custom?'custom':'auto');assert.equal(created.from_location.label_mode,place.custom?'custom':'auto');assert.equal(payload.from_address,place.address);assert.equal(created.route_scope||created.scope,'local');assert.equal(created.from_country_iso,'GE');
    await cargoPresentation(page,configuration,label,place.address,{suffix:'native-'+suffix});
    await page.reload({waitUntil:'domcontentloaded'});await page.locator('#userAvatar').waitFor({state:'visible'});const stored=await ownCargo(page,created.id);assert.deepEqual(stored.from_location,created.from_location);
-   await page.locator((configuration.mobile?'.bitem':'.nav-tab')+'[onclick*="showSection(\'orders\'"]').first().click();await openCabinetTab(page,'loads');await page.locator('button[onclick="editMyLoad('+created.id+')"]').first().click();await page.locator('#postOverlay').waitFor({state:'visible'});await page.waitForFunction(expected=>document.getElementById('pFromAddr').value===expected,label);
+   await page.locator((configuration.mobile?'.bitem':'.nav-tab')+'[onclick*="showSection(\'orders\'"]').first().click();await openCabinetTab(page,'loads');await editLoad(page,created.id);await page.waitForFunction(expected=>document.getElementById('pFromAddr').value===expected,label);
    await openPicker(page,'pFrom');const restored=JSON.parse(await map.getAttribute('data-test-map-center'));assert.deepEqual(restored,[stored.from_location.lat,stored.from_location.lon]);assert.equal(await page.locator('#locationPickerLabel').inputValue(),label);
    const target=[41.904737,44.600335],moved=await movePickerPoint(page,configuration,target);await page.waitForFunction(address=>document.getElementById('locationPickerAddress').textContent===address,movedAddress);const editedLabel=place.custom?label:movedAddress;assert.equal(await page.locator('#locationPickerLabel').inputValue(),editedLabel,'Only an explicitly custom name may survive moving the saved POI');
    const changed=await clickRequest(page,'#locationPickerConfirm','/api/locations/resolve','POST',200);assert.equal(changed.location.label,editedLabel);assert.equal(changed.location.label_mode,place.custom?'custom':'auto');await page.locator('#locationPickerOverlay').waitFor({state:'hidden'});assert.equal(await page.locator('#pFromAddr').inputValue(),editedLabel);
-   const putting=page.waitForResponse(response=>response.url().split('?')[0]===new URL('/api/loads/'+created.id,BASE).href&&response.request().method()==='PUT');const edited=await clickRequest(page,'#postOverlay .btn-primary','/api/loads/'+created.id,'PUT',200),putResponse=await putting,putPayload=putResponse.request().postDataJSON();await page.locator('#postOverlay').waitFor({state:'hidden'});
+   const putting=page.waitForResponse(response=>response.url().split('?')[0]===new URL('/api/loads/'+created.id,BASE).href&&response.request().method()==='PUT');const edited=await clickRequest(page,'#postOverlay .btn-primary','/api/loads/'+created.id,'PUT',200),putResponse=await putting,putPayload=putResponse.request().postDataJSON();await page.locator('#postOverlay').waitFor({state:'hidden'});await backToLoads(page);
    const movedPlace={coords:moved};for(const location of[edited.from_location,putPayload.from_location]){assertPoint(location,movedPlace,editedLabel);assert.equal(location.label_mode,place.custom?'custom':'auto');assert.equal(location.address,movedAddress);}const finalStored=await ownCargo(page,created.id);assert.deepEqual(finalStored.from_location,edited.from_location);
    const withdrawn=await api(page,'DELETE','/api/loads/'+created.id);assert.equal(withdrawn.status,200);assert.equal(withdrawn.data.ok,true);
    results.push({kind:'native_poi_'+suffix,id:created.id,nativeBalloonWithoutBackgroundClick:true,globalPixelConversion:true,mainFormFilled:true,postPayloadVerified:true,persisted:true,reloadedEditCoordinatesVerified:true,modalPrimaryNameVerified:true,cardAndModalRoadMeters:167170.752,movedSavedPointUpdatesAutomaticName:!place.custom,customNamePreserved:!!place.custom,labelMode:finalStored.from_location.label_mode,withdrawnAfterVerification:true,point:selected,movedPoint:moved,label,address:place.address,location:finalStored.from_location});
@@ -350,7 +351,7 @@ function presentationFixture({custom=false,legacy=false,nearby=false}={}){
 }
 async function resolveFixture(page,location){const resolved=await api(page,'POST','/api/locations/resolve',{...location,include_presentation:false});assert.equal(resolved.status,200);assert.equal(resolved.data.location.country_iso,'GE');return resolved.data.location;}
 async function createFixtureCargo(page,location,description){const r=await api(page,'POST','/api/loads/',{from_city:location.label,from_address:location.address,from_location:location,to_city:'Тбилиси',to_address:'Тбилиси',scope:'local',weight_kg:1500,truck_type:'evacuator',cargo_desc:description,price_gel:350,payment_type:'Нал',load_date:day(1)+'T12:00:00Z',load_date_end:day(3)+'T12:00:00Z'});assert.equal(r.status,200,JSON.stringify(r.data));return r.data;}
-async function ownCargoEditForm(page,configuration,load){await section(page,configuration,'orders');await openCabinetTab(page,'loads');await page.locator('button[onclick="editMyLoad('+load.id+')"]').first().click();await page.locator('#postOverlay').waitFor({state:'visible'});await page.waitForFunction(desc=>document.getElementById('pDesc').value===desc,load.desc);}
+async function ownCargoEditForm(page,configuration,load){await section(page,configuration,'orders');await openCabinetTab(page,'loads');await editLoad(page,load.id);await page.waitForFunction(desc=>document.getElementById('pDesc').value===desc,load.desc);}
 async function bilingualCargoCases(configuration,storageState){
  const env=await context(configuration,{storageState}),cases=[];
  try{
@@ -363,7 +364,7 @@ async function bilingualCargoCases(configuration,storageState){
    const card=page.locator('#cargoList .card-load').filter({hasText:ka}).first();await card.waitFor({state:'visible'});assert.ok((await card.textContent()).includes(source.context.names.ka));if(custom)assert.match(await card.textContent(),/ახლოს:/);
    await card.locator(configuration.mobile?'.card-route-new':'.route').click();await page.locator('#cargoOverlay').waitFor({state:'visible'});const from=page.locator('#mGrid > div').first();assert.equal(await from.locator('[data-cargo-endpoint-label]').textContent(),ka);assert.equal(await from.locator('[data-cargo-endpoint-address]').textContent(),source.localized.ka.address);assert.ok((await from.locator('[data-cargo-endpoint-context]').textContent()).includes(source.context.names.ka));
    await flipLanguageWithoutRequests(page,'ru');assert.equal(await from.locator('[data-cargo-endpoint-label]').textContent(),ru);await flipLanguageWithoutRequests(page,'ge');await page.screenshot({path:path.join(ARTIFACTS,configuration.name+'-bilingual-'+(custom?'custom-nearby':'store-within')+'-details.png')});await page.locator('#cargoOverlay .close-btn').click();
-   const before=await ownCargo(page,created.id);assert.deepEqual(before.from_location,created.from_location);await ownCargoEditForm(page,configuration,before);assert.equal(await page.locator('#pFromAddr').inputValue(),ka);await page.locator('#pDesc').fill(before.desc+' edited');const updated=await clickRequest(page,'#postOverlay .btn-primary','/api/loads/'+created.id,'PUT',200);await page.locator('#postOverlay').waitFor({state:'hidden'});
+   const before=await ownCargo(page,created.id);assert.deepEqual(before.from_location,created.from_location);await ownCargoEditForm(page,configuration,before);assert.equal(await page.locator('#pFromAddr').inputValue(),ka);await page.locator('#pDesc').fill(before.desc+' edited');const updated=await clickRequest(page,'#postOverlay .btn-primary','/api/loads/'+created.id,'PUT',200);await page.locator('#postOverlay').waitFor({state:'hidden'});await backToLoads(page);
    assert.equal(updated.from_location.label,source.label);assert.equal(updated.from_location.label_mode,source.label_mode);assert.deepEqual(updated.from_location.localized,created.from_location.localized);assert.deepEqual(updated.from_location.context,created.from_location.context);assert.equal(updated.from_location.lat,source.lat);assert.equal(updated.from_location.lon,source.lon);const stored=await ownCargo(page,created.id);assert.deepEqual(stored.from_location,updated.from_location);
    const removed=await api(page,'DELETE','/api/loads/'+created.id);assert.equal(removed.status,200);cases.push({kind:custom?'bilingual_custom_nearby_cargo':'bilingual_generic_within_cargo',id:created.id,deterministicApiPresentationFixture:true,ruKaCardsModalAndEdit:true,languageFlipWithoutRequests:true,canonicalRawLabelPreserved:true,customNamePreserved:custom,exactCoordinatesPreserved:true,withdrawnAfterVerification:true});await flipLanguageWithoutRequests(page,'ru');
   }

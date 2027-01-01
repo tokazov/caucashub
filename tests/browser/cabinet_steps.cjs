@@ -38,3 +38,34 @@ module.exports = async function openCabinetTab(page, tab) {
   }
   await content.waitFor({state: 'visible'});
 };
+
+// My Loads has a separate detail screen on mobile. Return to the list
+// before using the bottom navigation or selecting another shipment.
+async function backToLoads(page) {
+  const back = page.locator('#cabTab-loads [data-ml="back"]:visible');
+  if (await back.isVisible()) {
+    await back.click();
+    await page.locator('#cabTab-loads [data-ml="open"]').first().waitFor({state: 'visible'});
+  }
+}
+
+function loadMarker(id) {
+  if (!Number.isSafeInteger(id) || id <= 0) throw Error('A numeric fixture load ID is required');
+  return '#cabTab-loads [data-ml="open"][data-id="' + id + '"]';
+}
+
+async function openLoad(page, id) {
+  await backToLoads(page);
+  await page.locator(loadMarker(id)).click();
+  const detail = page.locator('#cabTab-loads .ml-detail[data-id="' + id + '"]');
+  await detail.waitFor({state: 'visible'});
+  return detail;
+}
+
+async function editLoad(page, id) {
+  const detail = await openLoad(page, id);
+  await detail.locator('[data-ml="edit"]').click();
+  await page.locator('#postOverlay').waitFor({state: 'visible'});
+}
+
+Object.assign(module.exports, {backToLoads, loadMarker, openLoad, editLoad});
