@@ -1,0 +1,263 @@
+/* Deals use the cabinet's existing menu and keep the list separate from the selected shipment. */
+#cabinetPanel.cab-ready:has(.cab-workspace[data-page="deals"] .cd-ready) {
+  width:min(95%,1420px);grid-template-columns:minmax(0,1fr);margin:0 auto 18px;
+}
+#cabinetPanel:has(.cab-workspace[data-page="deals"] .cd-ready) .cab-side,
+.cab-workspace[data-page="deals"]:has(.cd-ready) :is(.cc-heading h1,.cc-shortcuts,.cc-create) {display:none}
+.cab-workspace[data-page="deals"]:has(.cd-ready) {position:relative}
+.cab-workspace[data-page="deals"]:has(.cd-ready) .cc-tools {position:absolute;z-index:2;top:18px;left:0;padding:0}
+.cab-workspace[data-page="deals"]:has(.cd-ready) .cc-heading {margin:0;min-height:0}
+.cab-workspace[data-page="deals"]:has(.cd-ready) .cc-btn.cc-menu {
+  display:flex;align-items:center;justify-content:center;gap:0;padding:0;width:40px;height:40px;
+  border:1px solid #dce4ef;border-radius:11px;background:white;font-size:0;color:#3e4c67;
+}
+.cab-workspace[data-page="deals"]:has(.cd-ready) .cc-btn.cc-menu svg {height:20px;width:20px}
+#cabinetPanel #cabTab-deals:has(.cd-ready) {padding:0;border:0;box-shadow:none;background:transparent;overflow:visible}
+#myDealsList.cd-ready,#cdConfirm {
+  --cd-line:#dce4ef;--cd-ink:#191e33;--cd-soft:#566883;
+  color:var(--cd-ink);font:inherit;font-size:14px;line-height:1.4;text-align:left;overflow-wrap:anywhere;
+}
+#myDealsList.cd-ready {display:flex;flex-direction:column;min-height:0;height:clamp(490px,calc(100dvh - 92px),970px)}
+:is(#myDealsList.cd-ready,#cdConfirm) :is(h2,h3,h4,p,dl,dd) {margin:0}
+:is(#myDealsList.cd-ready,#cdConfirm) :is(h2,h3,h4) {line-height:1.24;letter-spacing:-.55px;color:var(--cd-ink)}
+:is(#myDealsList.cd-ready,#cdConfirm) button {font-family:inherit;cursor:pointer;touch-action:manipulation}
+:is(#myDealsList.cd-ready,#cdConfirm) button:disabled {opacity:.55;cursor:wait}
+:is(#myDealsList.cd-ready,#cdConfirm) button:focus-visible {outline:2px solid #316eb4;outline-offset:-2px}
+.cd-i {width:20px;height:20px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round;display:block;flex:none}
+.cd-between,.cd-person,.cd-search,.cd-filters,.cd-rail,.cd-stage,.cd-buttons,.cd-return {display:flex;align-items:center}
+.cd-between {justify-content:space-between;gap:10px;min-width:0}
+#myDealsList .cd-tools {display:grid;grid-template-columns:1fr auto;align-items:center;flex:none;padding:18px 0 13px;gap:8px 20px}
+#myDealsList .cd-tools h2 {font-size:26px;letter-spacing:-.9px;font-weight:760;padding-left:51px}
+#myDealsList .cd-search {gap:9px;height:40px;padding:0 12px;border-radius:12px;border:1px solid var(--cd-line);background:white;color:#71809a;width:clamp(251px,29vw,348px)}
+.cd-search .cd-i {width:18px;height:18px}
+#myDealsList .cd-search input {
+  flex:1;min-width:0;margin:0;padding:0;border:0;outline:none;box-shadow:none;background:none;color:inherit;
+  font:inherit;font-size:13.5px;color:var(--cd-ink);height:auto;
+}
+.cd-search input::placeholder {color:#6a7c95}
+.cd-search input::-webkit-search-cancel-button {appearance:none}
+.cd-search:focus-within {box-shadow:0 0 0 2px #7488a555}
+#myDealsList .cd-search button,#cdConfirm .cd-x {
+  display:grid;place-items:center;border:0;background:none;width:38px;height:38px;padding:0;border-radius:10px;color:#455673;
+}
+#myDealsList .cd-search button {margin-right:-10px}
+#myDealsList .cd-search button[hidden] {display:none}
+.cd-filters {gap:24px;grid-column:1/-1;border-bottom:1px solid var(--cd-line)}
+#myDealsList .cd-filters button {
+  display:flex;align-items:center;justify-content:center;height:42px;position:relative;gap:6px;
+  font-weight:560;font-size:14px;letter-spacing:-.16px;color:#57657c;background:none;border:0;padding:0;
+}
+.cd-filters b {font-size:11px;line-height:18px;min-width:18px;padding-inline:4px;border-radius:6px;background:#ffce5e;color:#242133}
+#myDealsList .cd-filters button[aria-pressed=true] {font-weight:710;color:var(--cd-ink)}
+.cd-filters button[aria-pressed=true]::after {content:"";position:absolute;bottom:-1px;left:0;right:0;height:3px;background:#ffb42d;border-radius:3px}
+.cd-content {display:grid;grid-template-columns:minmax(307px,35%) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:16px;flex:1;min-height:0}
+#myDealsList :is(.cd-rows,.cd-detail,.cd-blank) {
+  min-height:0;padding:0;background:white;border:1px solid var(--cd-line);border-radius:18px;
+  box-shadow:0 2px 6px #1c325004;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#cbd5e0 transparent;
+}
+.cd-rows {position:relative}
+#myDealsList .cd-row {
+  display:block;padding:14px 16px;border:0;width:100%;border-bottom:1px solid #e3e8f0;line-height:1.4;
+  position:relative;text-align:left;background:white;color:var(--cd-ink);font-weight:400;
+}
+#myDealsList .cd-row:last-child {border-bottom:0}
+#myDealsList .cd-row:hover {background:#f8faff}
+@media(min-width:769px){
+  #myDealsList .cd-row[aria-pressed=true] {background:#fff6dd;box-shadow:inset 4px 0 #ffbd30}
+}
+.cd-row small {font-size:12px;color:#65758d;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cd-itinerary {margin:8px 0 5px}
+.cd-itinerary strong,.cd-heading h3,#cdConfirm dd,.cd-summary,.cd-rated {display:flex;align-items:center;gap:6px}
+.cd-itinerary strong {font-size:16.5px;letter-spacing:-.52px;line-height:1.3;font-weight:705;min-width:0}
+.cd-itinerary strong span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cd-itinerary .cd-i,.cd-heading h3 .cd-i,#cdConfirm dd .cd-i {width:17px;height:17px;color:#ca8507;stroke-width:2}
+.cd-itinerary b {font-size:15.5px;letter-spacing:-.32px;font-weight:725;white-space:nowrap}
+.cd-meta {font-size:13px;color:var(--cd-soft);letter-spacing:-.1px}
+.cd-meta>span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cd-meta i,.cd-heading i,#cdConfirm i {font-style:normal;margin-inline:6px}
+.cd-meta .cd-i {width:16px;height:16px;color:#718198}
+.cd-gold {--fg:#875005;--bg:#ffefc4;--tint:#fffbef;--edge:#f5e1a8}
+.cd-blue {--fg:#1d60ac;--bg:#e2efff;--tint:#f4f9ff;--edge:#d4e5f7}
+.cd-purple {--fg:#6445a2;--bg:#f0eaff;--tint:#f8f6ff;--edge:#e6dcff}
+.cd-green {--fg:#067554;--bg:#dff6ec;--tint:#f0fbf6;--edge:#cbeadf}
+.cd-gray {--fg:#55657c;--bg:#edf1f6;--tint:#f5f7fa;--edge:#dae3ef}
+.cd-red {--fg:#983735;--bg:#ffe4df;--tint:#fff6f4;--edge:#f9d8d1}
+#myDealsList .cd-chip {
+  display:inline-flex;align-items:center;gap:5px;min-width:0;font-size:12px;font-weight:620;padding:4px 9px;
+  line-height:1.22;letter-spacing:-.08px;color:var(--fg);background:var(--bg);border-radius:8px;white-space:normal;
+}
+.cd-chip .cd-i {height:14px;width:14px;stroke-width:1.95}
+.cd-return {display:none}
+.cd-banner {
+  display:flex;align-items:center;min-height:158px;border-bottom:1px solid var(--cd-line);
+  background:url('./deals-truck.svg') no-repeat right bottom / min(59%,416px) auto,linear-gradient(109deg,#f5f9ff 3%,#e7f1fc 74%,#e3ecfa);
+}
+#myDealsList .cd-heading {width:55%;padding:19px 4px 20px 22px}
+.cd-heading small {font-size:12.5px;font-weight:530;color:#526583;font-variant-numeric:tabular-nums}
+#myDealsList .cd-heading h3 {font-size:clamp(22px,2.5vw,29px);font-weight:750;letter-spacing:-.9px;margin:6px 0 7px;gap:9px}
+.cd-heading h3 .cd-i {height:24px;width:24px;color:#cb8500}
+.cd-summary {font-size:14px;color:#445776}
+.cd-summary .cd-i {height:17px;width:17px}
+.cd-price {font-size:24px;font-weight:760;letter-spacing:-.7px;margin-top:12px;line-height:1.15}
+.cd-price small {display:block;letter-spacing:0;margin-bottom:3px}
+#myDealsList .cd-inner {display:block;padding:0 24px 19px}
+.cd-rail {gap:11px;padding:20px 1px}
+.cd-rail i {flex:1;min-width:5px;height:2px;border-radius:2px;background:#e1e8ef}
+.cd-stage {gap:7px;font-size:13.5px;line-height:1.15;font-weight:570;color:#65738a}
+.cd-stage span {display:grid;place-items:center;border-radius:50%;width:24px;height:24px;flex:none;font-size:12px;background:#edf1f7;color:#65738a}
+.cd-stage.cd-past {color:#197359}
+.cd-stage.cd-past span {background:#def5eb;color:#12805d}
+.cd-stage .cd-i {width:15px;height:15px;stroke-width:2.6}
+.cd-stage.cd-past+i {background:#bce4d7}
+.cd-stage.cd-now {color:var(--cd-ink);font-weight:680}
+.cd-stage.cd-now span {background:#ffcc55;color:var(--cd-ink)}
+.cd-action {border-radius:16px;background:var(--tint);border:1px solid var(--edge);padding:17px 18px}
+.cd-action:first-child {margin-top:18px}
+#myDealsList .cd-action h4 {font-size:18px;font-weight:710;letter-spacing:-.48px}
+#myDealsList .cd-action p,#myDealsList .cd-blank p {margin-top:6px;line-height:1.45;color:#51617a;font-size:14px;text-wrap:pretty}
+.cd-buttons {gap:9px;flex-wrap:wrap;margin-top:14px}
+#myDealsList :is(.cd-buttons .cab-btn,.cd-more,.cd-blank button,.cd-person .platform-chat-open,.cd-order .cab-btn),
+#cdConfirm .cd-buttons button {
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  margin:0;min-height:43px;max-width:100%;padding:10px 15px;border-radius:12px;
+  font-size:14px;font-weight:650;line-height:1.35;text-align:center;white-space:normal;background:white;
+  color:var(--cd-ink);border:1px solid #d9e2ee;box-shadow:0 1px 2px #18254407;
+}
+.cd-buttons .cd-i {width:18px;height:18px}
+#myDealsList .cd-buttons :is(.cd-send,.pdf,[data-order-review-id]),#cdConfirm .cd-buttons button[data-cd-approve] {
+  background:#ffca50;color:#191e33;border-color:#ffca50;font-weight:710;
+}
+#myDealsList .cd-buttons button:hover,#cdConfirm .cd-buttons button:hover,#myDealsList .cd-person button:hover {filter:brightness(.97)}
+#myDealsList .cd-more {display:flex;margin:10px auto}
+#myDealsList .cd-rated {font-weight:650;color:#057452;padding:0 8px}
+#myDealsList .cd-person {gap:12px;padding:16px 0}
+.cd-avatar {display:grid;place-items:center;flex:none;width:45px;height:45px;border-radius:50%;background:#deebff;color:#285998;font-weight:730;font-size:16px}
+.cd-av1 {background:#e7e4ff;color:#59488d}
+.cd-av2 {background:#d4f2e7;color:#12644e}
+.cd-av3 {background:#ffedc6;color:#794e14}
+.cd-other {min-width:0;flex:1}
+#myDealsList .cd-other b,#myDealsList .cd-other b button {
+  display:block;font-weight:680;font-size:15px;line-height:1.28;color:var(--cd-ink);
+  overflow-wrap:anywhere;white-space:normal;text-align:left;text-decoration:none;
+}
+#myDealsList .cd-other b button:hover {text-decoration:underline}
+.cd-other small {display:block;color:var(--cd-soft);font-size:13px;margin-top:3px}
+#myDealsList .cd-person .platform-chat-open {min-height:41px}
+#myDealsList .cab-deal-contact {display:flex;gap:8px 16px;flex-wrap:wrap;margin:-4px 0 14px;line-height:1.45;font-size:13px}
+#myDealsList .cab-deal-contact a {color:#305c96}
+#myDealsList .cd-order:not(:empty) {padding:14px 0;border-top:1px solid #e5ebf2}
+#myDealsList .legal-order-entry {margin:0;display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+#myDealsList .legal-order-entry-status {font-size:13px;line-height:1.4}
+.cd-hint {display:flex;align-items:flex-start;gap:8px;color:#536580;line-height:1.45;font-size:13px;margin-top:4px}
+.cd-hint .cd-i {width:16px;height:16px;margin-top:1px}
+#myDealsList .cd-blank {display:flex;align-items:center;justify-content:center;text-align:center;flex-direction:column;grid-column:1/-1;padding:28px;flex:1}
+#myDealsList .cd-blank>.cd-i {width:36px;height:36px;color:#8492ac;margin-bottom:12px}
+#myDealsList .cd-blank button {margin:14px 0 0}
+#cdConfirm {
+  position:fixed;inset:0;margin:auto;width:min(440px,94vw);max-width:100%;max-height:90dvh;overflow:auto;
+  background:white;box-shadow:0 16px 58px #18234231;border:0;border-radius:22px;padding:22px;overscroll-behavior:contain;
+}
+#cdConfirm::backdrop {background:#10162a80;backdrop-filter:blur(3px)}
+body:has(#cdConfirm[open]) {overflow:hidden}
+#cdConfirm .cd-x {background:#f3f6fa;flex:none}
+#cdConfirm h3 {font-size:21px}
+#cdConfirm dl {background:#f5f8fc;border-radius:15px;margin:16px 0;padding:9px 15px}
+#cdConfirm dl .cd-between {padding:8px 0;align-items:baseline}
+#cdConfirm dt {color:#52647d;font-size:13px}
+#cdConfirm dd {font-size:14px;font-weight:670;text-align:right;justify-content:flex-end;min-width:0}
+#cdConfirm .cd-buttons {margin-top:19px;flex-wrap:nowrap}
+#cdConfirm .cd-buttons button {flex:1;min-height:46px}
+#cdConfirm .cd-buttons button[data-cd-approve] {flex:2}
+@media(min-width:769px) and (max-width:1020px) {
+  #myDealsList .cd-inner {padding-inline:15px}
+  #myDealsList .cd-heading {width:64%;padding-left:15px}
+  .cd-rail {gap:6px}
+  .cd-stage {font-size:12px;gap:4px}
+  .cd-banner {background-size:51% auto,cover;min-height:140px}
+}
+@media(max-width:768px) {
+  #cabinetPanel.cab-ready:has(.cab-workspace[data-page="deals"] .cd-ready) {width:100%;margin:0 auto;padding:0 12px calc(86px + env(safe-area-inset-bottom))}
+  .cab-workspace[data-page="deals"]:has(.cd-ready) .cc-tools {top:9px;right:2px;left:auto}
+  #myDealsList.cd-ready {height:calc(100dvh - 145px - env(safe-area-inset-bottom))}
+  #myDealsList .cd-tools {display:flex;flex-direction:column;align-items:stretch;gap:9px;padding:14px 2px 9px}
+  #myDealsList .cd-tools h2 {padding:0 49px 5px 0;font-size:23px}
+  #myDealsList .cd-search {width:100%;height:42px}
+  #myDealsList .cd-search input {font-size:16px}
+  #myDealsList .cd-search input::placeholder {font-size:14px}
+  .cd-filters {gap:4px;justify-content:space-between}
+  #myDealsList .cd-filters button {font-size:13.4px;gap:4px;line-height:1.15}
+  .cd-content {display:flex;flex-direction:column;gap:0}
+  #myDealsList .cd-rows {flex:1;border:none;border-radius:14px;background:transparent;scrollbar-width:none;box-shadow:none}
+  #myDealsList .cd-row,#myDealsList .cd-row:last-child {margin-bottom:9px;border-radius:15px;border:1px solid var(--cd-line);padding:14px}
+  #myDealsList:not(.cd-reading) .cd-detail,#myDealsList.cd-reading :is(.cd-tools,.cd-rows),
+  .cab-workspace[data-page="deals"]:has(.cd-reading) .cc-tools {display:none}
+  body:has(#sec-orders.active #cabinetPanel.cab-ready .cab-workspace[data-page="deals"] #myDealsList.cd-reading) :is(.bnav,.ai-fab,#pwaInstallBanner) {display:none!important}
+  #cabinetPanel.cab-ready:has(.cab-workspace[data-page="deals"] .cd-ready.cd-reading) {padding:0}
+  #myDealsList.cd-ready.cd-reading {height:calc(100dvh - var(--header-height,56px))}
+  #myDealsList .cd-detail {flex:1;border-radius:0;border:0;padding-bottom:calc(21px + env(safe-area-inset-bottom))}
+  .cd-return {display:flex;justify-content:space-between;gap:8px;padding:6px 16px 6px 11px}
+  #myDealsList .cd-return button {display:flex;gap:5px;align-items:center;color:var(--cd-ink);font-weight:660;background:none;border:0;font-size:15px;min-height:42px;padding:3px 4px}
+  .cd-banner {min-height:149px;background-size:min(67%,340px) auto,cover}
+  #myDealsList .cd-heading {width:100%;padding:15px 16px}
+  #myDealsList .cd-heading h3 {font-size:23px;gap:6px}
+  #myDealsList .cd-heading h3 .cd-i {width:21px;height:21px}
+  .cd-summary {max-width:61%;font-size:13px;align-items:flex-start}
+  .cd-price {font-size:22px;margin-top:12px}
+  #myDealsList .cd-inner {padding:0 16px 15px}
+  .cd-rail {gap:6px;padding:16px 0}
+  .cd-stage {font-size:12px;gap:4px}
+  .cd-stage span {height:21px;width:21px;font-size:11px}
+  .cd-action {padding:15px}
+  #myDealsList .cd-action h4 {font-size:17.5px}
+  #myDealsList .cd-action p {font-size:13.5px}
+  #myDealsList .cd-buttons .cab-btn,.cd-buttons .legal-order-entry {width:100%;min-height:45px}
+  #myDealsList .cd-buttons .cd-rate {flex:1 0 auto;width:auto}
+  #myDealsList .cd-person {gap:9px}
+  .cd-avatar {height:39px;width:39px;font-size:14px}
+  #myDealsList .cd-person .platform-chat-open {padding-inline:11px}
+  #cdConfirm {margin:auto 0 0;width:100%;padding:20px 17px calc(20px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0}
+}
+@media(max-width:365px) {
+  #myDealsList .cd-filters button {font-size:12px}
+  .cd-itinerary strong {font-size:15px}
+  #myDealsList .cd-row,#myDealsList .cd-row:last-child {padding:12px}
+  #myDealsList .cd-inner {padding-inline:12px}
+  .cd-stage {font-size:11px}
+  .cd-rail {gap:4px}
+  #myDealsList .cd-person .platform-chat-open {padding-inline:8px;font-size:13px}
+  #cdConfirm .cd-buttons button {padding-inline:7px}
+}
+#myDealsList .legal-order-entry {flex-direction:row;justify-content:flex-start}
+#myDealsList .legal-order-entry-status {max-width:100%;color:var(--cd-soft)}
+#myDealsList .cd-return button {flex:none;white-space:nowrap}
+#cdConfirm[open] dl {margin:16px 0}
+@media(max-width:768px){
+  #myDealsList .cd-action .legal-order-entry-status {text-align:center;width:100%}
+  #myDealsList .cd-order .legal-order-entry {justify-content:space-between;flex-wrap:nowrap}
+  #myDealsList .cd-order .legal-order-entry button {flex:none;max-width:51%;padding-inline:10px}
+  #myDealsList .cd-order .legal-order-entry-status {font-size:12px}
+}
+@media(max-width:365px){
+  #myDealsList .cd-return {padding-inline:7px;gap:4px}
+  #myDealsList .cd-return button {font-size:13px;gap:2px;padding-inline:2px}
+  #myDealsList .cd-return .cd-chip {font-size:11px;padding:5px}
+}
+.cd-summary>span,.cd-heading h3 span {min-width:0;overflow-wrap:anywhere}
+.cd-banner {position:relative;isolation:isolate}
+.cd-banner::before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#f4f8ff 0%,#eff6ffeb 45%,transparent 63%)}
+@media(max-width:768px){
+  #myDealsList .cd-heading .cd-summary {max-width:50%}
+  .cd-banner::before {background:linear-gradient(90deg,#f4f8ff 0%,#eff6ffed 43%,transparent 58%)}
+  #myDealsList .cd-heading h3 {align-items:flex-start;text-shadow:0 0 4px #f3f8ff}
+  #myDealsList .cd-heading h3 .cd-i {margin-top:4px}
+}
+#myDealsList .cd-inner [data-deal-document-state],#myDealsList .cab-deal-review span {
+  color:var(--cd-soft)!important;font-size:13px!important;line-height:1.45;
+}
+#myDealsList .cd-inner .cab-deal-review {
+  display:block;margin:13px 0 0;padding:14px;border:1px solid #e2e8f3;background:#f7f9fc;border-radius:14px;line-height:1.5;
+}
+#myDealsList .cab-deal-review .cab-btn {
+  display:block;margin-top:10px;padding:9px 13px;font-size:13px;font-weight:620;white-space:normal;
+  color:var(--cd-ink);background:white;border:1px solid #d9e2ee;border-radius:10px;
+}

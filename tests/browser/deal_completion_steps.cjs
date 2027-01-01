@@ -1,5 +1,6 @@
 /* Real UI completion checks. Called only by the verified localhost trade fixture. */
 const siteHeader = require('./header_steps.cjs');
+const {openDeal} = require('./deal_steps.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -31,8 +32,7 @@ module.exports=async function completeDeal(options){
    const actual=rows.find(row=>row.id===expected.id);
    return actual&&['status','shipper_confirmed','carrier_confirmed','viewer_can_rate','viewer_has_rated','my_review','counterparty_review'].every(key=>JSON.stringify(actual[key])===JSON.stringify(expected[key]));
   },deal);
-  const card=page.locator('#myDealsList .cab-deal-card').filter({hasText:deal.deal_number}).first();
-  await card.waitFor({state:'visible'});
+  const card=await openDeal(page,deal.id,deal.deal_number);
   return{page,deal,card};
  }
  async function state(role,status){
@@ -42,8 +42,16 @@ module.exports=async function completeDeal(options){
  }
  async function confirm(role,expected){
   const view=await show(role);
+  const button=view.card.locator('[data-cd-confirm="'+dealId+'"]');
+  const dialog=view.page.locator('#cdConfirm');
+  await button.click();
+  await dialog.locator('[data-cd-dismiss]').first().click();
+  await dialog.waitFor({state:'hidden'});
+  const before=(await readApi(view.page,'/api/deals/my')).deals.find(row=>row.id===dealId);
+  assert.equal(before[role+'_confirmed'],false,'Dismissing delivery must not confirm it');
+  await button.click();
   const request=view.page.waitForResponse(r=>r.url().split('?')[0]===new URL('/api/deals/'+dealId+'/confirm',view.page.url()).href&&r.request().method()==='POST');
-  await view.card.locator('button[onclick="confirmDelivery('+dealId+')"]').click();
+  await dialog.locator('[data-cd-approve]').click();
   const response=await request,body=await response.json();
   assert.equal(response.status(),200,JSON.stringify(body));
   assert.equal(body.status,expected);
@@ -112,10 +120,10 @@ module.exports=async function completeDeal(options){
  assert.ok(firstResult.delivered_at);
  const waiting=await refresh(first);
  assert.equal(waiting.deal.status,'delivered');
- assert.equal(await waiting.card.locator('button[onclick="confirmDelivery('+dealId+')"]').count(),0,'A confirmed participant must wait, not confirm twice');
+ assert.equal(await waiting.card.locator('[data-cd-confirm="'+dealId+'"]').count(),0,'A confirmed participant must wait, not confirm twice');
  assert.equal(await waiting.card.locator('.cab-btn.pdf').count(),0);
  const remaining=await state(second,'delivered');
- await remaining.card.locator('button[onclick="confirmDelivery('+dealId+')"]').waitFor({state:'visible'});
+ await remaining.card.locator('[data-cd-confirm="'+dealId+'"]').waitFor({state:'visible'});
  const completed=await confirm(second,'completed');
  assert.equal(completed.shipper_confirmed,true);assert.equal(completed.carrier_confirmed,true);
  assert.ok(completed.completed_at);
@@ -145,7 +153,7 @@ module.exports=async function completeDeal(options){
   await view.card.locator('.cab-deal-review[data-review="mine"]').filter({hasText:reviews[role].comment}).waitFor({state:'visible'});
   await view.card.locator('.cab-deal-review[data-review="counterparty"]').filter({hasText:reviews[other].comment}).waitFor({state:'visible'});
   assert.equal(await view.card.locator('button[onclick^="rateDealPrompt("]').count(),0);
-  assert.equal(await view.card.locator('button[onclick="confirmDelivery('+dealId+')"]').count(),0);
+  assert.equal(await view.card.locator('[data-cd-confirm="'+dealId+'"]').count(),0);
   await view.page.screenshot({path:path.join(artifacts,label+'-'+role+'-completed.png'),fullPage:true});
  }
  const manifestPath=path.join(artifacts,'pdf-manifest.json');
