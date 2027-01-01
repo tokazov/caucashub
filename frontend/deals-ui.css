@@ -246,8 +246,18 @@ body:has(#cdConfirm[open]) {overflow:hidden}
 .cd-banner {position:relative;isolation:isolate}
 .cd-banner::before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#f4f8ff 0%,#eff6ffeb 45%,transparent 63%)}
 @media(max-width:768px){
-  .cd-summary {max-width:50%}
+  #myDealsList .cd-heading .cd-summary {max-width:50%}
   .cd-banner::before {background:linear-gradient(90deg,#f4f8ff 0%,#eff6ffed 43%,transparent 58%)}
   #myDealsList .cd-heading h3 {align-items:flex-start;text-shadow:0 0 4px #f3f8ff}
   #myDealsList .cd-heading h3 .cd-i {margin-top:4px}
+}
+#myDealsList .cd-inner [data-deal-document-state],#myDealsList .cab-deal-review span {
+  color:var(--cd-soft)!important;font-size:13px!important;line-height:1.45;
+}
+#myDealsList .cd-inner .cab-deal-review {
+  display:block;margin:13px 0 0;padding:14px;border:1px solid #e2e8f3;background:#f7f9fc;border-radius:14px;line-height:1.5;
+}
+#myDealsList .cab-deal-review .cab-btn {
+  display:block;margin-top:10px;padding:9px 13px;font-size:13px;font-weight:620;white-space:normal;
+  color:var(--cd-ink);background:white;border:1px solid #d9e2ee;border-radius:10px;
 }

@@ -67,6 +67,11 @@ async function registerDriver(page,mobile){
  let browser;const contexts=[];
  try{
   const ready=await api('/__test__/ready');assert.equal(ready.ready,true);assert.equal(ready.isolated_sqlite,true);assert.equal(ready.notification_test,true);assert.equal(ready.actual_message_routers,true);assert.equal(ready.origin,BASE);
+  // CI reuses this disposable server for messages, role checks and five driver accounts.
+  // Respect the registration limit (10 per 60s) even on a fast runner.
+  if(process.env.CI==='true'&&process.env.CARRIER_BROWSER_NOTIFICATIONS==='1'){
+   await new Promise(resolve=>setTimeout(resolve,61000));
+  }
   const owner=await account('Owner','carrier'),both=await account('Both','both'),otherBoth=await account('OtherBoth','both'),legacy=await account('Legacy','both');
   const available=new Date(Date.now()+86400000).toISOString().slice(0,10);
   const offer=(await api('/api/transport/',{method:'POST',token:owner.token,status:201,body:{from_city:'Тбилиси',to_city:'Батуми',truck_type:'gazel',capacity_kg:3500,available_from:available,price:900}})).offer;
