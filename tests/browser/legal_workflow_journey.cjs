@@ -3,6 +3,7 @@
 const siteHeader = require('./header_steps.cjs');
 const {backToDeals, openDeal} = require('./deal_steps.cjs');
 const openCabinetTab = require('./cabinet_steps.cjs');
+const {openResponse, reviewAcceptance} = require('./response_steps.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -116,7 +117,9 @@ async function downloadVersion(page,id,version,locale,label){
   result.checks.push('desktop-ge-existing-user-keeps-messages-and-draft; new-commercial-action-needs-explicit-ack-and-manual-retry');
   await section(mobile,true,'trucks');await mobile.locator('#transportList .transport-card[data-offer-id="'+offer.id+'"] .card-route-new').click();await mobile.locator('#transportDetailsOverlay [data-marketplace-action="request-transport"]').click();await mobile.locator('#transportRequestOverlay').waitFor({state:'visible'});
   await mobile.locator('#trDesc').fill('Synthetic vehicle cargo for isolated legal test');await mobile.locator('#trWeight').fill('1500');await mobile.locator('#trMsg').fill('Synthetic pickup after agreement');const requested=await clickResponse(mobile,'#transportRequestOverlay button[onclick="submitTransportRequest()"]','/api/transport/'+offer.id+'/request','POST',201);const requestId=requested.data.request.id;await mobile.locator('#transportRequestOverlay').waitFor({state:'hidden'});
-  await cabinet(desktop,false,'transport-requests-in');const initialAccept=await clickResponse(desktop,'[data-transport-accept="'+requestId+'"]','/api/transport-requests/'+requestId+'/accept');const dealId=initialAccept.data.deal_id;assert.ok(dealId);
+  await cabinet(desktop,false,'inbox');
+  await reviewAcceptance(desktop,await openResponse(desktop,'t',requestId,offer.id),requestId);
+  const initialAccept=await clickResponse(desktop,'#crConfirm [data-cr-approve]','/api/transport-requests/'+requestId+'/accept');const dealId=initialAccept.data.deal_id;assert.ok(dealId);
   const unopened=await api('/api/deals/'+dealId+'/order',{token:shipper.token});assert.equal(unopened.required,true);assert.equal(unopened.order,null);
   const denied=await api('/api/deals/'+dealId+'/order',{token:outsider.token,status:404});assert.equal(JSON.stringify(denied).includes('სატესტო დამკვეთი'),false);assert.equal(JSON.stringify(denied).includes('+995555719001'),false);
   await openOrder(mobile,true,dealId);assert.equal(await mobile.locator('#myDealsList [data-cd-confirm]').count(),0,'Required terms precede delivery');assert.equal(await mobile.locator('#orderAuthority').count(),0);assert.equal((await api('/api/deals/'+dealId+'/order',{token:shipper.token})).order,null,'Viewing the order must not create a revision');

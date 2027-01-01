@@ -92,8 +92,8 @@
     return grouped.map(keys=>keys.filter(k=>k!=='my-transport'||carrier()));
   }
   function menuButton(k,compact=false){
-    const target=k==='responses'&&user.role==='shipper'?'transport-requests-out':k;
-    const text=compact&&k==='messages'?t('Чаты','ჩატები'):name(k);
+    const target=k;
+    const text=k==='inbox'?t('Отклики','გამოხმაურებები'):compact&&k==='messages'?t('Чаты','ჩატები'):name(k);
     const count=k==='inbox'||k==='messages'?badge(k,0):'';
     return button('tab:'+target,(compact?'':icon(k))+'<span>'+text+'</span>'+count,'cc-link'+(group(active)===k?' cc-selected':''));
   }
@@ -224,6 +224,7 @@ function truckIcon(type){
     frame=0;
     if(!signed())return;
     counts();
+    if(window.CaucasResponses?.render(el('cabTab-'+active),active,entries(),loadState,transportState))return;
     if(active!=='overview'&&active!=='inbox')return;
     const target=el('cabTab-'+active);
     const markup=inbox(active==='overview')+(active==='overview'?listings():'');
@@ -317,7 +318,7 @@ function truckIcon(type){
     if(action==='menu'){popup(t('Мой кабинет','ჩემი კაბინეტი'),'<div class="cc-mobile-menu">'+menu()+'</div>');counts();return;}
     if(action==='tab'){
       go(key);
-      if(key==='overview'||key==='inbox'){reload();loadCabinetData();}
+      if(key==='overview'||key==='inbox'||key==='responses'){reload();loadCabinetData();}
       return;
     }
     if(action==='retry'){loadState='loading';loadCabinetData();reload();return;}
@@ -345,9 +346,11 @@ function truckIcon(type){
     sheet.close();detail=null;
     if(active!==tab)filter='all';
     active=tab;
+    window.CaucasResponses?.select(tab);
     top();update();
   }
   function reset(){
+    window.CaucasResponses?.reset();
     sheet.close();sheet.replaceChildren();detail=null;
     cancelAnimationFrame(frame);frame=0;pendingActions.clear();
     for(const key of ['overview','inbox']){

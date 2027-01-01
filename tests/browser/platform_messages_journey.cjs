@@ -2,6 +2,7 @@
 const siteHeader = require('./header_steps.cjs');
 const {openDeal} = require('./deal_steps.cjs');
 const openCabinetTab = require('./cabinet_steps.cjs');
+const {openResponse} = require('./response_steps.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -116,8 +117,9 @@ async function send(page,text){
   }
   const owner=await view(false),recipient=await view(true);
   await login(owner,carrier);
-  await cabinet(owner,false,'transport-requests-in');
-  await owner.locator('#myTransportRequestsIn').getByRole('button',{name:/Написать/}).click();
+  await cabinet(owner,false,'inbox');
+  const incoming=await openResponse(owner,'t',requestId,published.offer.id);
+  await incoming.getByRole('button',{name:/Написать/}).click();
   await owner.locator('#platformMessageThread[data-conversation-id]').waitFor({state:'visible'});
   const conversationId=Number(await owner.locator('#platformMessageThread').getAttribute('data-conversation-id'));assert.ok(conversationId>0);
   await login(recipient,shipper,true);await openListed(recipient,conversationId);

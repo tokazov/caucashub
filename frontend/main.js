@@ -1577,11 +1577,16 @@ function addToOrders(serverResponseId,cargoData=null){
 async function acceptResponse(loadId, respId){
   var legalResponseOwner=typeof user==='undefined'?null:user;
   if(typeof window!=='undefined'&&window.CaucasLegal&&!window.CaucasLegal.allowAction())return;
-  var tk = getToken ? getToken() : localStorage.getItem('ch_token');
-  if(!tk){ showToastWarn((TRANSLATIONS[lang]||TRANSLATIONS['ru']).warn_login||'⚠️ Войдите в аккаунт'); return; }
+  var tk = typeof getToken==='function'?getToken():null;
+  if(!tk||!legalResponseOwner){ showToastWarn((TRANSLATIONS[lang]||TRANSLATIONS['ru']).warn_login||(lang==='ge'?'შედით ანგარიშში':'⚠️ Войдите в аккаунт')); return; }
+  if(!Number.isSafeInteger(respId)||respId<=0)return;
+  const pending=acceptResponse.pending||(acceptResponse.pending=new Set()),key=tk+':'+respId;
+  if(pending.has(key)||(typeof rejectResponse==='function'&&rejectResponse.pending?.has(key)))return;
+  pending.add(key);
+  const current=()=>user===legalResponseOwner&&getToken()===tk;
   try {
-    const _accR = await fetch('https://api-production-f3ea.up.railway.app/api/responses/accept/' + respId, {
-      method: 'POST',
+    const _accR = await fetch(API_BASE + '/api/responses/accept/' + respId, {
+      method: 'POST', credentials:'omit', redirect:'error',
       headers: { 'Authorization': 'Bearer ' + tk }
     });
     // CONTRACT-3: sync with real backend fields
@@ -1589,11 +1594,11 @@ async function acceptResponse(loadId, respId){
     // carrier_name/carrier_phone are NOT in this response (ADR-013)
     // They are visible to shipper via GET /api/deals/my after deal created
     let _ad = null; try { _ad = await _accR.json(); } catch(e){}
-    if((typeof user==='undefined'?null:user)!==legalResponseOwner||getToken()!==tk)return;
+    if(!current())return;
     if(!_accR.ok&&typeof window!=='undefined'&&window.CaucasLegal?.handleError?.(_ad?.detail))return;
 
     // CONTRACT-3 б): navigate ONLY on success (2xx). On 4xx/5xx — stay, show error.
-    if (!_accR.ok) {
+    if (!_accR.ok || _ad?.ok!==true || !Number.isSafeInteger(_ad.deal_id) || _ad.deal_id<=0) {
       const _T = TRANSLATIONS[lang]||TRANSLATIONS['ru'];
       let errDetail = typeof _ad?.detail === 'string' ? _ad.detail : '';
       // Переводим известные английские ошибки бэкенда
@@ -1601,8 +1606,8 @@ async function acceptResponse(loadId, respId){
         errDetail = lang === 'ge'
           ? 'ამ ტვირთზე გარიგება უკვე არსებობს'
           : 'По этому грузу уже создана сделка';
-      } else if (!errDetail) {
-        errDetail = _T.err_accept_response || 'Ошибка при принятии отклика';
+      } else {
+        errDetail = _T.err_accept_response || (lang==='ge'?'გამოხმაურების მიღება ვერ მოხერხდა':'Ошибка при принятии отклика');
       }
       showToastWarn('⚠️ ' + errDetail);
       return;
@@ -1615,84 +1620,85 @@ async function acceptResponse(loadId, respId){
     const T = TRANSLATIONS[lang]||TRANSLATIONS['ru'];
     const dealLabel = _dNum ? (' ' + _dNum) : '';
     const msg = (T.deal_created_msg || '✅ Сделка создана') + dealLabel + '. ' + (T.deal_contacts_hint || 'Контакты перевозчика — в разделе «Сделки».');
-    showToastWarn(msg.replace('⚠️ ', '✅ '));
+    if(typeof showToast==='function')showToast(msg.replace('⚠️ ', '✅ '),'#17784f');
+    else showToastWarn(msg.replace('⚠️ ', '✅ '));
     if(typeof refreshNotifications==='function')refreshNotifications();
     // Auto-navigate to cabinet → Deals tab so carrier contacts are immediately visible
     if(typeof showSection === 'function') showSection('orders', null);
     if(typeof loadCabinetData === 'function') loadCabinetData();
     // Switch to deals sub-tab after data loads; find button to activate it visually
     setTimeout(function(){
-      if(typeof switchCabTab === 'function'){
+      if(current()&&typeof switchCabTab === 'function'){
         var dealsBtn = document.querySelector('.cab-tab[onclick*=\'deals\']');
-        if(typeof user!=='undefined'&&user!==legalResponseOwner)return;
         switchCabTab('deals', dealsBtn || null);
         if(typeof window!=='undefined')window.CaucasDeals?.open?.(_ad?.deal_id);
       }
     }, 400);
+    return _ad;
   } catch(e) {
-    showToastWarn((TRANSLATIONS[lang]||TRANSLATIONS['ru']).warn_network||'⚠️ Ошибка сети. Проверьте интернет-соединение.');
-  }
+    if(current())showToastWarn((TRANSLATIONS[lang]||TRANSLATIONS['ru']).warn_network||(lang==='ge'?'კავშირის შეცდომა. შეამოწმეთ ინტერნეტი.':'⚠️ Ошибка сети. Проверьте интернет-соединение.'));
+  } finally { pending.delete(key); }
 }
 
-async function cancelMyResponse(orderId, serverId){
-  const _confirmText = (typeof TRANSLATIONS !== 'undefined' && typeof lang !== 'undefined' && (TRANSLATIONS[lang]||TRANSLATIONS['ru']).confirm_cancel) || ((typeof TRANSLATIONS !== 'undefined' && typeof lang !== 'undefined' && (TRANSLATIONS[lang]||TRANSLATIONS['ru']).btn_cancel_req) ? (TRANSLATIONS[lang]||TRANSLATIONS['ru']).btn_cancel_req + '?' : 'Отменить заявку?');
-  if(!confirm(_confirmText)) return;
-  // Убираем из локального массива
-  const order = _orders.find(o=>o.id===orderId);
-  const idx = _orders.findIndex(o=>o.id===orderId);
-  if(idx>-1){ _orders.splice(idx,1); persistOrders(); }
-  _renderOrders();
-  if(typeof renderLoads === 'function') renderLoads();
-  // Отзываем с сервера
-  const _tk = getToken ? getToken() : localStorage.getItem('ch_token');
-  if(_tk){
-    try{
-      if(serverId){
-        // Прямая отмена по ID отклика
-        await fetch('https://api-production-f3ea.up.railway.app/api/responses/cancel/'+serverId, {
-          method:'DELETE', headers:{'Authorization':'Bearer '+_tk}
-        });
-      } else if(order && order.loadId){
-        // Нет serverId — ищем отклик через /my и отменяем по loadId
-        const r = await fetch('https://api-production-f3ea.up.railway.app/api/responses/my', {
-          headers:{'Authorization':'Bearer '+_tk}
-        });
-        if(r.ok){
-          const d = await r.json();
-          const found = (d.responses||[]).find(x=>x.load_id===order.loadId && x.status==='pending');
-          if(found){
-            await fetch('https://api-production-f3ea.up.railway.app/api/responses/cancel/'+found.id, {
-              method:'DELETE', headers:{'Authorization':'Bearer '+_tk}
-            });
-          }
-        }
-      }
-    }catch(e){}
-  }
-  pushNotif('✅ Заявка отменена', 'Вы можете откликнуться на другой груз', []);
+async function cancelMyResponse(orderId, serverId, reviewed=false){
+  const owner=user,tk=typeof getToken==='function'?getToken():null;
+  if(!owner||!tk){showToastWarn(lang==='ge'?'შედით ანგარიშში':'Войдите в аккаунт');return;}
+  const order=_orders.find(o=>o.id===orderId);
+  let id=serverId||order?.serverId;
+  const fail=()=>showToastWarn(lang==='ge'?'გამოხმაურების გაუქმება ვერ მოხერხდა. განაახლეთ სია.':'Не удалось отозвать отклик. Обновите список.');
+  if((order?.serverId&&order.serverId!==id)||(order?.status&&order.status!=='pending')||(!id&&!order?.loadId)){fail();return;}
+  const pending=cancelMyResponse.pending||(cancelMyResponse.pending=new Set()),key=tk+':'+orderId;
+  if(pending.has(key))return;
+  if(!reviewed&&!confirm((TRANSLATIONS[lang]||TRANSLATIONS.ru).confirm_cancel||(lang==='ge'?'გსურთ გამოხმაურების გაუქმება?':'Отозвать отклик?')))return;
+  pending.add(key);
+  const current=()=>user===owner&&getToken()===tk;
+  const options={headers:{Authorization:'Bearer '+tk},credentials:'omit',redirect:'error'};
+  try{
+    // Older local rows may not yet have their response ID. Resolve it without changing the list.
+    if(!id){
+      const lookup=await fetch(API_BASE+'/api/responses/my',options);
+      const data=lookup.ok?await lookup.json():null;
+      if(!current())return;
+      id=data?.responses?.find(row=>row.load_id===order.loadId&&row.status==='pending')?.id;
+    }
+    if(!Number.isSafeInteger(id)||id<=0){fail();return;}
+    const response=await fetch(API_BASE+'/api/responses/cancel/'+id,{...options,method:'DELETE'});
+    const data=await response.json();
+    if(!current())return;
+    if(!response.ok||data?.ok!==true||data.status!=='withdrawn'){fail();return;}
+    const record=_orders.find(o=>o.serverId===id||(!o.serverId&&o.id===orderId&&o.loadId===order?.loadId));
+    if(record){record.serverId=id;record.status=data.status;persistOrders();}
+    _renderOrders();
+    if(typeof renderLoads==='function')renderLoads();
+    if(!reviewed&&typeof showToast==='function')showToast(lang==='ge'?'გამოხმაურება გაუქმდა':'Отклик отозван');
+    return true;
+  }catch(e){if(current())fail();}
+  finally{pending.delete(key);}
 }
 
 async function rejectResponse(loadId,respId){
   const token=typeof getToken==='function'?getToken():null,owner=user;
-  if(!owner||!token)return;
+  if(!owner||!token){showToastWarn(lang==='ge'?'შედით ანგარიშში':'Войдите в аккаунт');return;}
+  if(!Number.isSafeInteger(respId)||respId<=0)return;
   const pending=rejectResponse.pending||(rejectResponse.pending=new Set()),key=token+':'+respId;
-  if(pending.has(key))return;
+  if(pending.has(key)||(typeof acceptResponse==='function'&&acceptResponse.pending?.has(key)))return;
   pending.add(key);
   const current=()=>user===owner&&getToken()===token;
   try{
     const response=await fetch(API_BASE+'/api/responses/reject/'+respId,{
-      method:'POST',headers:{Authorization:'Bearer '+token}
+      method:'POST',credentials:'omit',redirect:'error',headers:{Authorization:'Bearer '+token}
     });
     const data=await response.json().catch(()=>null);
     if(!current())return;
     if(!response.ok||data?.ok!==true){
-      showToastWarn(typeof data?.detail==='string'?data.detail:(lang==='ge'?'გამოხმაურების უარყოფა ვერ მოხერხდა':'Не удалось отклонить отклик'));return;
+      showToastWarn(lang==='ge'?'გამოხმაურების უარყოფა ვერ მოხერხდა':'Не удалось отклонить отклик');return;
     }
     const record=(_loadResponses[loadId]||[]).find(row=>row.id===respId);
     if(record)record.status='rejected';
     if(typeof renderCabLoads==='function')renderCabLoads();
     else if(typeof _renderOrders==='function')_renderOrders();
     if(typeof refreshNotifications==='function')refreshNotifications();
+    return true;
   }catch(e){if(current())showToastWarn(lang==='ge'?'კავშირის შეცდომა':'Ошибка соединения');}
   finally{pending.delete(key);}
 }
@@ -3245,11 +3251,13 @@ function loadCabinetData(){
   // Мои отклики как перевозчик
   fetch('https://api-production-f3ea.up.railway.app/api/responses/my',{headers:{'Authorization':'Bearer '+tk}})
     .then(r=>r.ok?r.json():null).then(d=>{
-      if(!current()||!d) return;
-      _orders = (d.responses||[]).map(r=>({id:r.id,serverId:r.id,loadId:r.load_id,userId:r.shipper_id,title:(r.from||'?')+' → '+(r.to||'?'),from:r.from,to:r.to,price:r.price,cur:'₾',co:r.company_name||'—',status:r.status,created:r.created_at}));
+      if(!currentLoads())return;
+      if(!Array.isArray(d?.responses)){globalThis.CaucasResponses?.failed('sent');return;}
+      globalThis.CaucasResponses?.sent(d.responses,d.total);
+      _orders = (d.responses||[]).map(r=>({id:r.id,serverId:r.id,loadId:r.load_id,userId:r.shipper_id,title:(r.from||'?')+' → '+(r.to||'?'),from:r.from,to:r.to,price:r.price,cur:r.currency==='USD'?'$':'₾',co:r.company_name||'—',status:r.status,created:r.created_at}));
       persistOrders();
       if(_currentCabTab==='responses') renderCabResponses();
-    }).catch(()=>{});
+    }).catch(()=>{if(currentLoads())globalThis.CaucasResponses?.failed('sent');});
   // Сделки
   return fetch('https://api-production-f3ea.up.railway.app/api/deals/my',{headers:{'Authorization':'Bearer '+tk}})
     .then(r=>r.ok?r.json():null).then(d=>{
@@ -6444,6 +6452,7 @@ async function openNotification(key){
   if(typeof switchCabTab==='function'){
     const button=document.querySelector('.cab-tab[onclick*="switchCabTab(\''+target+'\'"]');
     switchCabTab(target,button||null);
+    if(record.type==='response_rejected'||record.type==='transport_request_rejected')globalThis.CaucasResponses?.archive();
     if(target==='deals'&&typeof window!=='undefined')window.CaucasDeals?.open?.(record.data.deal_id);
   }
 }
@@ -8729,7 +8738,8 @@ function paintTransportAccept(id){
 function transportAcceptFeedback(id,key){
   var message=transportAcceptText(key);
   document.querySelectorAll('[data-transport-accept-feedback="'+id+'"]').forEach(function(element){element.textContent=message;});
-  showToastWarn(message);
+  if(key==='transport_req_accept_success')showToast(message,'#17784f');
+  else showToastWarn(message);
 }
 
 function renderIncomingTransportRequests(requests) {
@@ -8770,7 +8780,7 @@ window.acceptTransportReq = async function(reqId) {
   var id=Number(reqId),owner=user,epoch=_transportAcceptEpoch;
   if(!Number.isSafeInteger(id)||id<=0)return;
   if(!owner||!tk){transportAcceptFeedback(id,'transport_req_accept_auth');return;}
-  if(transportAcceptState(id))return;
+  if(transportAcceptState(id)||window.rejectTransportReq?.pending?.has(tk+':'+id))return;
   var state={owner,token:tk,epoch,accepted:false};_transportAcceptPending[id]=state;
   const current=()=>user===owner&&getToken()===tk&&epoch===_transportAcceptEpoch&&_transportAcceptPending[id]===state;
   paintTransportAccept(id);
@@ -8802,6 +8812,7 @@ window.acceptTransportReq = async function(reqId) {
     if(typeof refreshNotifications==='function'){try{Promise.resolve(refreshNotifications()).catch(function(){});}catch{}}
     // The POST is already committed. Refresh failures must not turn it into an error.
     await Promise.allSettled([loadIncomingTransportRequests,loadCabinetData].map(async function(refresh){if(current())await refresh();}));
+    if(current())return d;
   } catch(e) {
     if(current()&&!state.accepted)transportAcceptFeedback(id,'transport_req_accept_network');
   } finally {
@@ -8810,30 +8821,46 @@ window.acceptTransportReq = async function(reqId) {
   }
 };
 
-window.rejectTransportReq = async function(reqId) {
-  if(transportAcceptState(reqId))return;
-  if(!confirm((TRANSLATIONS[lang]||TRANSLATIONS['ru']).transport_req_confirm_reject||'Отклонить запрос?')) return;
-  var tk = typeof getToken === 'function' ? getToken() : null;
-  if(!tk) return;
-  try {
-    await fetch(API_BASE + '/api/transport-requests/' + reqId + '/reject', {method:'POST', headers:{'Authorization':'Bearer '+tk}});
+window.rejectTransportReq = async function(reqId, reviewed=false) {
+  const owner=user,tk=typeof getToken==='function'?getToken():null,epoch=_transportAcceptEpoch;
+  if(!owner||!tk){showToastWarn(lang==='ge'?'შედით ანგარიშში':'Войдите в аккаунт');return;}
+  if(!Number.isSafeInteger(reqId)||reqId<=0||transportAcceptState(reqId))return;
+  const pending=window.rejectTransportReq.pending||(window.rejectTransportReq.pending=new Set()),key=tk+':'+reqId;
+  if(pending.has(key))return;
+  if(!reviewed&&!confirm((TRANSLATIONS[lang]||TRANSLATIONS.ru).transport_req_confirm_reject||'Отклонить запрос?'))return;
+  pending.add(key);
+  const current=()=>user===owner&&getToken()===tk&&epoch===_transportAcceptEpoch;
+  const fail=()=>showToastWarn(lang==='ge'?'მოთხოვნის უარყოფა ვერ მოხერხდა. განაახლეთ სია.':'Не удалось отклонить запрос. Обновите список.');
+  try{
+    const response=await fetch(API_BASE+'/api/transport-requests/'+reqId+'/reject',{
+      method:'POST',headers:{Authorization:'Bearer '+tk},credentials:'omit',redirect:'error'
+    });
+    const data=await response.json();
+    if(!current())return;
+    if(!response.ok||data?.ok!==true||data.request_id!==reqId||data.status!=='rejected'){fail();return;}
     await loadIncomingTransportRequests();
+    if(!current())return;
     if(typeof refreshNotifications==='function')refreshNotifications();
-  } catch(e) {}
+    return true;
+  }catch(e){if(current())fail();}
+  finally{pending.delete(key);}
 };
 
 // ── Мои отклики на транспорт (грузовладелец) ─────────────────────────────────
 async function loadMyTransportRequestsOut() {
   var tk = typeof getToken === 'function' ? getToken() : null;
-  const owner=user,current=()=>user===owner&&getToken()===tk;
-  if(!owner)return;
-  if(!tk) return;
+  if(!user||!tk)return;
+  const seq=(loadMyTransportRequestsOut.seq||0)+1;
+  loadMyTransportRequestsOut.seq=seq;
+  const owner=user,current=()=>user===owner&&getToken()===tk&&loadMyTransportRequestsOut.seq===seq;
   try {
     var r = await fetch(API_BASE + '/api/transport-requests/my', {headers: {'Authorization': 'Bearer ' + tk}});
     var d = await r.json();
-    if(!r.ok||!current())return;
-    renderMyTransportRequestsOut(d.requests || []);
-  } catch(e) {}
+    if(!current())return;
+    if(!r.ok||!Array.isArray(d.requests)){globalThis.CaucasResponses?.failed('requests');return;}
+    globalThis.CaucasResponses?.requests(d.requests,d.total);
+    renderMyTransportRequestsOut(d.requests);
+  } catch(e) {if(current())globalThis.CaucasResponses?.failed('requests');}
 }
 
 function renderMyTransportRequestsOut(requests) {
@@ -8857,14 +8884,29 @@ function renderMyTransportRequestsOut(requests) {
   }).join('');
 }
 
-window.cancelMyTransportReq = async function(reqId) {
-  if(!confirm((TRANSLATIONS[lang]||TRANSLATIONS['ru']).transport_req_confirm_cancel||'Отозвать отклик?')) return;
-  var tk = typeof getToken === 'function' ? getToken() : null;
-  if(!tk) return;
-  try {
-    await fetch(API_BASE + '/api/transport-requests/' + reqId, {method:'DELETE', headers:{'Authorization':'Bearer '+tk}});
+window.cancelMyTransportReq = async function(reqId, reviewed=false) {
+  const owner=user,tk=typeof getToken==='function'?getToken():null,epoch=_transportAcceptEpoch;
+  if(!owner||!tk){showToastWarn(lang==='ge'?'შედით ანგარიშში':'Войдите в аккаунт');return;}
+  if(!Number.isSafeInteger(reqId)||reqId<=0)return;
+  const pending=window.cancelMyTransportReq.pending||(window.cancelMyTransportReq.pending=new Set()),key=tk+':'+reqId;
+  if(pending.has(key))return;
+  if(!reviewed&&!confirm((TRANSLATIONS[lang]||TRANSLATIONS.ru).transport_req_confirm_cancel||'Отозвать отклик?'))return;
+  pending.add(key);
+  const current=()=>user===owner&&getToken()===tk&&epoch===_transportAcceptEpoch;
+  const fail=()=>showToastWarn(lang==='ge'?'მოთხოვნის გაუქმება ვერ მოხერხდა. განაახლეთ სია.':'Не удалось отозвать запрос. Обновите список.');
+  try{
+    const response=await fetch(API_BASE+'/api/transport-requests/'+reqId,{
+      method:'DELETE',headers:{Authorization:'Bearer '+tk},credentials:'omit',redirect:'error'
+    });
+    const data=await response.json();
+    if(!current())return;
+    if(!response.ok||data?.ok!==true||data.request_id!==reqId||data.status!=='canceled'){fail();return;}
     await loadMyTransportRequestsOut();
-  } catch(e) {}
+    if(!current())return;
+    if(!reviewed&&typeof showToast==='function')showToast(lang==='ge'?'მოთხოვნა გაუქმდა':'Запрос отозван');
+    return true;
+  }catch(e){if(current())fail();}
+  finally{pending.delete(key);}
 };
 
 // ── Подписки на транспорт ─────────────────────────────────────────────────────
