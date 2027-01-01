@@ -188,7 +188,7 @@ window.loadYmapsLazy = function(cb, onError) {
 <title data-i18n-title-ru="CaucasHub.ge — Биржа грузов Кавказа" data-i18n-title-ge="CaucasHub.ge — კავკასიის სატვირთო ბირჟა">CaucasHub.ge — Биржа грузов Кавказа</title>
 
 
-<link rel="stylesheet" href="styles.css?v=20261230-mobile-header">
+<link rel="stylesheet" href="styles.css?v=20270101-reputation">
 <link rel="stylesheet" href="mobile-search.css?v=20261230-mobile-search" media="(max-width: 768px)">
 <link rel="stylesheet" href="desktop-market.css?v=20261230-cab" media="(min-width: 769px)">
 <link rel="stylesheet" href="cabinet.css?v=20261230-rates">
@@ -1417,6 +1417,7 @@ window.loadYmapsLazy = function(cb, onError) {
     <div class="as-body">
       <div class="as-identity">
         <svg class="as-scene" viewBox="0 0 510 140" fill="none" aria-hidden="true">
+<g id="chFreightScene">
 <circle cx="373" cy="56" r="36" fill="#ffdc85"/>
 <path d="M97 66h64m-38-5h17m130-37h42m-10-5h23m69 14h55m-15-6h59" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
 <path d="m0 119 83-31 32 6 46-36 19 8 25-13 23 6 30-22 37 22 24-10 20 8 19 12 85-26 67 32v65H0" fill="#d7e3f2"/>
@@ -1447,6 +1448,7 @@ window.loadYmapsLazy = function(cb, onError) {
 <path d="M42 53h49v7H42zm54 0h21v7H96z" fill="#8194a9"/>
 <path d="M3 51h7m16 0h6m61 0h7m20 0h5" stroke="#ffb73a" stroke-width="1.8"/>
 <circle cx="17" cy="57" r="8.5" fill="#182239"/><circle cx="17" cy="57" r="4.6" fill="#e2e7ee"/><circle cx="17" cy="57" r="2.4" fill="#546989"/><circle cx="34" cy="57" r="8.5" fill="#182239"/><circle cx="34" cy="57" r="4.6" fill="#e2e7ee"/><circle cx="34" cy="57" r="2.4" fill="#546989"/><circle cx="122" cy="57" r="8.5" fill="#182239"/><circle cx="122" cy="57" r="4.6" fill="#e2e7ee"/><circle cx="122" cy="57" r="2.4" fill="#546989"/><circle cx="140" cy="57" r="8.5" fill="#182239"/><circle cx="140" cy="57" r="4.6" fill="#e2e7ee"/><circle cx="140" cy="57" r="2.4" fill="#546989"/><circle cx="170" cy="57" r="8.5" fill="#182239"/><circle cx="170" cy="57" r="4.6" fill="#e2e7ee"/><circle cx="170" cy="57" r="2.4" fill="#546989"/>
+</g>
 </g>
 </svg>
         <div class="as-avatar" aria-hidden="true"></div>
@@ -1867,7 +1869,7 @@ window.loadYmapsLazy = function(cb, onError) {
 <script src="api.js?v=20261230-cards"></script>
 <script src="route-distance.js?v=20261030-road-distance"></script>
 <script src="location-presentation.js?v=20261030-address-language"></script>
-<script src="public-profile.js?v=20261030-public-profile"></script>
+<script src="public-profile.js?v=20270101-reputation"></script>
 <script src="main.js?v=20270101-account"></script>
 <script src="account-settings.js?v=20270101-account"></script>
 <script src="profile-menu.js?v=20261231-profile"></script>
@@ -2299,7 +2301,11 @@ window.loadYmapsLazy = function(cb, onError) {
 </div>
 <div id="publicProfileOverlay" class="public-profile-overlay" hidden>
  <section id="publicProfileDialog" class="public-profile-dialog" role="dialog" aria-modal="true" aria-labelledby="publicProfileTitle" tabindex="-1">
-  <header class="public-profile-header"><h2 id="publicProfileTitle">Публичный профиль</h2><button type="button" id="publicProfileClose" aria-label="Закрыть профиль">✕</button></header>
+  <header class="public-profile-header">
+   <button id="publicProfileBack" data-public-profile-action="back" type="button" aria-label="К предыдущему профилю" hidden><svg class="pp-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+   <h2 id="publicProfileTitle">Публичный профиль</h2>
+   <button type="button" id="publicProfileClose" aria-label="Закрыть профиль"><svg class="pp-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 5.5 18.5 18.5M18.5 5.5l-13 13"/></svg></button>
+  </header>
   <div id="publicProfileBody" class="public-profile-body" aria-live="polite"></div>
  </section>
 </div>

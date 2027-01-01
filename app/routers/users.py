@@ -10,7 +10,7 @@ from app.models.user import User, UserPlan, UserRole
 from app.routers.loads import require_user         # same User dependency as auth
 from app.routers.auth import require_user as require_user_obj  # возвращает User object
 from pydantic import BaseModel, Field, StrictBool, field_validator
-from typing import Optional
+from typing import Annotated, Literal, Optional
 import re as _re
 
 from app.carrier_profile import CarrierProfileFields
@@ -621,10 +621,14 @@ async def admin_unblock_user(
 
 
 @router.get("/{user_id}/profile")
-async def get_public_profile(user_id: int, limit: int = Query(10, ge=1, le=50),
-                             offset: int = Query(0, ge=0), db: AsyncSession = Depends(get_db)):
+async def get_public_profile(
+    user_id: int, limit: int = Query(10, ge=1, le=50), offset: int = Query(0, ge=0),
+    db: AsyncSession = Depends(get_db),
+    score: Annotated[Optional[int], Query(ge=1, le=5)] = None,
+    sort: Literal["newest", "oldest", "lowest", "highest"] = "newest",
+):
     from app.services.public_profiles import public_profile
-    return await public_profile(db, user_id, limit=limit, offset=offset)
+    return await public_profile(db, user_id, limit=limit, offset=offset, score=score, sort=sort)
 
 
 @router.get("/{user_id}")

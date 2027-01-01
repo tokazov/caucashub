@@ -53,11 +53,13 @@ def _author(user):
     return {'id': user.id, 'name': _name(user), 'role': _role(user), 'available': True}
 
 
-async def public_profile(db, user_id, *, limit=10, offset=0):
+async def public_profile(db, user_id, *, limit=10, offset=0, score=None, sort="newest"):
     user = await db.get(User, user_id)
     if not _available(user):
         raise HTTPException(404, 'Профиль недоступен')
-    rating = public_rating_fields((await public_ratings(db, [user_id])).get(user_id))
+    summary = (await public_ratings(db, [user_id], include_breakdown=True)).get(user_id, {})
+    rating = public_rating_fields(summary)
+    score_counts = summary.get("score_counts", [0] * 5)
     completed = (await db.execute(select(func.count(Deal.id)).where(
         confirmed_completed_deal(), or_(Deal.shipper_id == user_id, Deal.carrier_id == user_id)))).scalar_one()
     from app.services.city_identity import _canonical_registry
@@ -66,9 +68,19 @@ async def public_profile(db, user_id, *, limit=10, offset=0):
     profile = {'id': user.id, 'name': _name(user), 'company_name': _public_name(user.company_name),
                'role': _role(user), 'city': city.name_ru if city else None, 'is_verified': bool(user.is_verified),
                **rating, 'completed_deals_count': completed}
-    rows = (await db.execute(select(DealReview).join(Deal, Deal.id == DealReview.deal_id).where(
+    # Filtering affects only the page and its total, never the public summary.
+    newest = (DealReview.created_at.desc(), DealReview.id.desc())
+    order = {
+        "newest": newest,
+        "oldest": (DealReview.created_at.asc(), DealReview.id.asc()),
+        "lowest": (DealReview.score.asc(), *newest),
+        "highest": (DealReview.score.desc(), *newest),
+    }[sort]
+    query = select(DealReview).join(Deal, Deal.id == DealReview.deal_id).where(
         DealReview.recipient_id == user_id, eligible_public_review())
-        .order_by(DealReview.created_at.desc(), DealReview.id.desc()).limit(limit).offset(offset))).scalars().all()
+    if score is not None:
+        query = query.where(DealReview.score == score)
+    rows = (await db.execute(query.order_by(*order).limit(limit).offset(offset))).scalars().all()
     author_ids = {row.rater_id for row in rows}
     authors = {author.id: author for author in (await db.execute(
         select(User).where(User.id.in_(author_ids)))).scalars().all()} if author_ids else {}
@@ -83,6 +95,6 @@ async def public_profile(db, user_id, *, limit=10, offset=0):
                         'comment': _text(row.comment, 2000) if visible else None,
                         'public_comment': visible, 'created_at': created.isoformat() if created else None,
                         'author': author})
-    total = rating['review_count']
-    return {'profile': profile, 'reviews': reviews, 'total': total,
+    total = rating['review_count'] if score is None else score_counts[score - 1]
+    return {'profile': profile, 'reviews': reviews, 'total': total, 'score_counts': score_counts,
             'limit': limit, 'offset': offset, 'has_more': offset + len(reviews) < total}

@@ -76,7 +76,7 @@ test('all production frontend PDF entrypoints delegate without token anchors; fi
  assert.match(main,/downloadPDF\(deal\.id,deal\.deal_number\|\|'deal',this\)/);
  assert.ok(html.indexOf('id="sLegalNameKa"')>html.indexOf('id="settingsOverlay"'));
  assert.match(html,/main\.js\?v=20270101-account"/);
- assert.match(html,/styles\.css\?v=20261230-mobile-header"/);
+ assert.match(html,/styles\.css\?v=20270101-reputation"/);
  assert.ok(html.indexOf('id="documentRequisitesNotice"')<html.indexOf('</body>'));
 });
 
