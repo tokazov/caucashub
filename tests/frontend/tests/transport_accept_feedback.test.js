@@ -13,9 +13,9 @@ const request=(status='active')=>({id:11,status:'pending',shipper_id:7,shipper_n
 function harness(t,locale='ru'){
   const dom=new JSDOM('<div id="myTransportRequestsIn"></div>',{url:'http://fixture.test/',runScripts:'outside-only'}),w=dom.window;
   t.after(()=>w.close());
-  const calls={requests:[],warnings:[],incoming:0,cabinet:0,notifications:0};
+  const calls={requests:[],success:[],warnings:[],incoming:0,cabinet:0,notifications:0};
   Object.assign(w,{user:{userId:8},token:'token-a',lang:locale,getToken:()=>w.token,API_BASE:'http://fixture.test',AbortSignal,
-    showToastWarn:value=>calls.warnings.push(value),loadIncomingTransportRequests:async()=>{calls.incoming++;},
+    showToast:(value,color)=>calls.success.push([value,color]),showToastWarn:value=>calls.warnings.push(value),loadIncomingTransportRequests:async()=>{calls.incoming++;},
     loadCabinetData:async()=>{calls.cabinet++;},refreshNotifications:()=>{calls.notifications++;},_lsDel(){},closeModal(){}});
   w.respond=async()=>response();
   w.fetch=async(url,options)=>{calls.requests.push({url,options});return w.respond(url,options);};
@@ -35,12 +35,12 @@ for(const locale of ['ru','ge']){
     const h=harness(t,locale),held=deferred();
     h.w.loadIncomingTransportRequests=()=>{h.calls.incoming++;return held.promise;};
     const pending=h.w.acceptTransportReq(11);await settle();
-    assert.deepEqual(h.calls.warnings,[h.text('transport_req_accept_success')]);
+    assert.deepEqual(h.calls.success,[[h.text('transport_req_accept_success'),'#17784f']]);assert.deepEqual(h.calls.warnings,[]);
     assert.equal(h.calls.cabinet,1,'Cabinet refresh must start even while incoming refresh is slow');
     assert.equal(h.calls.notifications,1);assert.equal(h.button().disabled,true);assert.equal(h.reject().disabled,true);
     await h.w.acceptTransportReq(11);assert.equal(h.calls.requests.length,1);
     held.reject(Error('Isolated refresh failure'));await pending;
-    assert.equal(h.calls.warnings.length,1,'A committed POST must not become a false failure');
+    assert.equal(h.calls.success.length,1);assert.equal(h.calls.warnings.length,0,'A committed POST must not become a false failure');
     assert.equal(h.feedback(),h.text('transport_req_accept_success'));assert.equal(h.button().disabled,true);
   });
 
@@ -115,7 +115,7 @@ test('acceptance works without AbortSignal.timeout and clears its legacy timeout
   await h.w.acceptTransportReq(11);
   assert.equal(h.calls.requests.length,1);assert.equal(h.calls.requests[0].options.method,'POST');
   assert.equal(h.calls.requests[0].options.signal.aborted,false);assert.equal(timers.size,0);
-  assert.deepEqual(h.calls.warnings,[h.text('transport_req_accept_success')]);
+  assert.deepEqual(h.calls.success,[[h.text('transport_req_accept_success'),'#17784f']]);assert.deepEqual(h.calls.warnings,[]);
 });
 
 test('the fallback timeout includes a hanging JSON body and aborts when supported',async t=>{

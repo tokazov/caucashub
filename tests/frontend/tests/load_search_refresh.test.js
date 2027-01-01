@@ -80,3 +80,18 @@ for(const path of ['api.js','frontend/api.js']){
  assert.equal(h.ctx._loadsLoading,false);assert.match(h.nodes.cargoList.innerHTML,/Нет данных/);assert.equal(h.renders.length,0);
  });
 }
+
+test('late marketplace refresh preserves the cabinet eligibility of active and taken loads',async()=>{
+ const {ctx}=sync('frontend/api.js',[]),held=defer();
+ const code=readFileSync(new URL('../../../frontend/api.js',import.meta.url),'utf8');
+ const begin=code.indexOf('function mapServerLoad(l){');
+ Object.assign(ctx,{user:{userId:7},getToken:()=> 'fixture',decodeJwtUserId:()=>7,displayLoadingDay:()=>'',loadDateISO:()=>''});
+ vm.runInContext(code.slice(begin,code.indexOf('\n}',begin)+2),ctx);
+ ctx.CaucasAPI.getMyLoads=()=>held.promise;
+ const inFlight=ctx.syncLoadsFromServer();
+ await Promise.resolve();
+ const saved=[{id:53,status:'active'},{id:54,status:'taken'},{id:55,status:'expired'}];
+ ctx._myLoads=saved.map(row=>({...row,fromServer:true}));
+ held.resolve(saved);await inFlight;
+ assert.deepEqual(ctx._myLoads.map(r=>[r.id,r.status]),[[55,'expired'],[54,'taken'],[53,'active']]);
+});

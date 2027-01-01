@@ -6,6 +6,7 @@
 const siteHeader = require('./header_steps.cjs');
 const {backToDeals, openDeal} = require('./deal_steps.cjs');
 const openCabinetTab = require('./cabinet_steps.cjs');
+const {backToResponses, openResponse, reviewAcceptance} = require('./response_steps.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -101,7 +102,7 @@ async function register(page,role,label,number){
  return account;
 }
 async function tab(page,configuration,name){
- if(configuration.mobile)await backToDeals(page);
+ if(configuration.mobile){await backToDeals(page);await backToResponses(page);}
  const selector=(configuration.mobile?'.bitem':'.nav-tab')+'[onclick*="showSection(\''+name+'\'"]';
  await page.locator(selector).first().click();
  await page.locator('#sec-'+(name==='orders'?'orders':name)+'.active').waitFor({state:'visible'});
@@ -198,6 +199,14 @@ async function cargoPath(shipper,carrier,configuration,accounts,label){
  const load=await publishLoad(shipper,configuration,label);
  const response=await searchLoadAndRespond(carrier,configuration,load,label);
  if(notificationsEnabled)await notificationSteps.afterRequest({owner:shipper,actor:carrier,source:'cargo',requestId:response.response_id,accounts,ownerRole:'shipper',actorRole:'carrier'});
+ await cabinetTab(shipper,configuration,'inbox');
+ const incoming=await openResponse(shipper,'l',response.response_id,load.id);
+ await incoming.locator('[data-cr-accept]').waitFor({state:'visible'});
+ assert.equal(await incoming.locator('a[href^="tel:"],a[href^="mailto:"]').count(),0);
+ await cabinetTab(carrier,configuration,'responses');
+ const sent=await openResponse(carrier,'r',response.response_id);
+ await sent.locator('[data-cr-withdraw]').waitFor({state:'visible'});
+ assert.equal(await sent.locator('a[href^="tel:"],a[href^="mailto:"]').count(),0);
  await cabinetTab(shipper,configuration,'loads');
  const card=shipper.locator('#myLoadsList .cab-load-card').first();
  await card.locator('.cab-accept-btn').waitFor({state:'visible'});
@@ -246,11 +255,21 @@ async function transportPath(shipper,carrier,configuration,accounts,label){
  const requested=await clickRequest(shipper,'#transportRequestOverlay .btn-primary','/api/transport/'+created.offer.id+'/request','POST',201);
  await shipper.locator('#transportRequestOverlay').waitFor({state:'hidden'});
  if(notificationsEnabled)await notificationSteps.afterRequest({owner:carrier,actor:shipper,source:'transport',requestId:requested.request.id,accounts,ownerRole:'carrier',actorRole:'shipper'});
- await cabinetTab(carrier,configuration,'transport-requests-in');
- const incoming=carrier.locator('#myTransportRequestsIn > div').filter({hasText:label+' cargo'}).first();
- await incoming.locator('button[onclick^="acceptTransportReq("]').waitFor({state:'visible'});
- assert.equal(await incoming.locator('a[href^="tel:"]:visible').count(),0);
- const accepted=await clickRequest(carrier,'#myTransportRequestsIn button[onclick^="acceptTransportReq("]','/api/transport-requests/'+requested.request.id+'/accept','POST',200);
+ await cabinetTab(carrier,configuration,'inbox');
+ const incoming=await openResponse(carrier,'t',requested.request.id,created.offer.id);
+ assert.ok((await incoming.innerText()).includes(label+' cargo'));
+ assert.equal(await incoming.locator('a[href^="tel:"],a[href^="mailto:"]').count(),0);
+ const acceptPath='/api/transport-requests/'+requested.request.id+'/accept';
+ const attempts=()=>diagnostics.mutations.filter(item=>item.method==='POST'&&item.path===acceptPath).length;
+ const before=attempts();
+ const dialog=await reviewAcceptance(carrier,incoming,requested.request.id);
+ assert.match(await dialog.innerText(),/Тбилиси.*Батуми/s);
+ await carrier.keyboard.press('Escape');
+ await dialog.waitFor({state:'hidden'});
+ assert.equal(attempts(),before,'Cancel must not submit a request');
+ await reviewAcceptance(carrier,incoming,requested.request.id);
+ const accepted=await clickRequest(carrier,'#crConfirm [data-cr-approve]',acceptPath,'POST',200);
+ assert.equal(attempts(),before+1,'Confirmation must submit exactly once');
  assert.ok(accepted.deal_id);
  if(notificationsEnabled)await notificationSteps.afterAccept({shipper,carrier,source:'transport',dealId:accepted.deal_id,accounts});
  await incoming.locator('a[href^="tel:"]').waitFor({state:'visible'});

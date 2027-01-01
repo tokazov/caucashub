@@ -424,6 +424,7 @@ function mapServerLoad(l){
   return {
     id:        l.id,
     serverId:  l.id,
+    status:    l.status,
     userId:    l.user_id || null,   // ← владелец груза
     from:      l.from  || '',
     from2:     l.from2 || l.from || '',

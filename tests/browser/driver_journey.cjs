@@ -1,6 +1,7 @@
 /* Driver intent, task selection and transport details on the disposable fixture. */
 const siteHeader = require('./header_steps.cjs');
 const openCabinetTab = require('./cabinet_steps.cjs');
+const {openResponse} = require('./response_steps.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -110,8 +111,9 @@ async function registerDriver(page,mobile){
   result.checks.push('both-explicit-task-choice-is-persisted-without-role-change-or-automatic-request');
   await logout(mobile);await login(mobile,otherBoth);await section(mobile,true,'loads');await mobile.waitForFunction(()=>window.CaucasMarketplace?.mode()===null);
   assert.equal(requestPosts,0);assert.equal(profileWrites,0);result.checks.push('task-choice-does-not-leak-between-accounts');
-  await logout(mobile);await login(mobile,legacy);await section(mobile,true,'orders');await openCabinetTab(mobile,'transport-requests-out');
-  await mobile.locator('#myTransportRequestsOut [data-platform-chat-id="'+oldRequest.id+'"]').waitFor({state:'visible'});await mobile.locator('#myTransportRequestsOut [data-platform-chat-id="'+oldRequest.id+'"]').click();
+  await logout(mobile);await login(mobile,legacy);await section(mobile,true,'orders');await openCabinetTab(mobile,'responses');
+  const sentOffer=await openResponse(mobile,'q',oldRequest.id);
+  await sentOffer.locator('[data-platform-chat-id="'+oldRequest.id+'"]').waitFor({state:'visible'});await sentOffer.locator('[data-platform-chat-id="'+oldRequest.id+'"]').click();
   await mobile.locator('#platformMessageText').waitFor({state:'visible'});assert.equal(await mobile.locator('#marketplaceTaskBar').isVisible(),false);
   result.checks.push('legacy-request-and-private-chat-remain-accessible-in-driver-mode');
   const desktop=await view(false);await login(desktop,both);await section(desktop,false,'loads');await choose(desktop,'shipper');await details(desktop,false,offer.id);
