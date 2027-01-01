@@ -68,4 +68,21 @@ async function editLoad(page, id) {
   await page.locator('#postOverlay').waitFor({state: 'visible'});
 }
 
-Object.assign(module.exports, {backToLoads, loadMarker, openLoad, editLoad});
+async function backToTransport(page) {
+  const back = page.locator('#myTransportList [data-mt="back"]:visible');
+  if (await back.isVisible()) {
+    await back.click();
+    await page.locator('#myTransportList [data-mt="open"]').first().waitFor({state: 'visible'});
+  }
+}
+
+async function openTransport(page, id) {
+  if (!Number.isSafeInteger(id) || id <= 0) throw Error('A numeric fixture offer ID is required');
+  await backToTransport(page);
+  await page.locator('#myTransportList [data-mt="open"][data-id="' + id + '"]').click();
+  const detail = page.locator('#myTransportList .mt-detail[data-id="' + id + '"]');
+  await detail.waitFor({state: 'visible'});
+  return detail;
+}
+
+Object.assign(module.exports, {backToLoads, loadMarker, openLoad, editLoad, backToTransport, openTransport});

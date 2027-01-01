@@ -3212,7 +3212,10 @@ function switchCabTab(tab, el){
  if(tab === 'loads') renderCabLoads();
  if(tab === 'responses') renderCabResponses();
  if(tab === 'subscriptions') { loadSubscriptions(); if(typeof applyLang==='function') applyLang(lang); }
- if(tab === 'my-transport') loadMyTransportOffers();
+ if(tab === 'my-transport'){
+   if(globalThis.CaucasMyTransport&&globalThis.CaucasCabinet)loadIncomingTransportRequests();
+   else loadMyTransportOffers();
+ }
  if(tab === 'transport-requests-in') loadIncomingTransportRequests();
  if(tab === 'transport-requests-out') loadMyTransportRequestsOut();
  if(tab === 'transport-subs') { loadMyTransportSubs(); if(typeof applyLang==='function') applyLang(lang); var _T2=TRANSLATIONS[lang]||TRANSLATIONS['ru']; var _f=document.getElementById('tsSubFrom'); if(_f&&_T2.transport_sub_from_ph) _f.placeholder=_T2.transport_sub_from_ph; var _t=document.getElementById('tsSubTo'); if(_t&&_T2.transport_sub_to_ph) _t.placeholder=_T2.transport_sub_to_ph; }
@@ -8283,6 +8286,7 @@ window.submitTransportRequest = async function() {
 
 // Форма размещения транспортного предложения
 var _editingTransportOffer=null;
+var _transportOfferPosted=false;
 var _transportOfferOpenId=0;
 var _transportOfferSaveId=0;
 var _myTransportOffers=[];
@@ -8451,7 +8455,8 @@ function resetTransportOfferEditor(clearDraft=false){
   var wasEditing=!!_editingTransportOffer;
   _transportOfferOpenId++;_editingTransportOffer=null;
   if(clearDraft){_transportOfferSaveId++;_transportOfferSubmitting=false;_myTransportOffers=[];}
-  if(wasEditing||clearDraft){
+  if(wasEditing||clearDraft||_transportOfferPosted){
+    _transportOfferPosted=false;
     window.CaucasLocations?.close?.(false);
     for(const id of ['ptFrom','ptTo','ptCapacity','ptDateFrom','ptDateTo','ptPrice','ptNotes']){
       var input=document.getElementById(id);if(input)input.value='';
@@ -8478,25 +8483,51 @@ function showTransportOfferForm(){
   if(window.CaucasLocations)window.CaucasLocations.warm();
   else{_setupCityAutocomplete('ptFrom',{lang:lang});_setupCityAutocomplete('ptTo',{lang:lang});}
 }
+// /my returns 50 rows by default. Older offers must remain editable even when
+// the latest 50 ads are all archived. Never mix pages from different sessions.
+async function completeTransportPages(first,tk,current){
+  const rows=first.offers.slice(),ids=new Set(rows.map(row=>row.id));
+  if(!rows.length||!Number.isSafeInteger(first.total)||ids.size!==rows.length)throw Error('Incomplete transport list');
+  while(rows.length<first.total){
+    if(!current())return [];
+    const result=await fetch(API_BASE+'/api/transport/my?limit=200&offset='+rows.length,{
+      headers:{Authorization:'Bearer '+tk},cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(10000)
+    });
+    const page=await result.json();
+    if(!current())return [];
+    if(!result.ok||page?.total!==first.total||!Array.isArray(page.offers)||!page.offers.length)throw Error('Incomplete transport list');
+    for(const offer of page.offers){
+      if(ids.has(offer.id))throw Error('Transport list changed');
+      ids.add(offer.id);rows.push(offer);
+    }
+  }
+  if(rows.length!==first.total)throw Error('Incomplete transport list');
+  return rows;
+}
 window.editMyTransportOffer=async function(offerId){
   if(_transportOfferSubmitting)return;
   var id=Number(offerId),tk=typeof getToken==='function'?getToken():null,owner=user;
   if(!tk||!owner){openAuth('login');return;}
   if(!Number.isSafeInteger(id)||id<=0)return;
   var ticket=++_transportOfferOpenId;
-  var current=()=>ticket===_transportOfferOpenId&&user===owner&&getToken()===tk;
+  const ownerId=Number(owner.userId??owner.id??globalThis.currentUserId);
+  var current=()=>ticket===_transportOfferOpenId&&user===owner&&getToken()===tk&&
+    (!ownerId||Number(user.userId??user.id??globalThis.currentUserId)===ownerId);
   try{
-    var response=await fetch(API_BASE+'/api/transport/my',{headers:{Authorization:'Bearer '+tk},signal:AbortSignal.timeout(10000)});
+    var response=await fetch(API_BASE+'/api/transport/my',{headers:{Authorization:'Bearer '+tk},cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(10000)});
     var data=await response.json();if(!current())return;
     if(!response.ok||!Array.isArray(data?.offers))throw Error(transportOfferText('transport_edit_load_error','Не удалось загрузить предложение'));
+    if(data.total>data.offers.length)data.offers=await completeTransportPages(data,tk,current);
+    if(!current())return;
     var offer=data.offers.find(row=>row&&row.id===id);
-    var ownerId=Number(owner.userId??owner.id??(typeof currentUserId==='undefined'?null:currentUserId));
     if(!offer||offer.status!=='active'||(Number.isSafeInteger(ownerId)&&ownerId>0&&offer.user_id!=null&&Number(offer.user_id)!==ownerId)){
       showToastWarn(transportOfferText('transport_edit_unavailable','Предложение недоступно для редактирования'));return;
     }
+    const snapshot=_myTransportOffers.some(row=>row.id===id)?_myTransportOffers:[..._myTransportOffers,offer];
     resetTransportOfferEditor(true);
     ticket=_transportOfferOpenId;
-    _myTransportOffers=data.offers;
+    // Opening this editor must not replace the current list with an older read.
+    _myTransportOffers=snapshot;
     var editor={id,owner,token:tk,original:offer,baseline:null,endpoints:{}};
     _editingTransportOffer=editor;
     for(const [key,field]of Object.entries({from_city:'ptFrom',to_city:'ptTo',truck_type:'ptTruckType',capacity_kg:'ptCapacity',price:'ptPrice',notes:'ptNotes'})){
@@ -8554,9 +8585,9 @@ window.submitTransportOffer = async function() {
   var errEl    = document.getElementById('ptError');
   if(errEl) errEl.style.display = 'none';
 
-  if(!from.trim() || !to.trim()){ if(errEl){ errEl.textContent='Укажите маршрут'; errEl.style.display='block'; } return; }
+  if(!from.trim() || !to.trim()){transportOfferError(lang==='ge'?'მიუთითეთ მარშრუტი':'Укажите маршрут');return;}
   if((!editor||values.capacity_kg!==editor.baseline.capacity_kg)&&(!Number.isFinite(cap)||cap<=0||cap>100000||(!editor&&cap<100))){ if(errEl){ errEl.textContent=transportOfferText('err_transport_save','Проверьте вместимость'); errEl.style.display='block'; } return; }
-  if(!dateFrom){ if(errEl){ errEl.textContent='Укажите дату'; errEl.style.display='block'; } return; }
+  if(!dateFrom){transportOfferError(lang==='ge'?'მიუთითეთ თარიღი':'Укажите дату');return;}
   if(price!==null&&(!Number.isFinite(price)||price<0)){transportOfferError(transportOfferText('err_transport_save','Проверьте цену'));return;}
 
   var tk = typeof getToken === 'function' ? getToken() : null;
@@ -8615,7 +8646,9 @@ window.submitTransportOffer = async function() {
     transportOfferError(transportOfferText('transport_date_error','Проверьте даты'));return;
   }
   var openId=_transportOfferOpenId,saveId=++_transportOfferSaveId;
-  var current=()=>_transportOfferOpenId===openId&&_transportOfferSaveId===saveId&&(typeof user==='undefined'?null:user)===owner&&getToken()===tk;
+  const ownerId=Number(owner?.userId??owner?.id??globalThis.currentUserId);
+  var current=()=>_transportOfferOpenId===openId&&_transportOfferSaveId===saveId&&(typeof user==='undefined'?null:user)===owner&&getToken()===tk&&
+    (!ownerId||Number(owner?.userId??owner?.id??globalThis.currentUserId)===ownerId);
   _transportOfferSubmitting=true;
   if(submitButton) submitButton.disabled=true;
   var confirmed=false;
@@ -8623,7 +8656,7 @@ window.submitTransportOffer = async function() {
     var r = await fetch(API_BASE + '/api/transport/'+(editor?editor.id:''), {
       method: editor?'PATCH':'POST',
       headers: {'Authorization': 'Bearer ' + tk, 'Content-Type': 'application/json'},
-      body: JSON.stringify(payload),
+      body: JSON.stringify(payload),cache:'no-store',credentials:'omit',redirect:'error',
       signal:AbortSignal.timeout(10000),
     });
     var d = await r.json().catch(function(){ return {}; });
@@ -8642,13 +8675,17 @@ window.submitTransportOffer = async function() {
       return;
     }
     if(r.status===409&&d?.detail?.code==='duplicate_transport_offer'&&transportOfferDuplicateError(d.detail.offer_id,current))return;
-    if(r.ok && r.status === (editor?200:201) && d?.ok && Number.isSafeInteger(d.offer?.id) && d.offer.id>0 && (!editor||d.offer.id===editor.id)) {
+    if(r.ok && r.status === (editor?200:201) && d?.ok===true && Number.isSafeInteger(d.offer?.id) && d.offer.id>0 &&
+        (!editor||d.offer.id===editor.id) && (!ownerId||d.offer.user_id==null||Number(d.offer.user_id)===ownerId)) {
       confirmed=true;
+      _myTransportReadSequence++;
       if(editor){
         renderMyTransportOffers(_myTransportOffers.map(offer=>offer.id===editor.id?d.offer:offer));
         closeModal('postTransportOverlay');
         loadMyTransportOffers();loadTransportOffers();return;
       }
+      _transportOfferPosted=true;
+      renderMyTransportOffers([d.offer,..._myTransportOffers.filter(offer=>offer.id!==d.offer.id)]);
       var succ = document.getElementById('postTransportSuccess');
       if(succ) { succ.style.display = 'block'; setTimeout(function(){ if(current())succ.style.display='none'; }, 2000); }
       setTimeout(function(){ if(current()){closeModal('postTransportOverlay');loadMyTransportOffers();loadTransportOffers();} }, 1500);
@@ -8687,23 +8724,36 @@ window.showCabinet = function() {
 };
 
 // ── Мои транспортные предложения ─────────────────────────────────────────────
-async function loadMyTransportOffers() {
-  var tk = typeof getToken === 'function' ? getToken() : null;
-  var revision=globalThis._myTransportReadSequence=(globalThis._myTransportReadSequence||0)+1;
-  const owner=user,current=()=>user===owner&&getToken()===tk&&revision===globalThis._myTransportReadSequence;
-  if(!owner)return;
-  if(!tk) return;
-  try {
-    var r = await fetch(API_BASE + '/api/transport/my', {headers: {'Authorization': 'Bearer ' + tk}});
-    var d = await r.json();
-    if(!r.ok||!current())return;
-    renderMyTransportOffers(d.offers || []);
-  } catch(e) {}
+async function loadMyTransportOffers(forRequests) {
+  const tk=typeof getToken==='function'?getToken():null,owner=user;
+  if(!owner||!tk)return;
+  const version=globalThis._myTransportReadSequence=(globalThis._myTransportReadSequence||0)+1;
+  const ownerId=Number(owner.userId??owner.id??globalThis.currentUserId);
+  const incoming=typeof forRequests==='function';
+  const current=()=>user===owner&&getToken()===tk&&(!ownerId||Number(user.userId??user.id??globalThis.currentUserId)===ownerId)
+    &&(incoming?forRequests():version===globalThis._myTransportReadSequence);
+  try{
+    const response=await fetch(API_BASE+'/api/transport/my',{
+      headers:{Authorization:'Bearer '+tk},cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(10000)
+    });
+    const data=await response.json();
+    if(!current())return;
+    if(!response.ok||!Array.isArray(data?.offers))throw Error('Unavailable transport list');
+    const offers=data.total>data.offers.length?await completeTransportPages(data,tk,current):data.offers;
+    if(!current())return;
+    if(offers.some(row=>!Number.isSafeInteger(row?.id)||row.id<=0||
+       (ownerId&&row.user_id!=null&&Number(row.user_id)!==ownerId)))throw Error('Invalid transport list');
+    if((!incoming||globalThis.CaucasCabinet)&&version===globalThis._myTransportReadSequence)renderMyTransportOffers(offers);
+    return offers;
+  }catch(e){
+    if(current())globalThis.CaucasCabinet?.failed('transport');
+  }
 }
 
 function renderMyTransportOffers(offers) {
   _myTransportOffers=Array.isArray(offers)?offers:[];offers=_myTransportOffers;
   globalThis.CaucasCabinet?.update();
+  if(globalThis.CaucasMyTransport&&globalThis.CaucasCabinet)return;
   var list = document.getElementById('myTransportList');
   if(!list) return;
   if(!offers.length) {
@@ -8737,49 +8787,77 @@ function renderMyTransportOffers(offers) {
 }
 
 window.deleteMyTransportOffer = async function(offerId) {
-  if(!confirm((TRANSLATIONS[lang]||TRANSLATIONS['ru']).transport_offer_confirm_remove||'Снять предложение?')) return;
-  var tk = typeof getToken === 'function' ? getToken() : null;
-  if(!tk) return;
-  try {
-    var r = await fetch(API_BASE + '/api/transport/' + offerId, {method:'DELETE', headers:{'Authorization':'Bearer '+tk}});
-    if(r.ok) { await loadMyTransportOffers(); pushNotif('ℹ️ ' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).offer_removed||'Снято'), (TRANSLATIONS[lang]||TRANSLATIONS['ru']).offer_removed_sub||'Предложение транспорта снято', []); }
-  } catch(e) {}
+  const tk=typeof getToken==='function'?getToken():null,owner=user,id=Number(offerId);
+  if(!owner||!tk||!Number.isSafeInteger(id)||id<=0||transportBumpState(id)?.pending)return;
+  const offer=_myTransportOffers.find(row=>row.id===id),ownerId=Number(owner.userId??owner.id??globalThis.currentUserId);
+  if(offer?.status!=='active'||(ownerId&&offer.user_id!=null&&Number(offer.user_id)!==ownerId))return;
+  if(!confirm(transportOfferText('transport_offer_confirm_remove','Снять предложение?')))return;
+  const state={owner,ownerId,token:tk,epoch:_transportBumpEpoch,pending:true,removing:true};
+  const current=()=>transportBumpState(id)===state;
+  _transportBumpStates[id]=state;
+  globalThis.CaucasCabinet?.update();
+  try{
+    const response=await fetch(API_BASE+'/api/transport/'+id,{
+      method:'DELETE',headers:{Authorization:'Bearer '+tk},credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)
+    });
+    const data=await response.json();
+    if(!current())return;
+    if(!response.ok||data?.ok!==true||data.offer_id!==id||data.status!=='canceled')throw Error('Transport not withdrawn');
+  }catch(e){
+    if(current()){
+      delete _transportBumpStates[id];
+      globalThis.CaucasCabinet?.update();
+      showToastWarn(lang==='ge'?'განცხადების მოხსნა ვერ დადასტურდა. განაახლეთ სია.':'Не удалось подтвердить снятие. Обновите список.');
+    }
+    return;
+  }
+  delete _transportBumpStates[id];
+  _myTransportReadSequence++;
+  renderMyTransportOffers(_myTransportOffers.map(row=>row.id===id?{...row,status:'canceled',can_bump:false}:row));
+  pushNotif('ℹ️ '+transportOfferText('offer_removed','Снято'),transportOfferText('offer_removed_sub','Предложение транспорта снято'),[]);
+  loadIncomingTransportRequests();
+  loadTransportOffers();
+  return true;
 };
 
 // ── Входящие запросы на мой транспорт ────────────────────────────────────────
 async function loadIncomingTransportRequests() {
   var tk = typeof getToken === 'function' ? getToken() : null;
   const revision=loadIncomingTransportRequests.revision=(loadIncomingTransportRequests.revision||0)+1;
-  const owner=user,current=()=>user===owner&&getToken()===tk&&revision===loadIncomingTransportRequests.revision;
-  const fail=()=>{if(current())globalThis.CaucasCabinet?.failed('transport');};
-  const offersRevision=globalThis._myTransportReadSequence;
-  if(!owner)return;
-  if(!tk) return;
-  try {
-    // Загружаем активные предложения, потом их запросы
-    var r = await fetch(API_BASE + '/api/transport/my', {headers: {'Authorization': 'Bearer ' + tk}});
-    var d = await r.json();
+  const owner=user,ownerId=Number(owner?.userId??owner?.id??globalThis.currentUserId);
+  const current=()=>user===owner&&getToken()===tk&&revision===loadIncomingTransportRequests.revision&&
+    (!ownerId||Number(user.userId??user.id??globalThis.currentUserId)===ownerId);
+  if(!owner||!tk)return;
+  globalThis.CaucasCabinet?.loadingTransport?.();
+  try{
+    // The same private snapshot feeds My Transport and its incoming requests.
+    const rows=await loadMyTransportOffers(current);
+    if(!current()||!rows)return;
+    const offers=rows.filter(row=>row.status==='active'||row.status==='taken');
+    const byOffer=[];
+    let next=0,partial=false;
+    async function readRequests(){
+      while(current()&&next<offers.length){
+        const index=next++,offer=offers[index];
+        try{
+          const response=await fetch(API_BASE+'/api/transport/'+offer.id+'/requests',{
+            headers:{Authorization:'Bearer '+tk},cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(10000)
+          });
+          const data=await response.json();
+          if(!current())return;
+          if(!response.ok||!Array.isArray(data?.requests)||data.requests.some(req=>!Number.isSafeInteger(req?.id)||
+            req.id<=0||req.transport_offer_id!=null&&Number(req.transport_offer_id)!==offer.id)){partial=true;continue;}
+          byOffer[index]=data.requests.map(req=>({...req,_offer:offer}));
+        }catch(e){partial=true;}
+      }
+    }
+    await Promise.all(Array.from({length:Math.min(3,offers.length)},readRequests));
     if(!current())return;
-    if(!r.ok||!Array.isArray(d?.offers))return fail();
-    if(globalThis.CaucasCabinet&&offersRevision===globalThis._myTransportReadSequence)renderMyTransportOffers(d.offers);
-    var offers = d.offers.filter(function(o){ return o.status === 'active' || o.status === 'taken'; });
-    var allRequests = [];
-    var partial=false;
-    for(var i=0; i<offers.length; i++) {
-      if(!current())return;
-      try {
-        var rr = await fetch(API_BASE + '/api/transport/' + offers[i].id + '/requests', {headers: {'Authorization': 'Bearer ' + tk}});
-        var dd = await rr.json();
-        if(!current())return;
-        if(!rr.ok||!Array.isArray(dd?.requests)){partial=true;continue;}
-        (dd.requests||[]).forEach(function(req){ req._offer = offers[i]; allRequests.push(req); });
-      } catch(e2) {partial=true;}
-    }
-    if(current()){
-      renderIncomingTransportRequests(allRequests);
-      globalThis.CaucasCabinet?.incoming(allRequests,partial);
-    }
-  } catch(e) {fail();}
+    const allRequests=byOffer.flat();
+    // Avoid mirroring conversations and accepted contacts in a second hidden list.
+    if(!globalThis.CaucasCabinet||!globalThis.CaucasResponses)renderIncomingTransportRequests(allRequests);
+    globalThis.CaucasCabinet?.incoming(allRequests,partial);
+  }catch(e){if(current())globalThis.CaucasCabinet?.failed('transport');}
 }
 
 // Transport request acceptance state belongs to one account/session only.
