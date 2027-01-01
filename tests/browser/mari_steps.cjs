@@ -84,7 +84,11 @@ module.exports=async function mariSteps(page, options){
   await siteHeader.click(page, '#userAvatar');
   await page.locator('#profileOverlay button[onclick="openSettings()"]').click();
   await page.locator('#settingsOverlay').waitFor({state:'visible'});
-  await page.locator('#sRole').selectOption('both');
+  await page.locator('#settingsOverlay [data-settings-nav="profile"]').click();
+  await page.locator('#sName').waitFor({state:'visible'});
+  await page.locator('#settingsOverlay label:has(input[name="accountRole"][value="both"])').click();
+  assert.equal(await page.locator('#settingsOverlay input[name="accountRole"][value="both"]').isChecked(),true);
+  assert.equal(await page.locator('#sRole').inputValue(),'both');
   const roleSaved=page.waitForResponse(response=>new URL(response.url()).origin===new URL(page.url()).origin&&new URL(response.url()).pathname==='/api/users/me'&&response.request().method()==='PUT');
   await page.locator('#saveSettingsBtn').click();const roleResponse=await roleSaved;
   assert.equal(roleResponse.status(),200);assert.equal(roleResponse.request().postDataJSON().role,'both');assert.equal((await roleResponse.json()).role,'both');

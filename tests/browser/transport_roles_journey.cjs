@@ -37,7 +37,13 @@ async function transport(page,mobile){
 }
 async function openOffer(page,id){await page.locator('#transportList .transport-card[data-offer-id="'+id+'"]:visible').first().click();await page.locator('#transportDetailsOverlay').waitFor({state:'visible'});}
 async function saveRole(page,role){
- await page.locator('#sRole').selectOption(role);
+ await page.locator('#settingsOverlay [data-settings-nav="profile"]').click();
+ await page.locator('#sName').waitFor({state:'visible'});
+ assert.equal(await page.locator('#settingsOverlay input[name="accountRole"]:checked').inputValue(),await page.locator('#sRole').inputValue());
+ const radio='#settingsOverlay input[name="accountRole"][value="'+role+'"]';
+ await page.locator('#settingsOverlay label:has(input[name="accountRole"][value="'+role+'"])').click();
+ assert.equal(await page.locator(radio).isChecked(),true);
+ assert.equal(await page.locator('#sRole').inputValue(),role);
  const pending=page.waitForResponse(r=>r.url().split('?')[0]===BASE+'/api/users/me'&&r.request().method()==='PUT');
  await page.locator('#saveSettingsBtn').click();const response=await pending;assert.equal(response.status(),200);
  assert.equal(response.request().postDataJSON().role,role);assert.equal((await response.json()).role,role);

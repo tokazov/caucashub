@@ -327,6 +327,8 @@ async function run(configuration, index) {
     await page.locator(editMarker(loadId)).waitFor({state: 'visible'});
 
     await openSettings(page);
+    await page.locator('#settingsOverlay [data-settings-nav="security"]').click();
+    await page.locator('#passwordChangeBlock summary').waitFor({state: 'visible'});
     await page.locator('#passwordChangeBlock summary').click();
     await page.locator('#changeOldPass').fill('WrongExistingPassword!');
     await page.locator('#changeNewPass').fill(CHANGED);
@@ -387,8 +389,13 @@ async function run(configuration, index) {
     assert.equal(mineB.status, 200);
     assert.deepEqual(mineB.data.loads, []);
     await openSettings(page);
-    assert.equal(await page.locator('#sEmail').inputValue(), accountB.email);
+    if (configuration.mobile) await page.locator('#settingsOverlay [data-settings-nav="profile"]').click();
+    await page.locator('#sName').waitFor({state: 'visible'});
     assert.equal(await page.locator('#sName').inputValue(), accountB.name);
+    if (configuration.mobile) await page.locator('#settingsOverlay [data-settings-back]').click();
+    await page.locator('#settingsOverlay [data-settings-nav="contacts"]').click();
+    await page.locator('#sEmail').waitFor({state: 'visible'});
+    assert.equal(await page.locator('#sEmail').inputValue(), accountB.email);
     await page.locator('#settingsOverlay .close-btn').click();
     await screenshot(page, configuration.name + '-account-B-isolated');
 

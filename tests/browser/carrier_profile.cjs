@@ -88,6 +88,9 @@ async function openSettings(page) {
   await siteHeader.click(page, '#userAvatar');
   await page.locator('#profileOverlay button[onclick="openSettings()"]').click();
   await page.locator('#settingsOverlay').waitFor({ state: 'visible' });
+  await page.locator('#settingsOverlay [data-settings-nav="transport"]').click();
+  await page.locator('#sTruckType').waitFor({ state: 'visible' });
+  await page.locator('#sTonnage').waitFor({ state: 'visible' });
 }
 
 async function checkSettings(page, type, tonnes) {
@@ -130,7 +133,7 @@ async function saveSettings(page, type, tonnes) {
   assert.equal(await page.locator('#sTruckType').inputValue(),type??'');
   assert.equal(await page.locator('#sTonnage').inputValue(),tonnes===null?'':String(tonnes));
   const responsePromise=page.waitForResponse(response=>response.url().split('?')[0]===new URL('/api/users/me',BASE).href&&response.request().method()==='PUT');
-  await page.locator('#settingsOverlay button[onclick="saveSettings()"]').click();
+  await page.locator('#settingsOverlay #saveSettingsBtn').click();
   const response=await responsePromise;
   const profile=await response.json();
   const sent=response.request().postDataJSON();

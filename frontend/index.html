@@ -199,6 +199,7 @@ window.loadYmapsLazy = function(cb, onError) {
 <link rel="stylesheet" href="rates.css?v=20261230-rates">
 <link rel="stylesheet" href="mari-float.css?v=20261231-chat">
 <link rel="stylesheet" href="profile-menu.css?v=20261231-profile">
+<link rel="stylesheet" href="account-settings.css?v=20270101-account">
 </head>
 <body data-document="application">
 
@@ -1398,162 +1399,251 @@ window.loadYmapsLazy = function(cb, onError) {
 <div id="sDeals" class="section" style="display:none;padding:16px;max-width:600px;margin:0 auto"></div>
 
 <!-- MODAL: SETTINGS -->
-<div class="overlay" id="settingsOverlay" onclick="closeOverlay('settingsOverlay',event)">
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
-    <button class="close-btn" onclick="closeModal('settingsOverlay')"><span aria-hidden="true">✕</span><span class="cf-close-label" data-i18n="header_close">Закрыть</span></button>
-    <div class="modal-title" id="settingsTitle"><span data-i18n="None"><span data-i18n="cab_settings">⚙️ Настройки аккаунта</span></span></div>
-    <div class="modal-sub"><span data-i18n="None"><span data-i18n="cab_settings_sub">Управление профилем и уведомлениями</span></span></div>
-    <div class="form-group">
-      <label for="sName"><span data-i18n="None"><span data-i18n="reg_name_label"><span data-i18n="lbl_company_name">Имя / Название компании</span></span></span></label>
-      <input class="form-input" id="sName" placeholder="ООО ГрузТранс">
+<div class="overlay" id="settingsOverlay" onclick="if(event.target===this)accountSettings.requestClose()">
+  <div class="modal as-shell" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="as-top">
+      <button type="button" class="close-btn" onclick="accountSettings.requestClose()"><svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 5.5 18.5 18.5M5.5 18.5l13-13"/></svg><span class="cf-close-label" data-i18n="header_close">Закрыть</span></button>
+      <button type="button" data-settings-back hidden><svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5.5-6.5 6.5 6.5 6.5"/></svg><span class="cf-close-label" data-ka="უკან">Назад</span></button>
+      <h2 id="settingsTitle" tabindex="-1">Настройки аккаунта</h2>
     </div>
-    <div class="form-row">
-      <div class="form-group">
-        <label for="sPhone" data-i18n="lbl_phone">Телефон</label>
-        <!-- Фикс 3: телефон — readonly, меняется только через подтверждение кодом -->
-        <div style="display:flex;gap:6px;align-items:center">
-          <input class="form-input" id="sPhone" placeholder="+995 555 ___" readonly style="background:#f8f9fa;flex:1">
-          <button type="button" onclick="openPhoneChange()" style="background:#f7b731;color:#1a1a2e;border:none;padding:8px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap" data-i18n="btn_change_phone">✏️ Изменить</button>
+    <dialog class="as-discard" aria-labelledby="as-discard-title" aria-describedby="as-discard-description">
+      <h3 id="as-discard-title" data-ka="გავაუქმოთ ცვლილებები?">Отменить изменения?</h3>
+      <p id="as-discard-description" data-ka="დახურვისას შეუნახავი ცვლილებები დაიკარგება.">Если закрыть настройки, несохранённые изменения пропадут.</p>
+      <div>
+        <button type="button" class="as-btn" data-keep-draft data-ka="უკან">Вернуться</button>
+        <button type="button" class="as-btn" data-discard-draft data-ka="შენახვის გარეშე გასვლა">Не сохранять</button>
+      </div>
+    </dialog>
+    <div class="as-body">
+      <div class="as-identity">
+        <svg class="as-scene" viewBox="0 0 510 140" fill="none" aria-hidden="true">
+<circle cx="373" cy="56" r="36" fill="#ffdc85"/>
+<path d="M97 66h64m-38-5h17m130-37h42m-10-5h23m69 14h55m-15-6h59" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+<path d="m0 119 83-31 32 6 46-36 19 8 25-13 23 6 30-22 37 22 24-10 20 8 19 12 85-26 67 32v65H0" fill="#d7e3f2"/>
+<path d="m117 98 50-21 28-4 49-25 24 4 53 30 15-8 30-14 30-26 18 8 18-17 24 24 12-6 42 26v71H60" fill="#b7cbe0"/>
+<path d="m343 78 33-22 20-22 18 8 18-17 24 24 12-6 42 26-49-15 5-3-17 4-22-19 6 13-5-4-8 10-6-9-7 6-11-12-10 16-1-6z" fill="#f8fcff"/>
+<path d="M-9 134 87 113l61-20 75-47 25 9 53-41 39 43 31 8 21 17 19-15 25-10 29 14 45 17v52H-9Z" fill="#9db6d2"/>
+<path d="m147 94 48-29 28-19 25 9 53-41-22 42-33 17-21 29-38 8z" fill="#c4d6ea"/>
+<path d="m248 55 53-41 39 43 31 8 21 17-37-12-20-4-31-31 5 14-12-8-16 19 11-30-25 21 2-5-22 15-9-4-16 16 5-17-29 11 25-21z" fill="#f8fcff"/>
+<path d="M74 133c35-17 58-4 90-28 21-16 54-9 88-23s57-17 75-12c35 9 75 34 111 6 27-20 48-14 72-17v81H74" fill="#859fbe"/>
+<path d="m39 129 91-13 16-6 32 3 34-8 29 4 64-7 72-12 69 7 42-11 22 1v53H39" fill="#56769a"/>
+<g fill="#385778"><path transform="translate(143 119) scale(0.525)" d="M-10 0l6-12h-4l6-12h-3l5-16 6 16H3l6 12H5L11 0Z"/><path transform="translate(183 119) scale(0.8)" d="M-10 0l6-12h-4l6-12h-3l5-16 6 16H3l6 12H5L11 0Z"/><path transform="translate(170 119) scale(0.475)" d="M-10 0l6-12h-4l6-12h-3l5-16 6 16H3l6 12H5L11 0Z"/><path transform="translate(224 119) scale(0.55)" d="M-10 0l6-12h-4l6-12h-3l5-16 6 16H3l6 12H5L11 0Z"/><path transform="translate(236 119) scale(0.775)" d="M-10 0l6-12h-4l6-12h-3l5-16 6 16H3l6 12H5L11 0Z"/><path transform="translate(209 119) scale(0.4)" d="M-10 0l6-12h-4l6-12h-3l5-16 6 16H3l6 12H5L11 0Z"/><path transform="translate(456 119) scale(0.575)" d="M-10 0l6-12h-4l6-12h-3l5-16 6 16H3l6 12H5L11 0Z"/><path transform="translate(466 119) scale(0.875)" d="M-10 0l6-12h-4l6-12h-3l5-16 6 16H3l6 12H5L11 0Z"/><path transform="translate(480 119) scale(1.225)" d="M-10 0l6-12h-4l6-12h-3l5-16 6 16H3l6 12H5L11 0Z"/><path transform="translate(498 119) scale(0.925)" d="M-10 0l6-12h-4l6-12h-3l5-16 6 16H3l6 12H5L11 0Z"/><path transform="translate(508 119) scale(1.1)" d="M-10 0l6-12h-4l6-12h-3l5-16 6 16H3l6 12H5L11 0Z"/></g>
+<path d="M0 119h510v21H0z" fill="#344361"/><path d="M50 119h460" stroke="#fff" stroke-width="2"/>
+<path d="M73 130h437" stroke="#9cafc6" stroke-width="1.8" stroke-dasharray="25 17"/>
+<g transform="translate(247,54)">
+<ellipse cx="102" cy="65" rx="104" ry="2.2" fill="#23334a" opacity=".32"/>
+<rect x="1" y="2" width="135" height="48" rx="2.8" fill="#fafdff" stroke="#33466a" stroke-width="1.8"/>
+<path d="M3 5h130v4H3zm0 37h130v5H3z" fill="#e0e9f2"/>
+<path d="M10 11v29m114-29v29" stroke="#c1d3e3" stroke-width="1.35"/>
+<path d="M52 31h9l6-6-6-6h-9l5.8 6Z" fill="#283c5c"/>
+<path d="M65 31h9l6-6-6-6h-9l6 6Z" fill="#ffbd3d"/>
+<path d="M1 50h176v8H1zm0 8h5v4H1z" fill="#172541"/>
+<path d="M129 56h17V10c0-4 4-5 8-5 11 0 17 4 26 11l11 17v21h-8l-7-6h-15l-6 8z" fill="#ffbc32" stroke="#253551" stroke-width="2"/>
+<path d="M152 18h27l9 16h-36z" fill="#263550"/>
+<path d="M155 20h13v11h-13zm17 0h6l6 11h-12z" fill="#69849c"/>
+<path d="M149 47V15h29m-17 21h-6m11-21v31m-17-5h36" stroke="#996514" stroke-width="1.25"/>
+<path d="M188 39h4v9h-4zm-6 13h12v5h-12z" fill="#263550"/>
+<path d="M185 49h7v3h-7z" fill="white"/>
+<path d="M42 53h49v7H42zm54 0h21v7H96z" fill="#8194a9"/>
+<path d="M3 51h7m16 0h6m61 0h7m20 0h5" stroke="#ffb73a" stroke-width="1.8"/>
+<circle cx="17" cy="57" r="8.5" fill="#182239"/><circle cx="17" cy="57" r="4.6" fill="#e2e7ee"/><circle cx="17" cy="57" r="2.4" fill="#546989"/><circle cx="34" cy="57" r="8.5" fill="#182239"/><circle cx="34" cy="57" r="4.6" fill="#e2e7ee"/><circle cx="34" cy="57" r="2.4" fill="#546989"/><circle cx="122" cy="57" r="8.5" fill="#182239"/><circle cx="122" cy="57" r="4.6" fill="#e2e7ee"/><circle cx="122" cy="57" r="2.4" fill="#546989"/><circle cx="140" cy="57" r="8.5" fill="#182239"/><circle cx="140" cy="57" r="4.6" fill="#e2e7ee"/><circle cx="140" cy="57" r="2.4" fill="#546989"/><circle cx="170" cy="57" r="8.5" fill="#182239"/><circle cx="170" cy="57" r="4.6" fill="#e2e7ee"/><circle cx="170" cy="57" r="2.4" fill="#546989"/>
+</g>
+</svg>
+        <div class="as-avatar" aria-hidden="true"></div>
+        <div class="as-who"><b dir="auto"></b><p></p></div>
+      </div>
+      <div class="as-side">
+        <div class="as-list">
+          <button type="button" data-settings-nav="profile" aria-controls="as-profile">
+            <span class="as-tile"><svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.4" r="4"/><path d="M4.3 20.5c0-4.1 3.3-6.5 7.7-6.5s7.7 2.4 7.7 6.5"/></svg></span>
+            <span class="as-caption"><b data-ka="პროფილი">Профиль</b><small data-ka="სახელი, ქალაქი და როლი">Имя, город и роль на бирже</small></span>
+            <svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"/></svg>
+          </button>
+          <button type="button" data-settings-nav="contacts" aria-controls="as-contacts">
+            <span class="as-tile"><svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.5" width="16" height="19" rx="3"/><path d="M3 7h4m-4 5h4m-4 5h4"/><circle cx="13.3" cy="9" r="2.4"/><path d="M9.5 16.7a3.8 3.8 0 0 1 7.6 0"/></svg></span>
+            <span class="as-caption"><b data-ka="კონტაქტები">Контакты</b><small data-ka="ტელეფონი და ელფოსტა">Телефон и электронная почта</small></span>
+            <svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"/></svg>
+          </button>
+          <button type="button" data-settings-nav="transport" aria-controls="as-transport">
+            <span class="as-tile"><svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 17V5h12v12H8m-4 0H2m12-9h4l4 5v4h-2m-6 0h2m-2-4h8"/><circle cx="6" cy="17" r="2.5"/><circle cx="18" cy="17" r="2.5"/></svg></span>
+            <span class="as-caption"><b data-ka="ტრანსპორტი">Транспорт</b><small data-ka="ძარის ტიპი და ტვირთამწეობა">Тип кузова и грузоподъёмность</small></span>
+            <svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"/></svg>
+          </button>
+          <button type="button" data-settings-nav="legal" aria-controls="as-legal">
+            <span class="as-tile"><svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2.5H6A2 2 0 0 0 4 4.5v15a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM13 3v6h6M8 13h8M8 17h5"/></svg></span>
+            <span class="as-caption"><b data-ka="რეკვიზიტები">Реквизиты</b><small data-ka="მონაცემები დოკუმენტებისთვის">Данные для документов</small></span>
+            <svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"/></svg>
+          </button>
+          <div class="as-divider"></div>
+          <button type="button" data-settings-nav="notifications" aria-controls="as-notifications">
+            <span class="as-tile"><svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a7 7 0 1 1 14 0l2 7H3l2-7M10 20a2.5 2.5 0 0 0 4 0"/></svg></span>
+            <span class="as-caption"><b data-ka="შეტყობინებები">Уведомления</b><small data-ka="ელფოსტა და Telegram">Почта и Telegram</small></span>
+            <svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"/></svg>
+          </button>
+          <button type="button" data-settings-nav="security" aria-controls="as-security">
+            <span class="as-tile"><svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2q4 3 8 3v6q0 7-8 11-8-4-8-11V5q4 0 8-3Z"/><path d="m8.5 11.5 2.5 2.6 4.6-5"/></svg></span>
+            <span class="as-caption"><b data-ka="უსაფრთხოება">Безопасность</b><small data-ka="პაროლი და ანგარიშის წაშლა">Пароль и удаление аккаунта</small></span>
+            <svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5"/></svg>
+          </button>
         </div>
+        <div class="as-badge"><svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.4"/><path d="m8 12 2.7 2.7L16.4 9"/></svg><span data-ka="უფასო წვდომა">Бесплатный доступ</span></div>
       </div>
-      <div class="form-group">
-        <label for="sEmail" data-i18n="lbl_email">Email</label>
-        <input class="form-input" id="sEmail" type="email" placeholder="you@email.com" readonly style="background:#f8f9fa">
-      </div>
-    </div>
-    <!-- Виджет смены телефона (скрыт по умолчанию) -->
-    <div id="phoneChangeBlock" style="display:none;background:#fff8e6;border:1.5px solid #f7b731;border-radius:10px;padding:14px;margin-bottom:12px">
-      <div style="font-size:13px;font-weight:700;margin-bottom:10px" data-i18n="phone_change_title">📱 Смена номера телефона</div>
-      <div id="phoneChangeStep1">
-        <input class="form-input" id="sPhoneNew" type="tel" data-i18n-ph="phone_new_hint" placeholder="Новый номер (+995...)" style="margin-bottom:8px">
-        <button type="button" id="btnPhoneSend" onclick="sendPhoneCode()" data-i18n="phone_request_code" style="width:100%;background:#1a1a2e;color:#fff;border:none;padding:10px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">Отправить код на почту</button>
-        <div id="phoneChangeErr1" role="alert" style="color:#e74c3c;font-size:12px;margin-top:6px;display:none"></div>
-      </div>
-      <div id="phoneChangeStep2" style="display:none">
-        <div style="font-size:12px;color:#888;margin-bottom:8px" data-i18n="phone_code_hint">Введите код из письма для подтверждения номера.</div>
-        <input class="form-input" id="sPhoneCode" data-i18n-ph="phone_code_input" placeholder="Код из 6 цифр" inputmode="numeric" autocomplete="one-time-code" maxlength="6" style="margin-bottom:8px">
-        <button type="button" id="btnPhoneConfirm" onclick="confirmPhoneCode()" data-i18n="phone_code_confirm" style="width:100%;background:#2ecc71;color:#fff;border:none;padding:10px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">✅ Подтвердить</button>
-        <div id="phoneChangeErr2" role="alert" style="color:#e74c3c;font-size:12px;margin-top:6px;display:none"></div>
-      </div>
-      <button type="button" onclick="closePhoneChange()" data-i18n="btn_cancel_form" style="margin-top:8px;background:transparent;border:none;color:#888;font-size:12px;cursor:pointer">Отмена</button>
-    </div>
-    <div class="form-group">
-      <label for="sRole" data-i18n="lbl_you">Вы:</label>
-      <select class="form-select" id="sRole">
+      <div class="as-editor">
+        <div class="as-scroll">
+          <h3 id="as-heading" tabindex="-1"></h3>
+          <section id="as-profile" data-settings-panel="profile">
+            <div class="as-fields">
+            <div class="as-field">
+              <label for="sName" data-ka="სახელი ან კომპანიის დასახელება">Имя или название компании</label>
+              <div class="as-input"><svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.4" r="4"/><path d="M4.3 20.5c0-4.1 3.3-6.5 7.7-6.5s7.7 2.4 7.7 6.5"/></svg><input id="sName" autocomplete="name"></div>
+            </div>
+            <div class="as-field">
+              <label for="sCityAll" data-ka="ქალაქი ან რეგიონი">Город или регион</label>
+              <div class="as-input"><svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.6 10c0 5.5-7.6 11.2-7.6 11.2S4.4 15.5 4.4 10a7.6 7.6 0 0 1 15.2 0Z"/><circle cx="12" cy="10" r="2.6"/></svg><input id="sCityAll" autocomplete="off"></div>
+            </div>
+            </div>
+            <select hidden id="sRole">
         <option value="carrier" data-i18n="role_carrier_opt">🚛 Перевозчик</option>
         <option value="shipper" data-i18n="role_shipper_opt">📦 Грузовладелец</option>
         <option value="both" data-i18n="role_both_opt">🔄 Перевозчик и грузовладелец</option>
       </select>
-      <div id="sRoleHint" style="font-size:12px;color:#666;margin-top:6px" data-i18n="role_both_save_hint">Для обеих задач выберите «Перевозчик и грузовладелец» и сохраните настройки.</div>
-    </div>
-    <div class="form-group">
-      <label><span data-i18n="None"><span data-i18n="tg_label">🔔 Telegram-уведомления</span></span></label>
-      <div id="tgStatusBlock" style="margin-top:6px">
-        <!-- Заполняется через JS при загрузке профиля -->
-        <button type="button" id="tgConnectBtn" onclick="connectTelegram()" style="display:none;background:#229ED9;color:#fff;border:none;border-radius:8px;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer;width:100%">
-          📲 Подключить Telegram
-        </button>
-        <span id="tgStatusUnavailable" hidden role="status" data-i18n="tg_unknown">Не удалось проверить связь с Telegram. Откройте настройки позже.</span>
-        <div id="tgLinkedBlock" style="display:none;background:#e8f5e9;border-radius:8px;padding:10px 14px;font-size:13px;align-items:center;gap:10px">
-          <span style="font-size:20px">✅</span>
-          <div>
-            <div style="font-weight:600;color:#1a6b3c" data-i18n="tg_connected">Telegram подключён</div>
-            <div style="color:#555;font-size:12px" data-i18n="tg_connected_sub">Выберите нужные уведомления в настройках.</div>
-          </div>
-          <button type="button" onclick="unlinkTelegram()" style="margin-left:auto;background:none;border:1px solid #ccc;border-radius:6px;padding:4px 10px;font-size:12px;color:#999;cursor:pointer" data-i18n="btn_tg_disconnect">Отключить</button>
-        </div>
+            <fieldset class="as-roles" aria-describedby="sRoleHint">
+              <legend data-ka="ჩემი როლი ბირჟაზე">Моя роль на бирже</legend>
+              <div class="as-choices">
+                <label class="as-choice">
+                  <svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 2.8 7v10l9.2 5 9.2-5V7zM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5V13"/></svg>
+                  <input type="radio" name="accountRole" value="shipper">
+                  <span><b data-ka="ტვირთის მფლობელი">Грузовладелец</b><small data-ka="ვათავსებ ტვირთებს">Размещаю грузы</small></span>
+                </label>
+                <label class="as-choice">
+                  <svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 17V5h12v12H8m-4 0H2m12-9h4l4 5v4h-2m-6 0h2m-2-4h8"/><circle cx="6" cy="17" r="2.5"/><circle cx="18" cy="17" r="2.5"/></svg>
+                  <input type="radio" name="accountRole" value="carrier">
+                  <span><b data-ka="გადამზიდველი">Перевозчик</b><small data-ka="ვთავაზობ ტრანსპორტს">Предлагаю транспорт</small></span>
+                </label>
+                <label class="as-choice">
+                  <svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h12v12H8m-4 0H2v-4m12-5h4l4 5v4h-2m-6 0h2m-2-4h8"/><circle cx="6" cy="18" r="2.45"/><circle cx="18" cy="18" r="2.45"/><path d="m1.5 4 4-2 4 2v5l-4 2-4-2V4Zm0 0 4 2 4-2m-4 2v5" fill="var(--fill,white)"/></svg>
+                  <input type="radio" name="accountRole" value="both">
+                  <span><b data-ka="ორივე როლი">Обе роли</b><small data-ka="ორივე ტიპის განცხადება">Оба вида объявлений</small></span>
+                </label>
+              </div>
+            </fieldset>
+            <div class="as-note"><svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5m0-9v.5"/></svg><span id="sRoleHint" data-ka="თქვენი როლი განსაზღვრავს, რა ტიპის განცხადებების განთავსება შეგიძლიათ.">От роли зависит, какие объявления вы можете размещать.</span></div>
+          </section>
+          <section id="as-contacts" data-settings-panel="contacts" hidden>
+            <p class="as-intro" data-ka="ტელეფონის ნომრის შესაცვლელად შეიყვანეთ ელფოსტაზე გამოგზავნილი კოდი.">Для смены номера понадобится код из письма.</p>
+            <div class="as-field">
+              <label for="sPhone" data-ka="ტელეფონი">Телефон</label>
+              <div class="as-input"><svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 3 2 5-2.5 2.5a14 14 0 0 0 6 6L16 14l5 2v2a3 3 0 0 1-3 3A17 17 0 0 1 3 6a3 3 0 0 1 3-3Z"/></svg><input id="sPhone" type="tel" readonly><button type="button" class="as-link" onclick="openPhoneChange()" data-ka="შეცვლა">Изменить</button></div>
+            </div>
+            <div class="as-field">
+              <label for="sEmail" data-ka="ელფოსტა">Электронная почта</label>
+              <div class="as-input"><svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4.5" width="20" height="15" rx="3"/><path d="m3 6.5 9 6.5 9-6.5"/></svg><input id="sEmail" type="email" readonly><svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11.5" rx="2.5"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></svg></div>
+            </div>
+            <div id="phoneChangeBlock" style="display:none">
+      <div data-i18n="phone_change_title">📱 Смена номера телефона</div>
+      <div id="phoneChangeStep1">
+        <input class="form-input" id="sPhoneNew" aria-label="Новый номер" type="tel" data-i18n-ph="phone_new_hint" placeholder="Новый номер (+995...)">
+        <button type="button" id="btnPhoneSend" onclick="sendPhoneCode()" data-i18n="phone_request_code">Отправить код на почту</button>
+        <div id="phoneChangeErr1" role="alert"></div>
       </div>
+      <div id="phoneChangeStep2" style="display:none">
+        <div data-i18n="phone_code_hint">Введите код из письма для подтверждения номера.</div>
+        <input class="form-input" id="sPhoneCode" aria-label="Код из письма" data-i18n-ph="phone_code_input" placeholder="Код из 6 цифр" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+        <button type="button" id="btnPhoneConfirm" onclick="confirmPhoneCode()" data-i18n="phone_code_confirm">✅ Подтвердить</button>
+        <div id="phoneChangeErr2" role="alert"></div>
+      </div>
+      <button type="button" onclick="closePhoneChange()" data-i18n="btn_cancel_form">Отмена</button>
     </div>
-
-    <!-- Поля для перевозчика -->
-    <div id="sCarrierFields">
-      <div class="divider"></div>
-      <div style="font-size:13px;font-weight:700;color:#1a1a2e;margin-bottom:12px"><span data-i18n="None"><span data-i18n="truck_carrier_data">🚛 Данные перевозчика</span></span></div>
-      <input type="hidden" id="sInn">
-      <input type="hidden" id="sOrgType">
-      <div class="form-row">
-        <div class="form-group">
-          <label for="sTruckType"><span data-i18n="None"><span data-i18n="lbl_trucktype_form">Тип кузова</span></span></label>
-          <select class="form-select" id="sTruckType">
+          </section>
+          <section id="as-transport" data-settings-panel="transport" hidden>
+            <div id="sCarrierFields">
+              <p class="as-intro" data-ka="ეს მონაცემები ავტომატურად შეივსება ტრანსპორტის განთავსებისას. მათი შეცვლა თითოეულ განცხადებაში შეგიძლიათ.">Эти данные подставятся при размещении транспорта. В каждом объявлении их можно изменить.</p>
+              <div class="as-fields">
+              <div class="as-field">
+              <label for="sTruckType" data-ka="ძარის ტიპი">Тип кузова</label>
+              <div class="as-input"><select id="sTruckType">
             <option value="" data-i18n="opt_choose">— выберите —</option><option value="tent" data-i18n="truck_tent">Тент</option><option value="ref" data-i18n="truck_ref_full">Рефрижератор</option><option value="reftent" data-i18n="truck_reftent">Рефтент</option><option value="megatent" data-i18n="truck_megatent">Мегатент</option><option value="bort" data-i18n="truck_bort_full">Бортовой</option><option value="termos" data-i18n="truck_termos_full">Термос</option><option value="gazel" data-i18n="truck_gazel_full">Фургон (до 3.5т)</option><option value="container" data-i18n="truck_container_full">Контейнер</option><option value="auto" data-i18n="truck_auto_full">Автовоз</option><option value="evacuator" data-i18n="truck_evac">Эвакуатор</option><option value="cistern" data-i18n="truck_cistern">Цистерна</option><option value="grain" data-i18n="truck_grain">Зерновоз</option><option value="dump" data-i18n="truck_dump">Самосвал</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label for="sTonnage"><span data-i18n="None"><span data-i18n="reg_capacity_t"><span data-i18n="lbl_capacity">Грузоподъёмность (т)</span></span></span></label>
-          <input class="form-input" type="number" id="sTonnage" min="0.001" max="100" step="0.001" placeholder="20">
-        </div>
-      </div>
-    </div>
-
-    <!-- Реквизиты — для всех -->
-    <div class="divider"></div>
-    <div style="font-size:13px;font-weight:700;color:#1a1a2e;margin-bottom:12px"><span data-i18n="None"><span data-i18n="company_requisites">📋 Реквизиты компании</span></span></div>
-    <div class="form-group document-name-field">
+          </select><svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div>
+            </div>
+              <div class="as-field">
+              <label for="sTonnage" data-ka="ტვირთამწეობა, ტ">Грузоподъёмность, т</label>
+              <div class="as-input"><input type="number" id="sTonnage" inputmode="decimal" min="0.001" max="100" step="0.001" placeholder="20"></div>
+            </div>
+              </div>
+            </div>
+          </section>
+          <section id="as-legal" data-settings-panel="legal" hidden>
+            <div class="as-fields">
+            <div class="as-field">
+              <label for="sOrgTypeAll" data-ka="სამართლებრივი ფორმა">Форма организации</label>
+              <div class="as-input"><select id="sOrgTypeAll">
+                <option value="" data-ka="აირჩიეთ">Выберите</option>
+                <option value="ООО" data-ka="შპს">ООО</option>
+                <option value="ИП" data-ka="ინდივიდუალური მეწარმე">ИП</option>
+                <option value="АО" data-ka="სს">АО</option>
+                <option value="Частное лицо" data-ka="ფიზიკური პირი">Частное лицо</option>
+              </select><svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div>
+            </div>
+            <div class="as-field">
+              <label for="sInnAll" data-ka="საიდენტიფიკაციო კოდი">ИНН / ID в Грузии</label>
+              <div class="as-input"><input id="sInnAll" inputmode="numeric" autocomplete="off"></div>
+            </div>
+            </div>
+            <div class="as-field document-name-field">
       <label for="sLegalNameKa" id="sLegalNameKaLabel">Имя и фамилия / название для документов на грузинском</label>
-      <input class="form-input" id="sLegalNameKa" lang="ka" maxlength="255" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="გიორგი ბერიძე / შპს „კავკასჰაბი“" aria-describedby="sLegalNameKaHint sLegalNameKaError">
+      <div class="as-input"><input id="sLegalNameKa" lang="ka" maxlength="255" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="გიორგი ბერიძე / შპს „კავკასჰაბი“" aria-describedby="sLegalNameKaHint sLegalNameKaError"></div>
       <p id="sLegalNameKaHint" class="document-name-hint">Перепишите точно из удостоверения личности или выписки реестра. Это отдельное поле, независимое от имени на сайте.</p>
       <label class="document-name-confirm"><input type="checkbox" id="sLegalNameKaConfirmed"><span id="sLegalNameKaConfirmLabel">Проверил написание по документу</span></label>
       <div id="sLegalNameKaError" class="document-name-error" role="alert" hidden></div>
     </div>
-    <div class="form-row">
-      <div class="form-group">
-        <label for="sInnAll"><span data-i18n="reg_inn_ge"><span data-i18n="lbl_inn_ge">ИНН / ID код Грузия</span></span></label>
-        <input class="form-input" id="sInnAll" placeholder="405XXXXXXX">
-      </div>
-      <div class="form-group">
-        <label for="sOrgTypeAll"><span data-i18n="None"><span data-i18n="reg_org_form2">Форма организации</span></span></label>
-        <select class="form-select" id="sOrgTypeAll">
-          <option value="">— выберите —</option>
-          <option value="ООО">ООО</option>
-          <option value="ИП">ИП</option>
-          <option value="АО">АО</option>
-          <option value="Частное лицо">Частное лицо</option>
-        </select>
-      </div>
-    </div>
-    <div class="form-group">
-      <label for="sCityAll"><span data-i18n="None"><span data-i18n="reg_city_label"><span data-i18n="lbl_city">Город / регион работы</span></span></span></label>
-      <input class="form-input" id="sCityAll" placeholder="Тбилиси">
-    </div>
-    <details class="form-group">
-      <summary data-i18n="cab_notifications">🔔 Уведомления</summary>
-    <p data-i18n="btn_push_enable">Настройки касаются почты и Telegram. Уведомления в кабинете сохраняются. Push пока недоступен.</p>
-    <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px">
-      <label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer"><input type="checkbox" id="pref_new_responses" disabled> <span data-i18n="notif_new_responses">Новые отклики на груз и запросы на транспорт</span></label>
-      <label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer"><input type="checkbox" id="pref_routes" disabled> <span data-i18n="notif_my_routes">Грузы и транспорт по моим подпискам</span></label>
-      <label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer"><input type="checkbox" id="pref_rate_changes" disabled> <span data-i18n="notif_rate_changes">Изменение ставок (пока недоступно)</span></label>
-      <label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer"><input type="checkbox" id="pref_status" disabled> <span data-i18n="notif_my_status">Статус заявок и сделок</span></label>
-    </div>
-    </details>
-    <details id="passwordChangeBlock" class="form-group">
-      <summary data-i18n="auth_change_title">Сменить пароль</summary>
-      <div class="form-group">
+          </section>
+          <section id="as-notifications" data-settings-panel="notifications" hidden>
+            <p class="as-intro" data-i18n="btn_push_enable">Настройки касаются почты и Telegram. Уведомления в кабинете сохраняются. Push пока недоступен.</p>
+            <div id="tgStatusBlock">
+              <svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 21 4l-3.2 16-7-5.3L18 8l-9.8 5.2z"/></svg>
+              <button type="button" id="tgConnectBtn" class="as-link" onclick="connectTelegram()" style="display:none" data-ka="Telegram-ის დაკავშირება">Подключить Telegram</button>
+              <span id="tgStatusUnavailable" hidden role="status" data-i18n="tg_unknown">Не удалось проверить связь с Telegram. Откройте настройки позже.</span>
+              <div id="tgLinkedBlock" style="display:none">
+                <span data-i18n="tg_connected">Telegram подключён</span>
+                <button type="button" class="as-link" onclick="unlinkTelegram()" data-i18n="btn_tg_disconnect">Отключить</button>
+              </div>
+            </div>
+            <h4 data-ka="რის შესახებ მიიღოთ შეტყობინებები">О чём сообщать</h4>
+            <label class="as-toggle"><input type="checkbox" id="pref_new_responses" disabled> <span data-i18n="notif_new_responses">Новые отклики на груз и запросы на транспорт</span></label>
+            <label class="as-toggle"><input type="checkbox" id="pref_routes" disabled> <span data-i18n="notif_my_routes">Грузы и транспорт по моим подпискам</span></label>
+            <label class="as-toggle"><input type="checkbox" id="pref_rate_changes" disabled> <span data-i18n="notif_rate_changes">Изменение ставок (пока недоступно)</span></label>
+            <label class="as-toggle"><input type="checkbox" id="pref_status" disabled> <span data-i18n="notif_my_status">Статус заявок и сделок</span></label>
+          </section>
+          <section id="as-security" data-settings-panel="security" hidden>
+            <details id="passwordChangeBlock" class="as-field">
+      <summary><svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="5.5"/><path d="m12 11 9-9m-5 5 3 3m-1-6 3 3"/></svg><span data-i18n="auth_change_title">Сменить пароль</span><svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <div class="as-field">
         <label for="changeOldPass" data-i18n="auth_old_password">Текущий пароль</label>
-        <input class="form-input" type="password" id="changeOldPass" autocomplete="current-password">
+        <input class="as-password" type="password" id="changeOldPass" autocomplete="current-password">
       </div>
-      <div class="form-group">
+      <div class="as-field">
         <label for="changeNewPass" data-i18n="auth_new_password">Новый пароль</label>
-        <input class="form-input" type="password" id="changeNewPass" autocomplete="new-password" minlength="8" maxlength="72">
+        <input class="as-password" type="password" id="changeNewPass" autocomplete="new-password" minlength="8" maxlength="72">
       </div>
-      <div class="form-group">
+      <div class="as-field">
         <label for="changeNewPass2" data-i18n="auth_repeat_password">Повторите новый пароль</label>
-        <input class="form-input" type="password" id="changeNewPass2" autocomplete="new-password" minlength="8" maxlength="72">
+        <input class="as-password" type="password" id="changeNewPass2" autocomplete="new-password" minlength="8" maxlength="72">
       </div>
       <div id="changePasswordError" style="color:#e74c3c;font-size:13px;display:none" role="alert"></div>
-      <button type="button" id="btnChangePassword" class="btn-secondary" onclick="changePassword()" data-i18n="auth_change_submit">Сменить пароль и войти заново</button>
+      <button type="button" id="btnChangePassword" class="as-btn as-primary" onclick="changePassword()" data-i18n="auth_change_submit">Сменить пароль и войти заново</button>
     </details>
-    <!-- DANGER ZONE: Удаление аккаунта (ADR-010) — скрыта по умолчанию -->
-    <div class="cf-danger">
-      <button onclick="this.style.display='none';document.getElementById('dangerZone').style.display='block'" style="background:none;border:none;color:#e74c3c;font-size:13px;cursor:pointer;padding:0;text-decoration:underline" data-i18n="btn_delete_account">⚠️ Удалить аккаунт</button>
-      <div id="dangerZone" style="display:none;padding:16px;border:1.5px solid #e74c3c;border-radius:12px;background:#fff5f5;margin-top:8px">
-        <h4 style="color:#e74c3c;margin:0 0 8px;font-size:15px">⚠️ Опасная зона</h4>
-        <p style="font-size:13px;color:#666;margin:0 0 14px;line-height:1.5" data-i18n="delete_retention_hint">Удаление необратимо. Активные грузы будут отменены. Профиль будет обезличен; выданные акты с реквизитами сохранятся у участников сделок.</p>
-        <button onclick="openDeleteAccountModal()" style="background:#e74c3c;color:#fff;border:none;padding:10px 20px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer">🗑️ Удалить аккаунт</button>
+            <button type="button" class="as-danger" onclick="this.style.display='none';document.getElementById('dangerZone').style.display='block'"><svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18m-16 0 1.3 14a2 2 0 0 0 2 1.5h7.3a2 2 0 0 0 2-1.5L19 6M9 6V3h6v3m-5 4v7m4-7v7"/></svg><span data-ka="ანგარიშის წაშლა">Удалить аккаунт</span></button>
+            <div id="dangerZone" style="display:none">
+              <p data-i18n="delete_retention_hint">Удаление необратимо. Активные грузы будут отменены. Профиль будет обезличен. Выданные акты с реквизитами сохранятся у участников сделок.</p>
+              <button type="button" class="as-btn" onclick="openDeleteAccountModal()" data-ka="წაშლის გაგრძელება">Перейти к удалению</button>
+            </div>
+          </section>
+        </div>
+        <div class="as-actions">
+          <button type="button" class="as-btn" onclick="accountSettings.requestClose()" data-i18n="btn_cancel_form">Отмена</button>
+          <button type="button" id="saveSettingsBtn" class="as-btn as-primary" onclick="saveSettings()"><svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m4.8 12 5.2 5.1L19.5 7"/></svg><span data-ka="ცვლილებების შენახვა">Сохранить изменения</span></button>
+        </div>
       </div>
-    </div>
-    <div class="cf-actions">
-      <button class="btn-secondary" onclick="closeModal('settingsOverlay')" data-i18n="btn_cancel_form">Отмена</button>
-      <button id="saveSettingsBtn" class="btn-primary" onclick="saveSettings()"><span data-i18n="None"><span data-i18n="btn_save">💾 Сохранить</span></span></button>
     </div>
   </div>
 </div>
@@ -1778,7 +1868,8 @@ window.loadYmapsLazy = function(cb, onError) {
 <script src="route-distance.js?v=20261030-road-distance"></script>
 <script src="location-presentation.js?v=20261030-address-language"></script>
 <script src="public-profile.js?v=20261030-public-profile"></script>
-<script src="main.js?v=20270101-notifications"></script>
+<script src="main.js?v=20270101-account"></script>
+<script src="account-settings.js?v=20270101-account"></script>
 <script src="profile-menu.js?v=20261231-profile"></script>
 <script src="mobile-search.js?v=20261230-cards"></script>
 <script src="marketplace-intent.js?v=20261230-rates"></script>

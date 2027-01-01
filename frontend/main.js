@@ -1402,7 +1402,7 @@ function renderRoleIntent(){
   const options=intent.required==='shipper'?[['find-load','role_find_load'],['post-transport','role_post_transport'],['settings','role_need_shipper']]:[['find-transport','role_find_transport'],['post-load','role_post_load'],['settings','role_need_carrier']];
   for(const [action,key]of options){const button=document.createElement('button');button.type='button';button.className='cab-btn '+(action==='settings'?'edit':'primary');button.dataset.roleIntentAction=action;button.textContent=roleActionText(key);
     button.addEventListener('click',()=>{if(_roleIntent!==intent||user!==intent.owner||getToken()!==intent.token)return;closeModal('roleIntentOverlay');_roleIntent=null;
-      if(action==='settings'){openSettings();const hint=document.getElementById('sRoleHint');if(hint)hint.textContent=roleActionText('role_both_save_hint');const field=document.getElementById('sRole');field?.focus();field?.scrollIntoView?.({block:'center'});}
+      if(action==='settings'){openSettings();const hint=document.getElementById('sRoleHint');if(hint)hint.textContent=roleActionText('role_both_save_hint');if(globalThis.accountSettings)globalThis.accountSettings.focusRole();else document.getElementById('sRole')?.focus();}
       else if(action==='find-load')showSection('loads',null);else if(action==='find-transport')showSection('trucks',null);else if(action==='post-transport')openPostTransportOffer();else if(action==='post-load')openPostLoad();
     });actions.appendChild(button);
   }
@@ -1430,7 +1430,7 @@ function doRespond(){
     if(missingFields.length){
       showToastWarn('❌ Заполните профиль: ' + missingFields.join(', '));
       closeModal('cargoOverlay');
-      if(typeof openSettings==='function') openSettings();
+      if(typeof openSettings==='function'){openSettings();globalThis.accountSettings?.show('legal');document.getElementById('sInnAll')?.focus?.();}
       return;
     }
   }
@@ -1492,7 +1492,7 @@ function doRespond(){
           } else if(code === 'shipper_cannot_respond'){
             if(confirm('⚠️ ' + msg + '\n\nПерейти в настройки?')){
               closeModal('cargoOverlay');
-              if(typeof openSettings === 'function') openSettings();
+              if(typeof openSettings === 'function'){openSettings();globalThis.accountSettings?.focusRole();}
             }
           } else { alert('⚠️ ' + msg); }
         } else if(detail === 'Cannot respond to your own load'){
@@ -3616,7 +3616,7 @@ const TRANSLATIONS = {
     role_find_transport: "Найти транспорт",
     role_post_load: "Разместить свой груз",
     role_need_carrier: "Я хочу перевозить грузы",
-    role_both_save_hint: "Для обеих задач выберите «Перевозчик и грузовладелец», сохраните настройки и повторите нужное действие.",
+    role_both_save_hint: "Выберите «Обе роли», сохраните настройки и повторите нужное действие.",
     transport_req_description_label: "Что нужно перевезти?",
     transport_req_weight_label: "Вес перевозимого груза",
     transport_req_weight_hint: "2 тонны = 2000 кг",
@@ -4317,7 +4317,7 @@ const TRANSLATIONS = {
     role_find_transport: "ტრანსპორტის მოძებნა",
     role_post_load: "ჩემი ტვირთის განთავსება",
     role_need_carrier: "ტვირთების გადაზიდვა მსურს",
-    role_both_save_hint: "ორივე ამოცანისთვის აირჩიეთ „გადამზიდველი და ტვირთმფლობელი“, შეინახეთ პარამეტრები და გაიმეორეთ სასურველი მოქმედება.",
+    role_both_save_hint: "აირჩიეთ „ორივე როლი“, შეინახეთ პარამეტრები და გაიმეორეთ სასურველი მოქმედება.",
     transport_req_description_label: "რა არის გადასაზიდი?",
     transport_req_weight_label: "გადასაზიდი ტვირთის წონა",
     transport_req_weight_hint: "2 ტონა = 2000 კგ",
@@ -5102,7 +5102,6 @@ function applyLang(l) {
     }
     if(cur) sel.value = cur;
   };
-  _setOrgOptions(document.getElementById('sOrgTypeAll'), l);
   _setOrgOptions(document.getElementById('regOrgType'), l);
   // Рендер грузов и транспорта перенесён в setLang→setTimeout(0)
   // чтобы не дублировать вызовы и не нагружать синхронный поток applyLang
@@ -5666,10 +5665,27 @@ function trapFocus(modalEl) {
     if (e.key === 'Escape') {
       // Close the overlay
       const overlay = modalEl.closest('.overlay');
-      if (overlay && overlay.id) closeModal(overlay.id);
+      if (overlay && overlay.id) {
+        if(overlay.id==='settingsOverlay' && globalThis.accountSettings){
+          e.preventDefault();
+          e.stopPropagation();
+          globalThis.accountSettings.requestClose();
+        } else closeModal(overlay.id);
+      }
       return;
     }
     if (e.key !== 'Tab') return;
+    if(modalEl.classList?.contains('as-shell')){
+      const visible=[...modalEl.querySelectorAll('button,input,select,summary,[href]')]
+        .filter(el=>!el.disabled && el.getClientRects().length && (el.type!=='radio'||el.checked));
+      const target=e.shiftKey?visible.at(-1):visible[0];
+      if(target && (document.activeElement===(e.shiftKey?visible[0]:visible.at(-1)) ||
+          (e.shiftKey && !visible.includes(document.activeElement)))){
+        e.preventDefault();
+        target.focus();
+      }
+      return;
+    }
     if (e.shiftKey) {
       if (document.activeElement === first) { e.preventDefault(); last.focus(); }
     } else {
@@ -5704,7 +5720,11 @@ function closeModal(id){
   var modal = el.querySelector('.modal');
   if(modal) modal.style.cssText = '';
   // Сбрасываем danger zone в настройках
-  if(id==='settingsOverlay'&&typeof closePhoneChange==='function')closePhoneChange();
+  if(id==='settingsOverlay'){
+    if(typeof closePhoneChange==='function')closePhoneChange();
+    if(typeof _resetPasswordChangeForm==='function')_resetPasswordChangeForm();
+    globalThis.accountSettings?.close();
+  }
   if(id==='settingsOverlay'){ var dz=document.getElementById('dangerZone'); if(dz){ dz.style.display='none'; var tb=dz.previousElementSibling; if(tb&&tb.tagName==='BUTTON') tb.style.display=''; } }
 }
 function closeOverlay(id,e){ if(e.target===document.getElementById(id)) closeModal(id); }
@@ -5803,6 +5823,7 @@ document.addEventListener('click', function(e){
 // ── PRIVATE GEORGIAN DOCUMENT REQUISITES ─────────────────
 let _documentNameSettings=null,_documentRequisitesProblem=null;
 function documentNameError(message){
+  if(message)globalThis.accountSettings?.show('legal');
   const error=document.getElementById('sLegalNameKaError');if(error){error.textContent=message||'';error.hidden=!message;}
   const field=document.getElementById('sLegalNameKa');if(field)field.setAttribute('aria-invalid',message?'true':'false');
 }
@@ -5841,6 +5862,7 @@ function initializeDocumentNameSettings(){
       owner.role=profile.role;_lsSet('ch_user',JSON.stringify(owner));
       if(!roleState.edited&&roleField?.value===roleState.baseline){roleField.value=profile.role;roleState.baseline=profile.role;const fields=document.getElementById('sCarrierFields');if(fields)fields.style.display=profile.role==='shipper'?'none':'block';}
     }
+    globalThis.accountSettings?.syncRole();
     owner.legalNameKa=typeof profile.legal_name_ka==='string'?profile.legal_name_ka:'';owner.legalNameKaConfirmed=!!owner.legalNameKa&&profile.legal_name_ka_confirmed===true;
     state.loaded=true;state.baseline=owner.legalNameKa;state.baselineConfirmed=owner.legalNameKaConfirmed;
     if(!state.edited){input.value=owner.legalNameKa;checkbox.checked=owner.legalNameKaConfirmed;checkbox.disabled=!input.value.trim();}
@@ -5875,6 +5897,7 @@ function showDocumentRequisitesRequired(detail){
 function openOwnDocumentRequisites(){
   if(!user||!getToken()){showToastWarn(lang==='ge'?'გთხოვთ, შეხვიდეთ ანგარიშში':'Войдите в аккаунт повторно');return;}
   hideDocumentRequisitesNotice();if(!document.getElementById('settingsOverlay')?.classList.contains('on'))openSettings();
+  globalThis.accountSettings?.show('legal');
   const input=document.getElementById('sLegalNameKa');if(input){input.focus();input.scrollIntoView?.({block:'center'});}
 }
 window.openOwnDocumentRequisites=openOwnDocumentRequisites;
@@ -5891,11 +5914,9 @@ function openSettings(){
     _sfill('sPhone', user.phone);
     _sfill('sTelegram', user.telegram);
     const sr=document.getElementById('sRole'); if(sr&&user.role) sr.value=user.role;
-    _sfill('sInn', user.inn);
     _sfill('sInnAll', user.inn);
     const sotAll=document.getElementById('sOrgTypeAll'); if(sotAll) sotAll.value=user.orgType||'';
     _sfill('sCityAll', user.city);
-    const sot=document.getElementById('sOrgType'); if(sot&&user.orgType) sot.value=user.orgType;
     _sfill('sTruckType',user.truckType);
     _sfill('sTonnage', user.tonnage);
   }
@@ -5906,37 +5927,10 @@ function openSettings(){
   const roleHint=document.getElementById('sRoleHint');if(roleHint&&typeof roleActionText==='function')roleHint.textContent=roleActionText('role_both_save_hint');
   if(cf&&role) cf.style.display=(role.value==='shipper')?'none':'block';
   if(role) role.onchange=()=>{roleState.edited=true;if(cf)cf.style.display=(role.value==='shipper')?'none':'block';};
-  _setupCityAutocomplete('sCityAll', {lang: 'ru'});
+  _setupCityAutocomplete('sCityAll', {lang: typeof lang==='string'?lang:'ru'});
   var _so = document.getElementById('settingsOverlay');
   _so.classList.add('on'); var _soMdl = _so.querySelector('.modal'); if(_soMdl) trapFocus(_soMdl);
-  // Мобиль: bottom-sheet на весь экран через отдельные свойства (совместимо со старым Android)
-  if(window.innerWidth <= 540){
-    _so.style.display    = 'flex';
-    _so.style.alignItems = 'flex-end';
-    _so.style.padding    = '0';
-    _so.style.position   = 'fixed';
-    _so.style.top        = '0';
-    _so.style.left       = '0';
-    _so.style.right      = '0';
-    _so.style.bottom     = '0';
-    _so.style.zIndex     = '1000';
-    _so.style.background = 'rgba(0,0,0,.6)';
-    var _sm = _so.querySelector('.modal');
-    if(_sm){
-      _sm.style.width        = '100%';
-      _sm.style.maxWidth     = '100%';
-      _sm.style.borderRadius = '20px 20px 0 0';
-      _sm.style.maxHeight    = '92vh';
-      _sm.style.padding      = '20px 16px 36px';
-      _sm.style.margin       = '0';
-      _sm.style.boxSizing    = 'border-box';
-      _sm.style.overflowY    = 'auto';
-      _sm.style.background   = '#fff';
-    }
-  }
-  // Сбрасываем скролл на верх модалки
-  var _sm2 = _so.querySelector('.modal');
-  if(_sm2) _sm2.scrollTop = 0;
+  globalThis.accountSettings?.open(lang, user?.orgType);
   // Инициализируем статус TG-подключения
   _initTgStatus();
   if(document.getElementById('sLegalNameKa'))openSettings.documentRequisitesReady=initializeDocumentNameSettings();
@@ -5950,16 +5944,16 @@ async function saveSettings(){
   const tg=(document.getElementById('sTelegram')?.value)||'';
   const role=document.getElementById('sRole').value;
   if(!['carrier','shipper','both'].includes(role)){showToastWarn(lang==='ge'?'აირჩიეთ ანგარიშის როლი':'Выберите роль аккаунта');return;}
-  const visibleValue=ids=>{
-    const fields=ids.map(id=>document.getElementById(id)).filter(Boolean);
-    return (fields.find(el=>el.getClientRects().length>0)||fields[0])?.value||'';
-  };
-  const inn=visibleValue(['sInn','sInnAll']);
-  const orgType=visibleValue(['sOrgType','sOrgTypeAll']);
+  const inn=document.getElementById('sInnAll')?.value||'';
+  const orgType=globalThis.accountSettings?.organization()??document.getElementById('sOrgTypeAll')?.value??'';
   const city=document.getElementById('sCityAll').value;
   const truckType=document.getElementById('sTruckType').value;
   const tonnage=readCarrierTonnage('sTonnage');
-  if(tonnage===undefined) return;
+  if(tonnage===undefined){
+    if(role==='shipper')globalThis.accountSettings?.focusRole();
+    else {globalThis.accountSettings?.show('transport');document.getElementById('sTonnage')?.focus?.();}
+    return;
+  }
   const legalDraft=document.getElementById('sLegalNameKa')?readDocumentNameDraft():{};
   if(legalDraft===null)return;
   const profileOwner=user;
@@ -6002,8 +5996,9 @@ async function saveSettings(){
       if(r.status===422){
         const first=Array.isArray(data?.detail)?data.detail[0]:null;
         const field=first?.loc?.[first.loc.length-1];
-        const fieldMap={inn:['sInn','sInnAll'],org_type:['sOrgType','sOrgTypeAll'],city:['sCityAll'],company_name:['sName'],phone:['sPhone'],truck_type:['sTruckType'],tonnage:['sTonnage'],legal_name_ka:['sLegalNameKa'],legal_name_ka_confirmed:['sLegalNameKaConfirmed']};
+        const fieldMap={inn:['sInnAll'],org_type:['sOrgTypeAll'],city:['sCityAll'],company_name:['sName'],phone:['sPhone'],truck_type:['sTruckType'],tonnage:['sTonnage'],legal_name_ka:['sLegalNameKa'],legal_name_ka_confirmed:['sLegalNameKaConfirmed']};
         const candidates=(fieldMap[field]||[]).map(id=>document.getElementById(id)).filter(Boolean);
+        globalThis.accountSettings?.reveal(candidates[0]);
         const input=candidates.find(el=>el.getClientRects().length>0);
         if(input){
           input.classList.add('input-error');
@@ -7478,7 +7473,8 @@ document.addEventListener('keydown', function(e) {
   for (const id of modalOrder) {
     const el = document.getElementById(id);
     if (el && el.classList.contains('on')) {
-      el.classList.remove('on');
+      if(id==='settingsOverlay'&&globalThis.accountSettings)globalThis.accountSettings.requestClose();
+      else el.classList.remove('on');
       break;
     }
   }
