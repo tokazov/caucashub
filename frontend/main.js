@@ -1624,7 +1624,9 @@ async function acceptResponse(loadId, respId){
     setTimeout(function(){
       if(typeof switchCabTab === 'function'){
         var dealsBtn = document.querySelector('.cab-tab[onclick*=\'deals\']');
+        if(typeof user!=='undefined'&&user!==legalResponseOwner)return;
         switchCabTab('deals', dealsBtn || null);
+        if(typeof window!=='undefined')window.CaucasDeals?.open?.(_ad?.deal_id);
       }
     }, 400);
   } catch(e) {
@@ -2187,6 +2189,7 @@ function resetCabinetState(clearDraft=false){
   if(typeof _transportRequestEpoch!=='undefined'){_transportRequestEpoch++;_transportRequestSubmitting=false;}
   for(const id of ['trDesc','trWeight','trMsg']){const input=document.getElementById(id);if(input)input.value='';}
   if(typeof resetTransportBumpState==='function')resetTransportBumpState();
+  if(typeof window!=='undefined')window.CaucasDeals?.reset?.();
   if(typeof window!=='undefined')window.CaucasMessages?.reset?.();
   if(typeof window!=='undefined')window.CaucasMarketplace?.reset?.();
   if(typeof window!=='undefined')window.CaucasLegal?.reset?.();
@@ -2715,10 +2718,10 @@ async function confirmDelivery(dealId){
       if(idx>-1) _deals[idx] = Object.assign({}, _deals[idx], d);
       if(d.status==='completed'||d.status==='rated'){
 
-        showToastWarn('🎉 ' + (_T.deal_completed||'Сделка завершена!'));
+        (typeof showToast==='function'?showToast:showToastWarn)(_T.deal_completed||'Сделка завершена!', '#15734d');
       } else {
 
-        showToastWarn('✅ ' + (_T.deal_confirmed||'Подтверждено'));
+        (typeof showToast==='function'?showToast:showToastWarn)(_T.deal_confirmed||'Подтверждено', '#15734d');
       }
       if(typeof renderCabDeals==='function') renderCabDeals();
       if(typeof refreshNotifications==='function')refreshNotifications();
@@ -3253,7 +3256,7 @@ function loadCabinetData(){
       if(!current()||loadCabinetData.dealsRevision!==dealsRevision||!Array.isArray(d?.deals)) return false;
       _deals = d.deals;
       // Keep the existing tab and its counters ready before it is opened.
-      renderCabDeals();
+      renderCabDeals(d.total);
       return true;
     }).catch(()=>false);
 }
@@ -3442,7 +3445,7 @@ function dealOrderPending(deal){
 function dealCounterpartySelectedLabel(){return lang==='ge'?'კონტრაგენტი არჩეულია':'Контрагент выбран';}
 function dealProposalLabel(){return lang==='ge'?'შეთავაზება':'Предложение';}
 
-function renderCabDeals(){
+function renderCabDeals(available){
  var el = document.getElementById('myDealsList');
  if(!el) return;
  var cabDeals = document.getElementById('cabStatDeals');
@@ -3450,6 +3453,7 @@ function renderCabDeals(){
  var total = (_deals||[]).reduce(function(s,d){ return s + (d.price||d.agreed_price||0); }, 0);
  var cabRev = document.getElementById('cabStatRevenue');
  if(cabRev) cabRev.textContent = '₾' + total.toLocaleString();
+ if(typeof window!=='undefined'&&window.CaucasDeals?.render){window.CaucasDeals.render(_deals||[],available);return;}
  if(!_deals || !_deals.length){
  el.innerHTML = '<div class="cab-empty"><div class="cab-empty-icon">🤝</div><div class="cab-empty-title">' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).empty_deals||'Нет сделок') + '</div><div class="cab-empty-sub">' + ((TRANSLATIONS[lang]||TRANSLATIONS['ru']).empty_deals_sub||'Примите отклик на груз чтобы создать сделку') + '</div></div>';
  return;
@@ -3490,7 +3494,7 @@ function renderCabDeals(){
  + (dealViewerRole(d)&&typeof platformChatButton==='function'?platformChatButton('deal_id',d.id):'')
  + (dealViewerRole(d)&&typeof window!=='undefined'&&window.CaucasLegal?window.CaucasLegal.orderButton(d.id,d.order_agreement):'')
  + (dealViewerRole(d) ? ((d.status==='completed'||d.status==='rated') ? '<button type="button" onclick="downloadDealAct(' + Number(d.id) + ',null,this)" class="cab-btn pdf" style="display:inline-block;padding:7px 14px;font-size:12px">📄 ' + (_tr.btn_download_act||'Скачать акт PDF') + '</button>' : '<span style="font-size:12px;color:#888">'+(lang==='ge'?'აქტი ხელმისაწვდომი იქნება ორივე მხარის დადასტურების შემდეგ':'Акт доступен после подтверждения обеих сторон')+'</span>') : '')
- + ((d.status === 'confirmed' || d.status === 'loading' || d.status === 'in_transit' || d.status === 'delivered') && dealViewerRole(d)
+ + (!pendingOrder && (d.status === 'confirmed' || d.status === 'loading' || d.status === 'in_transit' || d.status === 'delivered') && dealViewerRole(d)
  ? (function(){
      // Определяем роль текущего пользователя в этой сделке
      var role = dealViewerRole(d);
@@ -6440,6 +6444,7 @@ async function openNotification(key){
   if(typeof switchCabTab==='function'){
     const button=document.querySelector('.cab-tab[onclick*="switchCabTab(\''+target+'\'"]');
     switchCabTab(target,button||null);
+    if(target==='deals'&&typeof window!=='undefined')window.CaucasDeals?.open?.(record.data.deal_id);
   }
 }
 function positionNotifications(){

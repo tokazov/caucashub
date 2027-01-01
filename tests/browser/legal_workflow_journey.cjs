@@ -1,6 +1,7 @@
 /* CI-only: explicit legal acknowledgements and two-party order snapshots.
  * The only permitted host is a disposable marked fixture on literal loopback. */
 const siteHeader = require('./header_steps.cjs');
+const {backToDeals, openDeal} = require('./deal_steps.cjs');
 const openCabinetTab = require('./cabinet_steps.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -47,6 +48,7 @@ async function clickResponse(page,selector,endpoint,method='POST',status=200){
  await page.locator(selector).click();const response=await pending;assert.equal(response.status(),status,endpoint);assert.equal(response.headers()['x-carrier-test-only'],'1');return{data:await response.json(),request:response.request().postDataJSON()};
 }
 async function section(page,mobile,name){
+ if(mobile)await backToDeals(page);
  await page.locator((mobile?'.bitem':'.nav-tab')+'[onclick*="showSection(\''+name+'\'"]').first().click();
  await page.locator('#sec-'+name+'.active').waitFor({state:'visible'});
 }
@@ -59,7 +61,9 @@ async function login(page,person,locale){
  await page.locator('#formLogin button[onclick="doLogin()"]' ).click();await page.locator('#authOverlay').waitFor({state:'hidden'});await page.locator('#userAvatar').waitFor({state:'visible'});
 }
 async function openOrder(page,mobile,id){
- await cabinet(page,mobile,'deals');await page.locator('#myDealsList [data-order-review-id="'+id+'"]').click();await page.locator('#orderReviewOverlay').waitFor({state:'visible'});await page.locator('#orderReviewStatus').waitFor({state:'visible'});
+ await cabinet(page,mobile,'deals');
+ const detail=await openDeal(page,id);
+ await detail.locator('[data-order-review-id="'+id+'"]').click();await page.locator('#orderReviewOverlay').waitFor({state:'visible'});await page.locator('#orderReviewStatus').waitFor({state:'visible'});
  const geometry=await page.locator('#orderReviewOverlay [role="dialog"]').evaluate(el=>{const r=el.getBoundingClientRect(),vv=window.visualViewport;return{top:r.top,bottom:r.bottom,left:r.left,right:r.right,height:vv?.height||innerHeight,width:vv?.width||innerWidth};});
  assert.ok(geometry.top>=-1&&geometry.bottom<=geometry.height+1&&geometry.left>=-1&&geometry.right<=geometry.width+1,'The order dialog must fit the visible viewport');
 }
@@ -115,7 +119,7 @@ async function downloadVersion(page,id,version,locale,label){
   await cabinet(desktop,false,'transport-requests-in');const initialAccept=await clickResponse(desktop,'[data-transport-accept="'+requestId+'"]','/api/transport-requests/'+requestId+'/accept');const dealId=initialAccept.data.deal_id;assert.ok(dealId);
   const unopened=await api('/api/deals/'+dealId+'/order',{token:shipper.token});assert.equal(unopened.required,true);assert.equal(unopened.order,null);
   const denied=await api('/api/deals/'+dealId+'/order',{token:outsider.token,status:404});assert.equal(JSON.stringify(denied).includes('სატესტო დამკვეთი'),false);assert.equal(JSON.stringify(denied).includes('+995555719001'),false);
-  await openOrder(mobile,true,dealId);assert.equal(await mobile.locator('#orderAuthority').count(),0);assert.equal((await api('/api/deals/'+dealId+'/order',{token:shipper.token})).order,null,'Viewing the order must not create a revision');
+  await openOrder(mobile,true,dealId);assert.equal(await mobile.locator('#myDealsList [data-cd-confirm]').count(),0,'Required terms precede delivery');assert.equal(await mobile.locator('#orderAuthority').count(),0);assert.equal((await api('/api/deals/'+dealId+'/order',{token:shipper.token})).order,null,'Viewing the order must not create a revision');
   await mobile.locator('#orderAgreedPrice').fill('750');await mobile.locator('#orderCurrency').selectOption('GEL');await mobile.locator('#orderPaymentConditions').fill('Payment directly to carrier after delivery');
   const proposal=await clickResponse(mobile,'#orderSaveVersion','/api/deals/'+dealId+'/order');assert.deepEqual(proposal.request,{agreed_price:'750',currency:'GEL',payment_conditions:'Payment directly to carrier after delivery'});await mobile.locator('#orderAuthority').waitFor({state:'visible'});
   const first=(await api('/api/deals/'+dealId+'/order',{token:shipper.token})).order;assert.equal(first.status,'draft');assert.equal(first.payload.financial.agreed_price,'750.00');assert.equal(first.payload.parties.shipper.legal_name_ka,'სატესტო დამკვეთი');

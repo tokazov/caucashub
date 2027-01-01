@@ -4,6 +4,7 @@
  * --audit-contacts records the known UI gap without claiming contacts passed.
  */
 const siteHeader = require('./header_steps.cjs');
+const {backToDeals, openDeal} = require('./deal_steps.cjs');
 const openCabinetTab = require('./cabinet_steps.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -100,6 +101,7 @@ async function register(page,role,label,number){
  return account;
 }
 async function tab(page,configuration,name){
+ if(configuration.mobile)await backToDeals(page);
  const selector=(configuration.mobile?'.bitem':'.nav-tab')+'[onclick*="showSection(\''+name+'\'"]';
  await page.locator(selector).first().click();
  await page.locator('#sec-'+(name==='orders'?'orders':name)+'.active').waitFor({state:'visible'});
@@ -183,8 +185,7 @@ async function dealContactCheck(page,configuration,dealId,counterparty){
  const data=await readApi(page,'/api/deals/my');
  const deal=data.deals.find(row=>row.id===dealId);assert.ok(deal,'Accepted deal must exist');
  assert.equal(deal.load_from,'Тбилиси');assert.equal(deal.load_to,'Батуми');assert.equal(deal.load_kg,3000);
- const card=page.locator('#myDealsList .cab-deal-card').filter({hasText:deal.deal_number}).first();
- await card.waitFor({state:'visible'});
+ const card=await openDeal(page,deal.id,deal.deal_number);
  const wantedPhone='tel:'+String(counterparty.phone).replace(/[^\d+]/g,'');
  const phones=await card.locator('a[href^="tel:"]').evaluateAll(nodes=>nodes.map(n=>({href:n.getAttribute('href'),visible:!!n.getClientRects().length})));
  const emails=await card.locator('a[href^="mailto:"]').evaluateAll(nodes=>nodes.map(n=>({href:n.getAttribute('href'),visible:!!n.getClientRects().length})));
@@ -204,6 +205,8 @@ async function cargoPath(shipper,carrier,configuration,accounts,label){
  const accepted=await clickRequest(shipper,'#myLoadsList .cab-accept-btn','/api/responses/accept/'+response.response_id,'POST',200);
  assert.ok(accepted.deal_id);
  if(notificationsEnabled)await notificationSteps.afterAccept({shipper,carrier,source:'cargo',dealId:accepted.deal_id,accounts});
+ // Acceptance navigates asynchronously. Check the exact deal before returning to My loads.
+ await shipper.locator('#myDealsList .cd-detail[data-deal-id="'+accepted.deal_id+'"]').waitFor({state:'visible'});
  // Existing accepted-response path also exposes the carrier phone to the shipper.
  await cabinetTab(shipper,configuration,'loads');
  await card.locator('a[href^="tel:"]').waitFor({state:'visible'});

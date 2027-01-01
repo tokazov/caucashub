@@ -3,6 +3,7 @@
  * Optional: --seed-review against an already verified mock-map fixture on8895.
  */
 const siteHeader = require('./header_steps.cjs');
+const {openDeal} = require('./deal_steps.cjs');
 const openCabinetTab = require('./cabinet_steps.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{spawn}=require('node:child_process');
 const ROOT=path.resolve(process.env.CARRIER_PROFILE_REPO_ROOT||path.join(__dirname,'../..'));
@@ -72,7 +73,7 @@ async function login(page,actor){
 }
 async function dealCard(page,cfg,id){
  await tab(page,cfg,'orders');await openCabinetTab(page,'deals');
- const data=await page.evaluate(async origin=>{const r=await fetch(origin+'/api/deals/my',{headers:{Authorization:'Bearer '+localStorage.getItem('ch_token')}});return r.json();},BASE);const deal=data.deals.find(row=>row.id===id);assert.ok(deal);const card=page.locator('#myDealsList .cab-deal-card').filter({hasText:deal.deal_number}).first();await card.waitFor({state:'visible'});return card;
+ const data=await page.evaluate(async origin=>{const r=await fetch(origin+'/api/deals/my',{headers:{Authorization:'Bearer '+localStorage.getItem('ch_token')}});return r.json();},BASE);const deal=data.deals.find(row=>row.id===id);assert.ok(deal);return openDeal(page,id,deal.deal_number);
 }
 async function clickResponse(page,selector,path,method){const waiting=page.waitForResponse(r=>r.url().split('?')[0]===BASE+path&&r.request().method()===method);await page.locator(selector).click();const response=await waiting;assert.equal(response.status(),200);assert.equal(response.headers()['x-carrier-test-only'],'1');return response.json();}
 async function privateReviewUI(cfg,index){

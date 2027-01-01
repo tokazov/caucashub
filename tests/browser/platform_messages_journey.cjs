@@ -1,5 +1,6 @@
 /* Real two-party chat UI against the disposable loopback trade fixture only. */
 const siteHeader = require('./header_steps.cjs');
+const {openDeal} = require('./deal_steps.cjs');
 const openCabinetTab = require('./cabinet_steps.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -174,7 +175,8 @@ async function send(page,text){
   const viaDeal=await api('/api/conversations',{method:'POST',token:carrier.token,body:{deal_id:accepted.deal_id}});
   assert.equal(viaDeal.conversation.id,conversationId,'Acceptance must reuse the request thread');
   await cabinet(owner,false,'deals');
-  await owner.locator('#myDealsList').getByRole('button',{name:/Написать/}).last().click();
+  const dealCard=await openDeal(owner,accepted.deal_id);
+  await dealCard.getByRole('button',{name:/Написать/}).click();
   await owner.locator('#platformMessageThread[data-conversation-id="'+conversationId+'"]').waitFor({state:'visible'});
   diagnostics.checks.push('accepted-deal-button-reuses-request-history');
   const foreign=await api('/api/conversations',{token:outsider.token});assert.equal(foreign.total,0);assert.equal(foreign.unread_total,0);
