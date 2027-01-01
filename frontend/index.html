@@ -65,7 +65,9 @@
     var _storedLang = null;
     try { _storedLang = localStorage.getItem('ch_lang'); } catch(e){}
     var _pathLang = /^\/ka(?:\/|$)/.test(location.pathname) ? 'ge' : null;
-    var _lang = _pathLang || _urlLang || _storedLang || 'ru';
+    var _device = window.navigator || {};
+    var _defaultLang = /^ka/i.test(_device.language || _device.userLanguage || '') ? 'ge' : 'ru';
+    var _lang = _pathLang || _urlLang || _storedLang || _defaultLang;
     window._initLang = _lang;
     document.documentElement.lang = _lang === 'ge' ? 'ka' : 'ru';
     try { if(_pathLang || _urlLang) localStorage.setItem('ch_lang', _lang); } catch(e){}
@@ -189,7 +191,7 @@ window.loadYmapsLazy = function(cb, onError) {
 
 
 <link rel="stylesheet" href="styles.css?v=20270101-reputation">
-<link rel="stylesheet" href="mobile-search.css?v=20261230-mobile-search" media="(max-width: 768px)">
+<link rel="stylesheet" href="mobile-search.css?v=20270102-first-paint" media="(max-width: 768px)">
 <link rel="stylesheet" href="desktop-market.css?v=20261230-cab" media="(min-width: 769px)">
 <link rel="stylesheet" href="cabinet.css?v=20261230-rates">
 <link rel="stylesheet" href="cabinet-chat.css?v=20261230-cab">
@@ -200,6 +202,7 @@ window.loadYmapsLazy = function(cb, onError) {
 <link rel="stylesheet" href="mari-float.css?v=20261231-chat">
 <link rel="stylesheet" href="profile-menu.css?v=20261231-profile">
 <link rel="stylesheet" href="account-settings.css?v=20270101-account">
+<link rel="stylesheet" href="account-analytics.css?v=20270102-analytics">
 </head>
 <body data-document="application">
 
@@ -277,6 +280,28 @@ window.loadYmapsLazy = function(cb, onError) {
   </div>
 </div>
 
+<script>
+  // Before the parser reaches the classic filters. Only mobile-search.css uses ms-boot.
+  (function () {
+    var root = document.documentElement;
+    function finish() {
+      root.classList.remove('ms-boot');
+      window.clearTimeout(timer);
+    }
+    // Fall back to the original form if the mobile enhancement fails or stalls.
+    var timer = window.setTimeout(finish, 8000);
+    document.addEventListener('DOMContentLoaded', finish, {once:true});
+    root.classList.add('ms-boot');
+    if (root.lang === 'ka' && window.matchMedia && window.matchMedia('(max-width: 768px)').matches) {
+      var labels = {header_code:'GE', btn_login:'შესვლა', header_local:'საქართველოში', tab_intl:'საერთაშორისო'};
+      document.querySelectorAll('#mobileLangBtn [data-i18n], #mobileAuthBtn [data-i18n], .scope-bar [data-i18n]').forEach(function (node) {
+        var text = labels[node.dataset.i18n];
+        if (text) node.textContent = text;
+      });
+    }
+  })();
+</script>
+
 <dialog id="mobileAuthChoice" aria-labelledby="mobileAuthTitle">
   <form method="dialog">
     <div class="header-choice-title">
@@ -289,6 +314,9 @@ window.loadYmapsLazy = function(cb, onError) {
 </dialog>
 <section id="marketplaceTaskBar" class="marketplace-task-bar" aria-live="polite" hidden></section>
 
+<div class="ms-placeholder" hidden aria-hidden="true">
+  <div class="ms-placeholder-route"></div>
+</div>
 <!-- FILTERS -->
 <form class="filters load-filters" aria-labelledby="loadSearchLabel" onsubmit="event.preventDefault();submitLoadSearch()">
   <div class="city-input-wrap">
@@ -1686,35 +1714,8 @@ window.loadYmapsLazy = function(cb, onError) {
 </div>
 
 <!-- MODAL: ANALYTICS -->
-<div class="overlay" id="analyticsOverlay" onclick="closeOverlay('analyticsOverlay',event)">
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="analyticsTitle">
-    <button class="close-btn" onclick="closeModal('analyticsOverlay')">✕</button>
-    <div class="modal-title" id="analyticsTitle"><span data-i18n="None"><span data-i18n="cab_analytics">📊 Моя аналитика</span></span></div>
-    <div class="modal-sub" id="analyticsUser" data-i18n="analytics_sub">Статистика аккаунта</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px">
-      <div style="background:#f8f9fa;border-radius:10px;padding:16px;text-align:center">
-        <div style="font-size:28px;font-weight:900;color:#1a1a2e" id="aStat1"></div>
-        <div style="font-size:12px;color:#888;margin-top:4px" data-i18n="analytics_trips_total">Рейсов всего</div>
-      </div>
-      <div style="background:#f8f9fa;border-radius:10px;padding:16px;text-align:center">
-        <div style="font-size:28px;font-weight:900;color:#2ecc71" id="aStat2"></div>
-        <div style="font-size:12px;color:#888;margin-top:4px" data-i18n="this_month">В этом месяце</div>
-      </div>
-      <div style="background:#f8f9fa;border-radius:10px;padding:16px;text-align:center">
-        <div style="font-size:22px;font-weight:900;color:#f7b731" id="aStat3"></div>
-        <div style="font-size:12px;color:#888;margin-top:4px" data-i18n="earned_march">Заработано</div>
-      </div>
-      <div style="background:#f8f9fa;border-radius:10px;padding:16px;text-align:center">
-        <div style="font-size:28px;font-weight:900;color:#3498db" id="aStat4"></div>
-        <div style="font-size:12px;color:#888;margin-top:4px" data-i18n="analytics_rating">Рейтинг</div>
-      </div>
-    </div>
-    <div class="divider"></div>
-    <div style="font-size:13px;font-weight:700;margin-bottom:12px"><span data-i18n="pop_routes">🗺️ Популярные маршруты</span></div>
-    <div style="display:flex;flex-direction:column;gap:8px" id="aRoutes"><div data-i18n="analytics_note">Полная аналитика будет доступна после первых реальных сделок на платформе</div></div>
-    <div class="divider"></div>
-    <div style="font-size:13px;color:#aaa;text-align:center" data-i18n="analytics_note">Полная аналитика будет доступна после первых реальных сделок на платформе</div>
-  </div>
+<div class="overlay" id="analyticsOverlay">
+  <section class="surface" id="chAnalytics" role="dialog" aria-modal="true" aria-labelledby="analyticsTitle"></section>
 </div>
 
 <!-- Mari dispatcher -->
@@ -1870,8 +1871,10 @@ window.loadYmapsLazy = function(cb, onError) {
 <script src="route-distance.js?v=20261030-road-distance"></script>
 <script src="location-presentation.js?v=20261030-address-language"></script>
 <script src="public-profile.js?v=20270101-reputation"></script>
-<script src="main.js?v=20270101-account"></script>
+<script src="main.js?v=20270102-analytics"></script>
 <script src="account-settings.js?v=20270101-account"></script>
+<script src="account-metrics.js?v=20270102-analytics"></script>
+<script src="account-analytics.js?v=20270102-analytics"></script>
 <script src="profile-menu.js?v=20261231-profile"></script>
 <script src="mobile-search.js?v=20261230-cards"></script>
 <script src="marketplace-intent.js?v=20261230-rates"></script>

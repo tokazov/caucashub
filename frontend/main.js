@@ -2180,6 +2180,7 @@ async function doRegister(){
   if(btn){btn.textContent=(TRANSLATIONS[lang]||TRANSLATIONS['ru']).btn_register_submit||'Создать аккаунт';btn.disabled=false;}
 }
 function resetCabinetState(clearDraft=false){
+  globalThis.CaucasAnalytics?.close(false);
   globalThis.CaucasCabinet?.reset();
   if(typeof _roleIntent!=='undefined')_roleIntent=null;
   if(typeof saveSettings==='function'){saveSettings.pending=false;saveSettings.attempt=null;}
@@ -5113,6 +5114,7 @@ function setLang(l, btn) {
   lang = l;
   if(document.documentElement&&document.documentElement.lang!==(l==='ge'?'ka':'ru'))document.documentElement.lang=l==='ge'?'ka':'ru';
   window.__currentLang = l;
+  if(globalThis.CaucasAnalytics)_refreshAnalytics();
   if(typeof user!=='undefined'&&user)window.CaucasProfileMenu?.sync?.();
   localStorage.setItem('ch_lang', l);
   document.querySelectorAll('.lang-btn').forEach(b => {
@@ -5702,7 +5704,8 @@ function trapFocus(modalEl) {
 window.trapFocus = trapFocus;
 
 // ── MODALS ────────────────────────────────────────────
-function closeModal(id){ 
+function closeModal(id){
+  if(id==='analyticsOverlay'&&globalThis.CaucasAnalytics)return globalThis.CaucasAnalytics.close();
   if(id==='transportRequestOverlay'&&typeof _transportRequestEpoch!=='undefined'){_transportRequestEpoch++;_transportRequestSubmitting=false;}
   if(id==='postOverlay'&&typeof invalidateLoadEditor==='function')invalidateLoadEditor();
   if(id==='postTransportOverlay'&&typeof resetTransportOfferEditor==='function')resetTransportOfferEditor();
@@ -6068,77 +6071,13 @@ async function saveSettings(){
 }
 
 function _refreshAnalytics(){
-  if(!user) return;
-  const _allDeals = _deals||[];
-  const _completedDeals = _allDeals.filter(d=>d.status==='completed');
-  const _revenue = _completedDeals.reduce(function(s,d){return s+(d.price||d.agreed_price||0);},0);
-  const _s3=document.getElementById('aStat3');
-  if(_s3) _s3.textContent='₾'+(_revenue||user.revenue||user.earned||0).toLocaleString();
-  const _now = new Date();
-  const _thisMonth = _allDeals.filter(d=>{
-    const dt=new Date(d.created_at||d.updatedAt||0);
-    return dt.getMonth()===_now.getMonth()&&dt.getFullYear()===_now.getFullYear();
-  });
-  const _s2=document.getElementById('aStat2');
-  if(_s2) _s2.textContent=_thisMonth.length||user.trips_month||0;
+  globalThis.CaucasAnalytics?.refresh();
 }
 
 function openAnalytics(){
   closeModal('profileOverlay');
-  // БАГ-5б: если не залогинен — показываем нули и заглушку
-  if(!user){
-    const _T = TRANSLATIONS[lang]||TRANSLATIONS['ru'];
-    document.getElementById('analyticsUser').textContent = _T.analytics_sub||'Статистика аккаунта';
-    document.getElementById('aStat1').textContent = '0';
-    document.getElementById('aStat2').textContent = '0';
-    const _s3=document.getElementById('aStat3'); if(_s3) _s3.textContent='₾0';
-    const _s4=document.getElementById('aStat4'); if(_s4) _s4.textContent='— ⭐';
-    const _rEl=document.getElementById('aRoutes');
-    if(_rEl) _rEl.innerHTML='<div style="text-align:center;color:#aaa;font-size:13px;padding:16px">Аналитика появится после первых сделок</div>';
-    document.getElementById('analyticsOverlay').classList.add('on');
-    return;
-  }
-  // Загружаем сделки если ещё не загружены
-  if(typeof loadDeals==='function' && getToken() && !_deals.length) loadDeals().then(()=>_refreshAnalytics());
-  if(user){
-    const _analyticsSub = (TRANSLATIONS[lang]||TRANSLATIONS['ru']).analytics_sub||'Статистика аккаунта';
-    document.getElementById('analyticsUser').textContent=`${_analyticsSub}: ${user.name}`;
-    // Реальные данные из сделок
-    const _allDeals = (typeof _deals!=='undefined'&&_deals)||[];
-    const _completedDeals = _allDeals.filter(d=>d.status==='completed');
-    const _now = new Date();
-    const _thisMonth = _allDeals.filter(d=>{
-      const dt=new Date(d.created_at||d.updatedAt||0);
-      return dt.getMonth()===_now.getMonth()&&dt.getFullYear()===_now.getFullYear();
-    });
-    const _revenue = _completedDeals.reduce(function(s,d){return s+(d.price||d.agreed_price||0);},0);
-    document.getElementById('aStat1').textContent = user.trips || _allDeals.length || 0;
-    document.getElementById('aStat2').textContent = _thisMonth.length;
-    const _s3=document.getElementById('aStat3');
-    const _displayRevenue = _revenue || user.revenue || user.earned || 0;
-    if(_s3) _s3.textContent='₾'+_displayRevenue.toLocaleString();
-    const _s4=document.getElementById('aStat4');
-    if(_s4) _s4.textContent=publicRatingLabel(user);
-    // Популярные маршруты
-    const _routes={};
-    _allDeals.forEach(function(d){
-      if(d.load_from&&d.load_to){
-        const k=d.load_from+' → '+d.load_to;
-        _routes[k]=(_routes[k]||0)+1;
-      }
-    });
-    const _topRoutes=Object.entries(_routes).sort((a,b)=>b[1]-a[1]).slice(0,3);
-    const _rEl=document.getElementById('aRoutes');
-    if(_rEl&&_topRoutes.length){
-      _rEl.innerHTML=_topRoutes.map(function(r){
-        return '<div style="display:flex;justify-content:space-between;padding:8px 12px;background:#f8f9fa;border-radius:8px">'
-          +'<span style="font-size:13px">'+r[0]+'</span>'
-          +'<span style="font-size:13px;font-weight:700;color:#f7b731">'+r[1]+' '+((TRANSLATIONS[typeof lang!=='undefined'?lang:'ru']||TRANSLATIONS['ru']).unit_trips||'рейсов')+'</span>'
-          +'</div>';
-      }).join('');
-    }
-  }
-  document.getElementById('analyticsOverlay').classList.add('on');
+  if(globalThis.CaucasAnalytics)return globalThis.CaucasAnalytics.open();
+  showToastWarn(lang==='ge'?'განაახლეთ გვერდი და სცადეთ ხელახლა.':'Обновите страницу и попробуйте ещё раз.');
 }
 
 // ── NOTIFICATIONS ─────────────────────────────────────
