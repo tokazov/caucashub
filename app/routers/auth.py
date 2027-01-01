@@ -1,6 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy import select, delete, func
 from app.database import get_db
 from app.models.user import User, UserRole, ResetCode
@@ -406,7 +406,7 @@ _RESET_WINDOW = timedelta(minutes=15)
 _RESET_COOLDOWN = timedelta(seconds=60)
 _RESET_MAX_ATTEMPTS = 5
 _RESET_MAX_REQUESTS = 3
-_FORGOT_MESSAGE = "Если адрес зарегистрирован, инструкция по восстановлению будет отправлена на почту"
+_FORGOT_MESSAGE = "Запрос принят. Если письмо не пришло, проверьте спам и попробуйте позже."
 
 
 def _reset_digest(email, code, salt):
@@ -432,13 +432,30 @@ async def _latest_reset(db, email):
 
 
 @router.post("/forgot-password")
-async def forgot_password(data: ForgotRequest, request: Request, db: AsyncSession = Depends(get_db)):
+async def forgot_password(data: ForgotRequest, request: Request, background_tasks: BackgroundTasks,
+                          db: AsyncSession = Depends(get_db)):
     client_ip = request.client.host if request.client else "unknown"
     _check_brute_force_generic(client_ip, "forgot", max_attempts=3, window=600, block=600)
-    email = data.email.strip().lower()
+    # Respond before account lookup and provider I/O. Reuse the injected database,
+    # not the request session (which may already be closed) or a global engine.
+    sessions = async_sessionmaker(db.bind, expire_on_commit=False)
+    background_tasks.add_task(_deliver_reset, sessions, data.email.strip().lower())
+    return {"message": _FORGOT_MESSAGE}
+
+
+async def _deliver_reset(sessions, email):
+    try:
+        async with sessions() as db:
+            await _issue_reset(db, email)
+    except Exception:
+        # Background errors must not expose the address, code or database values.
+        logger.warning("Password recovery could not be completed")
+
+
+async def _issue_reset(db, email):
     user = await _locked_password_user(db, email=email)
     if user is None or user.is_deleted or not user.is_active:
-        return {"message": _FORGOT_MESSAGE}
+        return
     now = _utcnow()
     previous = await _latest_reset(db, email)
     active = previous is not None and previous.expires_at is not None and _as_utc(previous.expires_at) > now
@@ -447,26 +464,48 @@ async def forgot_password(data: ForgotRequest, request: Request, db: AsyncSessio
         or (previous.request_count or 0) >= _RESET_MAX_REQUESTS
         or (previous.created_at is not None and _as_utc(previous.created_at) + _RESET_COOLDOWN > now)
     ):
-        return {"message": _FORGOT_MESSAGE}
+        return
     expires = _as_utc(previous.expires_at) if active else now + _RESET_WINDOW
     attempts = (previous.attempts or 0) if active else 0
     requests = (previous.request_count or 0) + 1 if active else 1
     code = f"{secrets.randbelow(1000000):06d}"
     salt = secrets.token_urlsafe(16)
+    # Reserve the existing rate budget before releasing the locks. An incomplete
+    # h1 record cannot match a code. On resend, the last accepted code remains
+    # valid until a replacement is acknowledged, limited by the original expiry.
+    retained = previous.code if active and previous.code else f"h1.{salt}"
+    user_id, version, lang = user.id, user.password_version, user.lang
     await db.execute(delete(ResetCode).where(func.lower(func.trim(ResetCode.email)) == email))
-    db.add(ResetCode(email=email, code=_reset_digest(email, code, salt),
-                     expires_at=expires.replace(tzinfo=None), created_at=now,
-                     attempts=attempts, request_count=requests))
+    reservation = ResetCode(email=email, code=retained, expires_at=expires.replace(tzinfo=None),
+                            created_at=now, attempts=attempts, request_count=requests)
+    db.add(reservation)
     await db.commit()
-    title = _password_text(user.lang, "CaucasHub — პაროლის აღდგენა", "CaucasHub — восстановление пароля")
-    intro = _password_text(user.lang, "პაროლის აღდგენის კოდი", "Код восстановления пароля")
-    expiry = _password_text(user.lang,
+    reservation_id = reservation.id
+
+    title = _password_text(lang, "CaucasHub — პაროლის აღდგენა", "CaucasHub — восстановление пароля")
+    intro = _password_text(lang, "პაროლის აღდგენის კოდი", "Код восстановления пароля")
+    expiry = _password_text(lang,
         "კოდი მოქმედებს 15 წუთამდე. თუ აღდგენა არ მოგითხოვიათ, უგულებელყავით წერილი.",
         "Код действует до 15 минут. Если вы не запрашивали восстановление, проигнорируйте письмо.")
-    await _send_password_email(email, title,
+    accepted = await _send_password_email(email, title,
         f"<p>{intro}:</p><p style='font-size:32px;font-weight:bold;letter-spacing:8px'>{code}</p><p>{expiry}</p>",
-        idempotency_key=f"password-reset:{user.id}:{salt}")
-    return {"message": _FORGOT_MESSAGE}
+        idempotency_key=f"password-reset:{user_id}:{salt}")
+    if not accepted:
+        return
+
+    # Never recreate a consumed code, override a later request or reset any
+    # concurrent failed attempts. Re-lock in the same order as reset_password.
+    owner = await _locked_password_user(db, email=email)
+    if (owner is None or owner.id != user_id or owner.is_deleted or not owner.is_active
+            or owner.password_version != version):
+        return
+    current = await _latest_reset(db, email)
+    if (current is None or current.id != reservation_id or current.request_count != requests
+            or current.code != retained or _as_utc(current.created_at) != now
+            or _as_utc(current.expires_at) <= _utcnow() or current.attempts >= _RESET_MAX_ATTEMPTS):
+        return
+    current.code = _reset_digest(email, code, salt)
+    await db.commit()
 
 
 @router.post("/reset-password")

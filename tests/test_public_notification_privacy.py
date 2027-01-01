@@ -1,7 +1,6 @@
 """Subscription previews reveal no free-text phones; providers are always mocked."""
 from types import SimpleNamespace
-from types import ModuleType
-import sys
+from app.services import notification_channels as channels
 
 import pytest
 
@@ -32,24 +31,15 @@ def test_mari_public_card_masks_customer_entered_route_text(transport):
 async def test_telegram_subscription_preview_masks_before_truncation(module, monkeypatch):
     row, sent = listing(), []
     row.notes = row.cargo_desc = 'x' * 77 + '599123456'
-    monkeypatch.setenv('CAUCASHUB_TG_BOT_TOKEN', 'synthetic-provider-not-used')
-    class FakeClient:
-        def __init__(self, **kwargs):
-            pass
-        async def __aenter__(self):
-            return self
-        async def __aexit__(self, *args):
-            pass
-        async def post(self, url, json):
-            sent.append(json)
-            return SimpleNamespace(status_code=200)
-    import httpx
-    monkeypatch.setattr(httpx, 'AsyncClient', FakeClient)
+    async def fake_send(chat_id, text):
+        sent.append(dict(chat_id=chat_id, text=text))
+        return channels.DeliveryResult("sent", provider_id="fixture")
+    monkeypatch.setattr(channels, "send_telegram", fake_send)
     assert await module._send_tg_notification('synthetic-chat', row)
     text = sent[0]['text']
     assert sent[0]['chat_id'] == 'synthetic-chat'
     assert '995599' not in text and '577 12' not in text and '599123' not in text
-    assert '_' + 'x' * 77 + '•••_' in text
+    assert 'x' * 77 + '•••' in text
     assert row.notes.endswith('599123456') and row.cargo_desc.endswith('599123456')
 
 
@@ -58,12 +48,10 @@ async def test_telegram_subscription_preview_masks_before_truncation(module, mon
 async def test_email_subscription_preview_masks_subject_and_escapes_text(module, lang, monkeypatch):
     row, sent = listing(), []
     row.notes = row.cargo_desc = 'x' * 97 + '599123456'
-    async def fake_send(recipient, subject, html):
+    async def fake_send(recipient, subject, html, *, idempotency_key=None):
         sent.append((recipient, subject, html))
-        return True
-    email_service = ModuleType('app.services.email_service')
-    email_service.send_email = fake_send
-    monkeypatch.setitem(sys.modules, 'app.services.email_service', email_service)
+        return channels.DeliveryResult("sent", provider_id="fixture")
+    monkeypatch.setattr(channels, "send_email", fake_send)
     kwargs = {'lang': lang} if module is transport_matcher else {}
     assert await module._send_email_notification('recipient@example.test', row, **kwargs)
     recipient, subject, html = sent[0]
@@ -80,11 +68,10 @@ async def test_email_subscription_preview_masks_subject_and_escapes_text(module,
 async def test_email_preview_does_not_interpret_encoded_or_html_contacts(module, monkeypatch):
     row, sent = listing(), []
     row.notes = row.cargo_desc = '<b>phone</b> &#53;&#57;&#57;&#49;&#50;&#51;&#52;&#53;&#54;'
-    async def fake_send(recipient, subject, html):
+    async def fake_send(recipient, subject, html, *, idempotency_key=None):
         sent.append(html)
-    email_service = ModuleType('app.services.email_service')
-    email_service.send_email = fake_send
-    monkeypatch.setitem(sys.modules, 'app.services.email_service', email_service)
+        return channels.DeliveryResult("sent", provider_id="fixture")
+    monkeypatch.setattr(channels, "send_email", fake_send)
     assert await module._send_email_notification('recipient@example.test', row)
     assert '<b>' not in sent[0] and '&lt;b&gt;' in sent[0]
     assert '&#53;' not in sent[0] and '&amp;#53;' in sent[0]

@@ -18,6 +18,8 @@ from app.models.transport_offer import TransportOffer
 from app.models.user import User
 from app.services.city_identity import endpoint_match_value
 from app.services.public_text import redact_public_phones
+from app.services import notification_channels as channels
+from app.services.notification_preferences import preferences
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +30,8 @@ DEBOUNCE_SECONDS = 60
 
 def _is_debounced(sub_id: int, offer_id: int) -> bool:
     key = (sub_id, offer_id)
-    return (time.monotonic() - _debounce_cache.get(key, 0)) < DEBOUNCE_SECONDS
+    last = _debounce_cache.get(key)
+    return last is not None and (time.monotonic() - last) < DEBOUNCE_SECONDS
 
 
 def _mark_debounce(sub_id: int, offer_id: int) -> None:
@@ -74,7 +77,7 @@ async def find_matching_transport_subscriptions(
 ) -> list[TransportSubscription]:
     """Находит подписки грузовладельцев которые матчат новое транспортное предложение."""
     result = await db.execute(
-        select(TransportSubscription).where(
+        select(TransportSubscription).execution_options(populate_existing=True).where(
             TransportSubscription.is_active == True,   # noqa: E712
             TransportSubscription.user_id != offer.user_id,  # не сам перевозчик
         )
@@ -115,20 +118,17 @@ async def _send_tg_notification(
     telegram_id: str,
     offer: TransportOffer,
     site_url: str = "https://caucashub.ge",
-) -> bool:
-    import os
-    import httpx
-
-    bot_token = os.getenv("CAUCASHUB_TG_BOT_TOKEN", "")
-    if not bot_token or telegram_id.startswith("pending:"):
+) -> bool | None:
+    """None means unknown acceptance: do not fall back to another channel."""
+    if not telegram_id or telegram_id.startswith("pending:"):
         return False
 
     price_str = _format_offer_price(offer)
     cap_str   = _format_capacity(offer)
     truck_str = redact_public_phones(offer.truck_type) or ""
 
-    parts = ["🚛 *Новое транспортное предложение*"]
-    parts.append(f"*{redact_public_phones(offer.from_city)} → {redact_public_phones(offer.to_city)}*")
+    parts = ["🚛 Новое транспортное предложение"]
+    parts.append(f"{redact_public_phones(offer.from_city)} → {redact_public_phones(offer.to_city)}")
     details = []
     if truck_str:
         details.append(truck_str)
@@ -139,24 +139,9 @@ async def _send_tg_notification(
     if details:
         parts.append(" · ".join(details))
     if offer.notes:
-        parts.append(f"_{redact_public_phones(offer.notes)[:80]}_")
-    parts.append(f"[Смотреть предложение]({site_url})")
-
-    try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            resp = await client.post(
-                f"https://api.telegram.org/bot{bot_token}/sendMessage",
-                json={
-                    "chat_id": telegram_id,
-                    "text": "\n".join(parts),
-                    "parse_mode": "Markdown",
-                    "disable_web_page_preview": True,
-                },
-            )
-            return resp.status_code == 200
-    except Exception as e:
-        logger.warning(f"[TRANSPORT SUB] TG notify failed: {e}")
-        return False
+        parts.append(redact_public_phones(offer.notes)[:80])
+    parts.append(f"Смотреть предложение: {site_url}")
+    return await channels.subscription_outcome(channels.send_telegram(telegram_id, "\n".join(parts)))
 
 
 def _tm(lang: str | None, ka: str, ru: str) -> str:
@@ -168,12 +153,8 @@ async def _send_email_notification(
     offer: TransportOffer,
     site_url: str = "https://caucashub.ge",
     lang: str | None = None,
-) -> bool:
-    try:
-        from app.services.email_service import send_email
-    except ImportError:
-        return False
-
+    *, idempotency_key: str | None = None,
+) -> bool | None:
     lang = lang or "ka"
     public_from = redact_public_phones(offer.from_city) or ''
     public_to = redact_public_phones(offer.to_city) or ''
@@ -209,12 +190,8 @@ async def _send_email_notification(
       </div>
     </div>
     """
-    try:
-        await send_email(email, subject, html)
-        return True
-    except Exception as e:
-        logger.warning(f"[TRANSPORT SUB] Email notify failed: {e}")
-        return False
+    return await channels.subscription_outcome(
+        channels.send_email(email, subject, html, idempotency_key=idempotency_key))
 
 
 async def notify_transport_subscribers(offer: TransportOffer, db: AsyncSession) -> int:
@@ -222,7 +199,6 @@ async def notify_transport_subscribers(offer: TransportOffer, db: AsyncSession) 
     BackgroundTask — вызывается после POST /api/transport/.
     Находит матчащие подписки и отправляет уведомления.
     """
-    import traceback as _traceback
     try:
         matched = await find_matching_transport_subscriptions(offer, db)
         if not matched:
@@ -232,7 +208,8 @@ async def notify_transport_subscribers(offer: TransportOffer, db: AsyncSession) 
         # Task 9: batch SELECT users (N+1 → 1 запрос)
         user_ids = [sub.user_id for sub in matched]
         if user_ids:
-            users_res = await db.execute(select(User).where(User.id.in_(user_ids)))
+            users_res = await db.execute(select(User).where(User.id.in_(user_ids))
+                                         .execution_options(populate_existing=True))
             users_map = {u.id: u for u in users_res.scalars().all()}
         else:
             users_map = {}
@@ -242,7 +219,7 @@ async def notify_transport_subscribers(offer: TransportOffer, db: AsyncSession) 
                 continue
 
             user = users_map.get(sub.user_id)
-            if not user or user.is_deleted:
+            if not user or user.is_deleted or not user.is_active or not preferences(user.notification_preferences)["routes"]:
                 continue
 
             ok = False
@@ -250,11 +227,14 @@ async def notify_transport_subscribers(offer: TransportOffer, db: AsyncSession) 
             if sub.notify_tg and user.telegram_id and not user.telegram_id.startswith("pending:"):
                 ok = await _send_tg_notification(user.telegram_id, offer)
 
-            if not ok and sub.notify_email and user.email:
-                ok = await _send_email_notification(user.email, offer, lang=getattr(user, 'lang', None))
+            if ok is False and sub.notify_email and user.email:
+                ok = await _send_email_notification(
+                    user.email, offer, lang=user.lang,
+                    idempotency_key=f"subscription:offer:{sub.user_id}:{sub.id}:{offer.id}")
 
-            if ok:
+            if ok is True or ok is None:
                 _mark_debounce(sub.id, offer.id)
+            if ok is True:
                 sent += 1
                 logger.info(f"[TRANSPORT SUB] notified sub={sub.id} user={sub.user_id} offer={offer.id}")
 
@@ -265,8 +245,7 @@ async def notify_transport_subscribers(offer: TransportOffer, db: AsyncSession) 
             extra={
                 "task": "notify_transport_subscribers",
                 "offer_id": getattr(offer, "id", None),
-                "error": str(e),
-                "traceback": _traceback.format_exc(),
+                "error": type(e).__name__,
             }
         )
         return 0

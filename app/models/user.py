@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, Enum
+from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, Enum, JSON
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 import enum
@@ -30,6 +30,7 @@ class User(Base):
     plan          = Column(Enum(UserPlan), default=UserPlan.free)
     is_verified   = Column(Boolean, default=False)
     is_active     = Column(Boolean, default=True)
+    notification_preferences = Column(JSON, nullable=True)
     telegram_id   = Column(String, nullable=True)
     rating        = Column(Integer, default=50)  # 0-50 → display as 0-5.0
     trips_count   = Column(Integer, default=0)   # DEPRECATED alias → completed_deals_count

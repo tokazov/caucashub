@@ -276,14 +276,14 @@ for(const path of ['main.js','frontend/main.js']){
   assert.equal(Object.hasOwn(h.context,'token'),false);
   await h.context._initTgStatus();
   assert.equal(h.calls.reads,1);assert.equal(h.calls.requests.length,0);
-  assert.equal(h.calls.rendered.length,0);
+  assert.deepEqual(h.calls.rendered,path.startsWith("frontend/")?[false]:[]);
  });
  test(path+': Telegram initialization reads current authentication without a token global',async()=>{
   const h=telegramContext();h.setToken('active-token');
   await h.context._initTgStatus();
   assert.equal(h.calls.requests[0].url,'https://api.test/api/tg/status');
   assert.equal(h.calls.requests[0].options.headers.Authorization,'Bearer active-token');
-  assert.deepEqual(h.calls.rendered,[true]);
+  assert.deepEqual(h.calls.rendered,path.startsWith("frontend/")?[false,true]:[true]);
   assert.equal(Object.hasOwn(h.context,'token'),false);
   h.setToken(null);await h.context._initTgStatus();
   assert.equal(h.calls.requests.length,1);assert.ok(h.calls.reads>=3);

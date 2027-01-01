@@ -1760,6 +1760,12 @@ function _passwordError(data,fallback){
   if(Array.isArray(data?.detail)&&typeof data.detail[0]?.msg==='string')return data.detail[0].msg;
   return fallback;
 }
+function _recoveryError(status,reset=false){
+  if(status===429)return lang==='ge'?'ძალიან ბევრი მოთხოვნაა. მოგვიანებით სცადეთ ხელახლა.':'Слишком много запросов. Попробуйте позже.';
+  if(reset&&status===400)return lang==='ge'?'კოდი არასწორია ან ვადა გაუვიდა. შეამოწმეთ კოდი ან მოითხოვეთ ახალი.':'Код неверный или устарел. Проверьте его или запросите новый.';
+  if(reset)return lang==='ge'?'პაროლის შეცვლა ვერ მოხერხდა. მოგვიანებით სცადეთ ხელახლა.':'Не удалось изменить пароль. Попробуйте позже.';
+  return lang==='ge'?'კოდის მოთხოვნა ვერ მოხერხდა. მოგვიანებით სცადეთ ხელახლა.':'Не удалось запросить код. Попробуйте позже.';
+}
 function _newPasswordError(password){
   if([...password].length<8)return lang==='ge'?'პაროლი უნდა შეიცავდეს მინიმუმ 8 სიმბოლოს':'Пароль должен содержать минимум 8 символов';
   if(new TextEncoder().encode(password).length>72)return lang==='ge'?'პაროლი ძალიან გრძელია. გამოიყენეთ უფრო მოკლე პაროლი':'Пароль слишком длинный. Используйте более короткий пароль';
@@ -1812,24 +1818,25 @@ function showForgotForm(){
   _updateResendCooldown();
 }
 async function doForgotStep1(){
+  const errorId=document.getElementById('forgotStep2').style.display==='block'?'forgotError2':'forgotError';
   const email=document.getElementById('forgotEmail').value.trim();
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
-    _passwordFieldError('forgotError',lang==='ge'?'შეიყვანეთ სწორი email':'Введите корректный email');return;
+    _passwordFieldError(errorId,lang==='ge'?'შეიყვანეთ სწორი email':'Введите корректный email');return;
   }
   if(_forgotSending?.revision===_recoveryRevision)return;
   if(_resendRemaining(email)>0){
-    _passwordFieldError('forgotError',lang==='ge'?'ხელახლა გაგზავნამდე ცოტა ხანს დაელოდეთ':'Подождите перед повторной отправкой кода');return;
+    _passwordFieldError(errorId,lang==='ge'?'ხელახლა გაგზავნამდე ცოტა ხანს დაელოდეთ':'Подождите перед повторной отправкой кода');return;
   }
   const snapshot={email,revision:_recoveryRevision,session:_passwordSession()};
   const button=document.getElementById('btnForgotSend');
-  _forgotSending=snapshot;if(button)button.disabled=true;_updateResendCooldown();_passwordFieldError('forgotError','');
+  _forgotSending=snapshot;if(button)button.disabled=true;_updateResendCooldown();_passwordFieldError(errorId,'');
   try{
     const response=await fetch(API_BASE+'/api/auth/forgot-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email})});
     const data=await response.json().catch(()=>null);
     if(!_recoveryCurrent(snapshot))return;
-    if(!response.ok||typeof data?.message!=='string'){
+    if(!response.ok||data?.ok===false||typeof data?.message!=='string'||!data.message.trim()){
       if(response.status===429){const seconds=Number(response.headers?.get('Retry-After'));if(Number.isFinite(seconds)&&seconds>0)_startResendCooldown(Math.min(900,seconds),email);}
-      _passwordFieldError('forgotError',_passwordError(data,lang==='ge'?'კოდის გაგზავნა ვერ მოხერხდა. სცადეთ მოგვიანებით':'Не удалось запросить код. Попробуйте позже'));return;
+      _passwordFieldError(errorId,_recoveryError(response.status));return;
     }
     _forgotEmail=email;
     document.getElementById('forgotEmailShow').textContent=email;
@@ -1837,7 +1844,7 @@ async function doForgotStep1(){
     document.getElementById('forgotStep2').style.display='block';
     document.getElementById('forgotCode').value='';
     _passwordFieldError('forgotError2','');_startResendCooldown(60,email);
-  }catch(e){if(_recoveryCurrent(snapshot))_passwordFieldError('forgotError',lang==='ge'?'კავშირის შეცდომა':'Ошибка соединения');}
+  }catch(e){if(_recoveryCurrent(snapshot))_passwordFieldError(errorId,lang==='ge'?'კავშირის შეცდომა':'Ошибка соединения');}
   finally{
     if(_forgotSending===snapshot)_forgotSending=null;
     if(_recoveryViewCurrent(snapshot)){if(button)button.disabled=false;_updateResendCooldown();}
@@ -1860,8 +1867,8 @@ async function doForgotStep2(){
       body:JSON.stringify({email,code,new_password:password})});
     const data=await response.json().catch(()=>null);
     if(!_passwordSessionCurrent(snapshot.session))return;
-    if(!response.ok||!(data?.ok===true||(typeof data?.message==='string'&&data.message))){
-      if(_recoveryCurrent(snapshot,true))_passwordFieldError('forgotError2',_passwordError(data,lang==='ge'?'პაროლის შეცვლა ვერ მოხერხდა':'Не удалось изменить пароль'));return;
+    if(!response.ok||!(data?.ok===true||(data?.ok==null&&typeof data?.message==='string'&&data.message.trim()))){
+      if(_recoveryCurrent(snapshot,true))_passwordFieldError('forgotError2',_recoveryError(response.status,true));return;
     }
     const currentForm=_recoveryCurrent(snapshot,true);
     _clearCredentialSession();_forgotEmail='';
@@ -2224,6 +2231,7 @@ function resetCabinetState(clearDraft=false){
   for(const id of ['cabStatLoads','cabStatResponses','cabStatDeals','cabStatRevenue']){
     const element=document.getElementById(id);if(element)element.textContent='0';
   }
+  if(typeof setNotificationFields==='function')setNotificationFields();
   const panel=document.getElementById('cabinetPanel');if(panel)panel.style.display='none';
   const phone=document.getElementById('phoneChangeBlock');
   if(phone){phone.style.display='none';phone.querySelectorAll?.('button').forEach(button=>{button.disabled=false;});}
@@ -3839,12 +3847,20 @@ const TRANSLATIONS = {
     btn_register2: 'Зарегистрироваться',
     already_account: 'Уже есть аккаунт?',
     auth_change_title:'Сменить пароль',auth_old_password:'Текущий пароль',auth_new_password:'Новый пароль',auth_repeat_password:'Повторите новый пароль',
-    auth_change_submit:'Сменить пароль и войти заново',auth_recovery_notice:'Если аккаунт существует, код отправлен на',auth_resend:'Отправить код повторно',auth_password_changed:'Пароль изменён!',auth_password_placeholder:'Минимум 8 символов',auth_seconds:'с',
+    auth_change_submit:'Сменить пароль и войти заново',auth_recovery_notice:'Запрос принят. Если письма нет, проверьте папку «Спам» и повторите запрос позже.',auth_resend:'Отправить код повторно',auth_password_changed:'Пароль изменён!',auth_password_placeholder:'Минимум 8 символов',auth_seconds:'с',
+    auth_request_code: 'Получить код',
+    phone_change_title: '📱 Смена номера телефона',
+    phone_new_hint: 'Новый номер (+995...)',
+    phone_request_code: 'Отправить код на почту',
+    phone_code_hint: 'Введите код из письма для подтверждения номера.',
+    phone_code_input: 'Код из 6 цифр',
+    phone_code_confirm: 'Подтвердить',
+    tg_unknown: 'Не удалось проверить связь с Telegram. Откройте настройки позже.',
     forgot_pwd: 'Забыли пароль?',
     btn_back: '← Назад',
     btn_back_login: '← Назад ко входу',
     login_new_pwd: 'Войдите с новым паролем',
-    forgot_hint: 'Введите ваш email — пришлём код',
+    forgot_hint: 'Для восстановления пароля нужен код из письма.',
     code_label: 'Код подтверждения (6 цифр)',
     pwd_reset_title: '🔑 Сброс пароля',
     reg_company_label: 'Название компании / ФИО ИП',
@@ -4161,8 +4177,8 @@ const TRANSLATIONS = {
     login_for_cab: 'Войдите чтобы видеть свои грузы, отклики и сделки',
     no_notifs: 'Уведомлений нет',
     sub_loads_find: 'Грузы находят тебя сами',
-    notif_my_routes: 'Грузы по моим маршрутам',
-    notif_rate_changes: 'Изменение ставок на маршрутах',
+    notif_my_routes: 'Грузы и транспорт по моим подпискам',
+    notif_rate_changes: 'Изменение ставок (пока недоступно)',
     loading_text: 'Загрузка...',
     added: 'Добавлен',
     added_today: 'Добавлен сегодня',
@@ -4256,7 +4272,7 @@ const TRANSLATIONS = {
     lbl_person_name: 'Ваше имя',
     btn_delete_confirm: 'Подтвердить удаление',
     link_forgot: 'Забыли пароль?',
-    hint_forgot_email: 'Введите ваш email — пришлём код',
+    hint_forgot_email: 'Для восстановления пароля нужен код из письма.',
     lbl_code: 'Код подтверждения (6 цифр)', hint_new_pass: 'Войдите с новым паролем',
     btn_login_short: 'Войти', carrier_promo: 'Грузы находят тебя сами',
     trucks_free: 'машин свободно',
@@ -4281,11 +4297,11 @@ const TRANSLATIONS = {
     role_shipper_opt: '📦 Грузовладелец',
     role_both_opt: '🔄 Перевозчик и грузовладелец',
     tg_connected: 'Telegram подключён',
-    tg_connected_sub: 'Уведомления об откликах и сделках приходят в Telegram',
+    tg_connected_sub: 'Выберите нужные уведомления в настройках.',
     btn_tg_disconnect: 'Отключить',
-    notif_new_responses: 'Новые отклики на мои грузы',
-    notif_my_status: 'Статус моих заявок',
-    btn_push_enable: '🔔 Включить push-уведомления',
+    notif_new_responses: 'Новые отклики на груз и запросы на транспорт',
+    notif_my_status: 'Статус заявок и сделок',
+    btn_push_enable: 'Настройки касаются почты и Telegram. Уведомления в кабинете сохраняются. Push пока недоступен.',
     btn_push_disable: '🔕 Отключить уведомления',
     lbl_get_code: 'Получить код',
     err_connection: 'Ошибка соединения',
@@ -4540,12 +4556,20 @@ const TRANSLATIONS = {
     btn_register2: 'რეგისტრაცია',
     already_account: 'უკვე გაქვთ ანგარიში?',
     auth_change_title:'პაროლის შეცვლა',auth_old_password:'მიმდინარე პაროლი',auth_new_password:'ახალი პაროლი',auth_repeat_password:'გაიმეორეთ ახალი პაროლი',
-    auth_change_submit:'პაროლის შეცვლა და ხელახლა შესვლა',auth_recovery_notice:'თუ ანგარიში არსებობს, კოდი გაიგზავნა მისამართზე',auth_resend:'კოდის ხელახლა გაგზავნა',auth_password_changed:'პაროლი შეიცვალა!',auth_password_placeholder:'მინიმუმ 8 სიმბოლო',auth_seconds:'წმ',
+    auth_change_submit:'პაროლის შეცვლა და ხელახლა შესვლა',auth_recovery_notice:'მოთხოვნა მიღებულია. თუ წერილი არ მიგიღიათ, შეამოწმეთ სპამის საქაღალდე და მოგვიანებით სცადეთ ხელახლა.',auth_resend:'კოდის ხელახლა გაგზავნა',auth_password_changed:'პაროლი შეიცვალა!',auth_password_placeholder:'მინიმუმ 8 სიმბოლო',auth_seconds:'წმ',
+    auth_request_code: 'კოდის მოთხოვნა',
+    phone_change_title: '📱 ტელეფონის ნომრის შეცვლა',
+    phone_new_hint: 'ახალი ნომერი (+995...)',
+    phone_request_code: 'კოდის ელფოსტაზე გაგზავნა',
+    phone_code_hint: 'ნომრის დასადასტურებლად შეიყვანეთ ელფოსტით მიღებული კოდი.',
+    phone_code_input: '6-ნიშნა კოდი',
+    phone_code_confirm: 'დადასტურება',
+    tg_unknown: 'Telegram-თან კავშირის შემოწმება ვერ მოხერხდა. მოგვიანებით ხელახლა გახსენით პარამეტრები.',
     forgot_pwd: 'დაგავიწყდათ პაროლი?',
     btn_back: '← უკან',
     btn_back_login: '← შესვლასთან დაბრუნება',
     login_new_pwd: 'შედით ახალი პაროლით',
-    forgot_hint: 'შეიყვანეთ ელ.ფოსტა — გამოვგზავნით კოდს',
+    forgot_hint: 'პაროლის აღსადგენად საჭიროა ელფოსტით მიღებული კოდი.',
     code_label: 'დამადასტურებელი კოდი (6 ციფრი)',
     pwd_reset_title: '🔑 პაროლის აღდგენა',
     reg_company_label: 'კომპანიის სახელი / სახელი',
@@ -4704,11 +4728,11 @@ const TRANSLATIONS = {
     role_shipper_opt: '📦 ტვირთის მფლობელი',
     role_both_opt: '🔄 ორივე',
     tg_connected: 'Telegram დაკავშირებულია',
-    tg_connected_sub: 'შეტყობინებები მოთხოვნებსა და გარიგებებზე მოდის Telegram-ში',
+    tg_connected_sub: 'პარამეტრებში აირჩიეთ სასურველი შეტყობინებები.',
     btn_tg_disconnect: 'გათიშვა',
-    notif_new_responses: 'ახალი მოთხოვნები ჩემს ტვირთებზე',
-    notif_my_status: 'ჩემი განცხადებების სტატუსი',
-    btn_push_enable: '🔔 push-შეტყობინებების ჩართვა',
+    notif_new_responses: 'ახალი გამოხმაურებები ტვირთზე და მოთხოვნები ტრანსპორტზე',
+    notif_my_status: 'განაცხადებისა და გარიგებების სტატუსი',
+    btn_push_enable: 'პარამეტრები ეხება ელფოსტასა და Telegram-ს. შეტყობინებები პირად კაბინეტში ინახება. Push ჯერ მიუწვდომელია.',
     btn_push_disable: '🔕 შეტყობინებების გამორთვა',
     btn_save: '💾 შენახვა',
     msg_registered: '✅ ანგარიში შეიქმნა! მოგესალმებით!',
@@ -4720,8 +4744,8 @@ const TRANSLATIONS = {
     login_for_cab: 'შედით ტვირთების სანახავად',
     no_notifs: 'შეტყობინება არ არის',
     sub_loads_find: 'ტვირთები თავად გიპოვიან',
-    notif_my_routes: 'ტვირთები ჩემს მარშრუტებზე',
-    notif_rate_changes: 'ტარიფების ცვლილება',
+    notif_my_routes: 'ტვირთი და ტრანსპორტი ჩემი გამოწერების მიხედვით',
+    notif_rate_changes: 'ტარიფების ცვლილება (ჯერ მიუწვდომელია)',
     loading_text: 'იტვირთება...',
     added: 'დამატებულია',
     added_today: 'დამატებულია დღეს',
@@ -4781,7 +4805,7 @@ const TRANSLATIONS = {
     lbl_person_name: 'სახელი',
     btn_delete_confirm: 'წაშლის დადასტურება',
     link_forgot: 'დაგავიწყდათ პაროლი?',
-    hint_forgot_email: 'შეიყვანეთ email — გამოგიგზავნით კოდს',
+    hint_forgot_email: 'პაროლის აღსადგენად საჭიროა ელფოსტით მიღებული კოდი.',
     lbl_code: 'დადასტურების კოდი (6 ციფრი)', hint_new_pass: 'შედით ახალი პაროლით',
     btn_login_short: 'შესვლა', carrier_promo: 'ტვირთები თავად გპოვებენ',
     trucks_free: 'მანქანა თავისუფალია',
@@ -5680,6 +5704,7 @@ function closeModal(id){
   var modal = el.querySelector('.modal');
   if(modal) modal.style.cssText = '';
   // Сбрасываем danger zone в настройках
+  if(id==='settingsOverlay'&&typeof closePhoneChange==='function')closePhoneChange();
   if(id==='settingsOverlay'){ var dz=document.getElementById('dangerZone'); if(dz){ dz.style.display='none'; var tb=dz.previousElementSibling; if(tb&&tb.tagName==='BUTTON') tb.style.display=''; } }
 }
 function closeOverlay(id,e){ if(e.target===document.getElementById(id)) closeModal(id); }
@@ -5788,7 +5813,18 @@ function refreshDocumentNameLanguage(){
   const close=document.getElementById('documentRequisitesClose');if(close)close.setAttribute('aria-label',ge?'შეტყობინების დახურვა':'Закрыть сообщение');
   if(_documentRequisitesProblem)showDocumentRequisitesRequired(_documentRequisitesProblem);
 }
+function setNotificationFields(prefs){
+  for(const key of ['new_responses','routes','status']){
+    const field=document.getElementById('pref_'+key);
+    if(!field)continue;
+    field.disabled=typeof prefs?.[key]!=='boolean';
+    field.checked=!field.disabled&&prefs[key];
+    field.defaultChecked=field.checked;
+  }
+}
+
 function initializeDocumentNameSettings(){
+  setNotificationFields();
   const input=document.getElementById('sLegalNameKa'),checkbox=document.getElementById('sLegalNameKaConfirmed');if(!input||!checkbox)return Promise.resolve();
   const owner=user,token=getToken(),revision=openSettings.revision||0;
   const state={owner,token,revision,loaded:false,edited:false,baseline:'',baselineConfirmed:false};_documentNameSettings=state;
@@ -5799,6 +5835,7 @@ function initializeDocumentNameSettings(){
   if(!owner||!token)return Promise.resolve();
   return fetch(API_BASE+'/api/users/me',{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(8000)}).then(response=>response.ok?response.json():null).then(profile=>{
     if(!current()||!profile?.id||Number(profile.id)!==Number(owner.userId??owner.id??currentUserId))return;
+    setNotificationFields(profile.notification_preferences);
     const roleState=openSettings.roleState,roleField=document.getElementById('sRole');
     if(roleState?.owner===owner&&roleState.token===token&&roleState.revision===revision&&roleState.writeRevision===(globalThis._profileRoleWriteRevision||0)&&['carrier','shipper','both'].includes(profile.role)){
       owner.role=profile.role;_lsSet('ch_user',JSON.stringify(owner));
@@ -5932,8 +5969,18 @@ async function saveSettings(){
   const draftIds=['sName','sPhone','sTelegram','sRole','sInnAll','sOrgTypeAll','sCityAll','sTruckType','sTonnage','sLegalNameKa'];
   const draft=draftIds.map(id=>document.getElementById(id)?.value||'');
   const legalChecked=document.getElementById('sLegalNameKaConfirmed')?.checked;
+  const readPreferences=()=>{
+    const changes={};
+    for(const key of ['new_responses','routes','status']){
+      const field=document.getElementById('pref_'+key);
+      if(field&&!field.disabled&&field.checked!==field.defaultChecked)changes[key]=field.checked;
+    }
+    return changes;
+  };
+  const preferences=readPreferences();
   const sameDraft=()=>getToken()===token && user===profileOwner && (openSettings.revision||0)===revision &&
     document.getElementById('settingsOverlay')?.classList.contains('on') &&
+    JSON.stringify(preferences)===JSON.stringify(readPreferences())&&
     draftIds.every((id,i)=>(document.getElementById(id)?.value||'')===draft[i])&&document.getElementById('sLegalNameKaConfirmed')?.checked===legalChecked;
   saveSettings.pending=true;
   const attempt={};saveSettings.attempt=attempt;
@@ -5945,7 +5992,8 @@ async function saveSettings(){
       body:JSON.stringify({
         company_name:name||null, phone:phone||null, inn:inn||null,
         org_type:orgType||null, city:city||null, telegram:tg||null,role,
-        truck_type:truckType||null, tonnage:tonnage||null,...legalDraft
+        truck_type:truckType||null, tonnage:tonnage||null,...legalDraft,
+        ...(Object.keys(preferences).length?{notification_preferences:preferences}:{})
       })
     });
     const data=await r.json().catch(()=>null);
@@ -5977,6 +6025,10 @@ async function saveSettings(){
     }
     if(getToken()!==token||!profileOwner||user!==profileOwner||
       (profileOwnerId!=null&&Number(data.id)!==Number(profileOwnerId))) return;
+    if(Object.keys(preferences).some(key=>data.notification_preferences?.[key]!==preferences[key])){
+      if(sameDraft())showToastWarn(lang==='ge'?'სერვერმა შეტყობინებების პარამეტრების შენახვა ვერ დაადასტურა':'Сервер не подтвердил сохранение настроек уведомлений');
+      return;
+    }
     if(!['carrier','shipper','both'].includes(data.role)&&role!==profileOwner.role){if(sameDraft())showToastWarn(lang==='ge'?'სერვერმა როლის ცვლილება ვერ დაადასტურა':'Сервер не подтвердил изменение роли');return;}
     user.name=data.company_name||user.name||'Пользователь';
     user.phone=data.phone; user.telegram=data.telegram??user.telegram;
@@ -5995,7 +6047,16 @@ async function saveSettings(){
     if(pn&&user.name) pn.textContent=user.name;
     if(typeof window!=='undefined')window.CaucasProfileMenu?.sync?.();
 
-    if(!sameDraft()) return;
+    if(!sameDraft()){
+      // A second edit during PUT must be compared against the value just accepted.
+      if((openSettings.revision||0)===revision){
+        for(const [key,value] of Object.entries(preferences)){
+          const field=document.getElementById('pref_'+key);
+          if(field&&!field.disabled)field.defaultChecked=value;
+        }
+      }
+      return;
+    }
     closeModal('settingsOverlay');
     // Показываем подтверждение прямо на экране
     const toast = document.createElement('div');
@@ -7066,17 +7127,23 @@ async function unlinkTelegram(){
       lang==='ge'?'Telegram შეტყობინებები გამორთულია':'Уведомления в Telegram отключены',[]);
   }catch(e){if(_telegramCurrent(session))showToastWarn(lang==='ge'?'კავშირის შეცდომა':'Ошибка соединения');}
 }
-function _renderTgStatus(linked){
+function _renderTgStatus(linked,unavailable=false){
   const button=document.getElementById('tgConnectBtn'),block=document.getElementById('tgLinkedBlock');
-  if(!button||!block)return;
-  button.style.display=linked?'none':'block';block.style.display=linked?'flex':'none';
+  const notice=document.getElementById('tgStatusUnavailable');
+  if(notice)notice.hidden=!unavailable;
+  if(button)button.style.display=linked===false?'block':'none';
+  if(block)block.style.display=linked===true?'flex':'none';
 }
+let _telegramStatusRead=0;
 async function _initTgStatus(){
+  const read=++_telegramStatusRead;
+  _renderTgStatus(null);
   const session=_telegramSession();if(!session)return;
-  try{
-    const status=await _telegramRequest('/api/tg/status','GET',session);
-    if(_telegramCurrent(session)&&typeof status?.linked==='boolean')_renderTgStatus(status.linked);
-  }catch(e){}
+  let status;
+  try{status=await _telegramRequest('/api/tg/status','GET',session);}catch(e){}
+  if(read!==_telegramStatusRead||!_telegramCurrent(session))return;
+  if(typeof status?.linked==='boolean')_renderTgStatus(status.linked);
+  else _renderTgStatus(null,true);
 }
 window.connectTelegram=connectTelegram;
 window.unlinkTelegram=unlinkTelegram;
@@ -7296,93 +7363,99 @@ window.checkDeleteConfirm = checkDeleteConfirm;
 window.doDeleteAccount = doDeleteAccount;
 
 // ── Фикс 3: Смена телефона с подтверждением (4.6.4) ────────────────────────
-function openPhoneChange(){
-  const b = document.getElementById('phoneChangeBlock');
-  if(b){ b.style.display=''; }
-  const s1 = document.getElementById('phoneChangeStep1');
-  const s2 = document.getElementById('phoneChangeStep2');
-  if(s1) s1.style.display='';
-  if(s2) s2.style.display='none';
-  const inp = document.getElementById('sPhoneNew');
-  if(inp) inp.value = '';
+let _phoneChangeRevision=0;
+function _phoneError(step,message=''){
+  const el=document.getElementById('phoneChangeErr'+step);
+  if(el){el.textContent=message;el.style.display=message?'':'none';}
 }
-window.openPhoneChange = openPhoneChange;
-
+function _phoneBusy(step,busy){
+  const button=document.getElementById(step===1?'btnPhoneSend':'btnPhoneConfirm');
+  const input=document.getElementById(step===1?'sPhoneNew':'sPhoneCode');
+  if(input)input.readOnly=busy;
+  if(!button)return;
+  button.disabled=busy;
+  const ge=lang==='ge';
+  if(step===1)button.textContent=busy?(ge?'იგზავნება…':'Отправляем…'):(ge?'კოდის ელფოსტაზე გაგზავნა':'Отправить код на почту');
+  else button.textContent=busy?(ge?'მოწმდება…':'Проверяем…'):(ge?'დადასტურება':'Подтвердить');
+}
+function _phoneFailure(step,status,detail){
+  const ge=lang==='ge';
+  if(status===401||status===403)return ge?'ხელახლა შედით ანგარიშში.':'Войдите в аккаунт повторно.';
+  if(status===429)return ge?'ძალიან ბევრი მოთხოვნაა. მოგვიანებით სცადეთ ხელახლა.':'Слишком много запросов. Попробуйте позже.';
+  if(step===1){
+    if(status===422)return ge?'შეამოწმეთ ტელეფონის ნომერი.':'Проверьте номер телефона.';
+    if(status===400)return ge?'ამ ნომრის გამოყენება შეუძლებელია.':'Этот номер нельзя использовать.';
+    if(status===409)return ge?'მოთხოვნა აღარ არის აქტუალური. თავიდან სცადეთ.':'Запрос устарел. Повторите его.';
+    if(status===503&&detail==='Нет email для подтверждения смены телефона.')return ge?'ნომრის დასადასტურებლად საჭიროა ელფოსტა. მიმართეთ მხარდაჭერას.':'Для подтверждения номера нужна почта. Обратитесь в поддержку.';
+    return ge?'კოდის გაგზავნა ვერ მოხერხდა. მოგვიანებით სცადეთ ხელახლა.':'Не удалось отправить код. Попробуйте позже.';
+  }
+  if(status===400||status===422)return ge?'კოდი არასწორია ან ვადა გაუვიდა. შეამოწმეთ კოდი ან მოითხოვეთ ახალი.':'Код неверный или устарел. Проверьте его или запросите новый.';
+  return ge?'ნომრის ცვლილება ვერ დადასტურდა. შეამოწმეთ პროფილი.':'Не удалось подтвердить смену номера. Проверьте профиль.';
+}
 function closePhoneChange(){
-  const b = document.getElementById('phoneChangeBlock');
-  if(b) b.style.display='none';
-}
-window.closePhoneChange = closePhoneChange;
-
-async function sendPhoneCode(){
-  const newPhone = (document.getElementById('sPhoneNew')?.value||'').trim();
-  const errEl = document.getElementById('phoneChangeErr1');
-  if(!newPhone){ if(errEl){errEl.textContent='Введите новый телефон';errEl.style.display='';} return; }
-  const tk = getToken ? getToken() : localStorage.getItem('ch_token');
-  const owner=user,current=()=>user===owner&&getToken()===tk;
-  if(!owner)return;
-  if(!tk){ if(errEl){errEl.textContent='Необходима авторизация';errEl.style.display='';} return; }
-  const btn = event.target;
-  if(btn){ btn.disabled=true; btn.textContent='Отправляем...'; }
-  try{
-    const r = await fetch(API_BASE+'/api/users/me/request-phone-change', {
-      method:'POST',
-      headers:{'Authorization':'Bearer '+tk,'Content-Type':'application/json'},
-      body: JSON.stringify({new_phone: newPhone})
-    });
-    const d = await r.json();
-    if(!current())return;
-    if(r.ok){
-      const s1 = document.getElementById('phoneChangeStep1');
-      const s2 = document.getElementById('phoneChangeStep2');
-      if(s1) s1.style.display='none';
-      if(s2) s2.style.display='';
-      if(errEl) errEl.style.display='none';
-    } else {
-      if(errEl){errEl.textContent = d.detail||'Ошибка';errEl.style.display='';}
-    }
-  } catch(e){
-    if(errEl){errEl.textContent='Ошибка соединения';errEl.style.display='';}
-  } finally {
-    if(btn){ btn.disabled=false; btn.textContent='Отправить код на email'; }
+  _phoneChangeRevision++;
+  const block=document.getElementById('phoneChangeBlock');
+  if(block)block.style.display='none';
+  for(const id of ['sPhoneNew','sPhoneCode']){
+    const field=document.getElementById(id);if(field)field.value='';
   }
+  for(const step of [1,2]){_phoneError(step);_phoneBusy(step,false);}
 }
-window.sendPhoneCode = sendPhoneCode;
+window.closePhoneChange=closePhoneChange;
+function openPhoneChange(){
+  closePhoneChange();
+  document.getElementById('phoneChangeBlock').style.display='';
+  document.getElementById('phoneChangeStep1').style.display='';
+  document.getElementById('phoneChangeStep2').style.display='none';
+}
+window.openPhoneChange=openPhoneChange;
 
-async function confirmPhoneCode(){
-  const code = (document.getElementById('sPhoneCode')?.value||'').trim();
-  const errEl = document.getElementById('phoneChangeErr2');
-  if(!code||code.length!==6){ if(errEl){errEl.textContent='Введите 6-значный код';errEl.style.display='';} return; }
-  const tk = getToken ? getToken() : localStorage.getItem('ch_token');
-  const owner=user,current=()=>user===owner&&getToken()===tk;
-  if(!owner)return;
-  const btn = event.target;
-  if(btn){ btn.disabled=true; btn.textContent='Проверяем...'; }
+async function _submitPhoneStep(step){
+  const first=step===1;
+  const input=document.getElementById(first?'sPhoneNew':'sPhoneCode');
+  const value=input?.value.trim()||'';
+  if(input?.readOnly)return;
+  if(first&&!value)return _phoneError(step,lang==='ge'?'შეიყვანეთ ახალი ნომერი.':'Введите новый номер телефона.');
+  if(!first&&!/^[0-9]{6}$/.test(value))return _phoneError(step,lang==='ge'?'შეიყვანეთ 6-ნიშნა კოდი.':'Введите шестизначный код.');
+  const owner=user,token=getToken(),revision=_phoneChangeRevision;
+  if(!owner||!token)return _phoneError(step,_phoneFailure(step,401));
+  const current=()=>user===owner&&getToken()===token&&revision===_phoneChangeRevision;
+  _phoneError(step);_phoneBusy(step,true);
   try{
-    const r = await fetch(API_BASE+'/api/users/me/confirm-phone-change', {
-      method:'POST',
-      headers:{'Authorization':'Bearer '+tk,'Content-Type':'application/json'},
-      body: JSON.stringify({code})
+    const response=await fetch(API_BASE+'/api/users/me/'+(first?'request-phone-change':'confirm-phone-change'),{
+      method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+      body:JSON.stringify(first?{new_phone:value}:{code:value})
     });
-    const d = await r.json();
-    if(!current())return;
-    if(r.ok && d.ok){
-      // Обновляем UI
-      const sPhone = document.getElementById('sPhone');
-      if(sPhone) sPhone.value = d.phone||'';
-      if(user){ user.phone = d.phone; _lsSet('ch_user', JSON.stringify(user)); }
+    const data=await response.json().catch(()=>null);
+    if(!current()||input.value.trim()!==value)return;
+    if(first&&response.ok&&data?.ok!==false&&typeof data?.message==='string'&&data.message.trim()){
+      document.getElementById('phoneChangeStep1').style.display='none';
+      document.getElementById('phoneChangeStep2').style.display='';
+      return;
+    }
+    if(!first&&response.ok&&data?.ok===true&&typeof data.phone==='string'&&data.phone.trim()){
+      document.getElementById('sPhone').value=data.phone;
+      owner.phone=data.phone;_lsSet('ch_user',JSON.stringify(owner));
       closePhoneChange();
-      pushNotif('✅ Телефон изменён', 'Новый номер: '+d.phone, []);
-    } else {
-      if(errEl){errEl.textContent = d.detail||'Неверный код';errEl.style.display='';}
+      pushNotif(lang==='ge'?'✅ ტელეფონის ნომერი შეიცვალა':'✅ Телефон изменён',
+        lang==='ge'?'პროფილი განახლდა':'Профиль обновлён',[]);
+      return;
     }
-  } catch(e){
-    if(errEl){errEl.textContent='Ошибка соединения';errEl.style.display='';}
-  } finally {
-    if(btn){ btn.disabled=false; btn.textContent='✅ Подтвердить'; }
+    _phoneError(step,_phoneFailure(step,response.status,data?.detail));
+  }catch(e){
+    if(current())_phoneError(step,lang==='ge'?'კავშირის შეცდომა. სცადეთ ხელახლა.':'Ошибка соединения. Повторите попытку.');
+  }finally{
+    if(current())_phoneBusy(step,false);
   }
 }
-window.confirmPhoneCode = confirmPhoneCode;
+async function sendPhoneCode(){
+  return _submitPhoneStep(1);
+}
+window.sendPhoneCode=sendPhoneCode;
+async function confirmPhoneCode(){
+  return _submitPhoneStep(2);
+}
+window.confirmPhoneCode=confirmPhoneCode;
 
 // ── 3.8.3: Глобальный Escape handler — закрывает верхнюю открытую модалку ──
 document.addEventListener('keydown', function(e) {

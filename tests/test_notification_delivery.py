@@ -184,6 +184,7 @@ def provider_http(monkeypatch):
         "TG_BOT_TOKEN": "", "TELEGRAM_BOT_TOKEN": "",
     }.items():
         monkeypatch.setenv(name, value)
+    monkeypatch.setenv("NOTIFICATION_EMAIL_PRIMARY", "brevo")
     recorded = []
     state = {"handler": None}
     def capture(request):
@@ -197,6 +198,19 @@ def provider_http(monkeypatch):
         return original_init(client, *args, **kwargs)
     monkeypatch.setattr(httpx.AsyncClient, "__init__", isolated_client)
     return recorded, state
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("fallback", [False, True])
+async def test_email_adapter_checks_401_without_false_success(provider_http, monkeypatch, fallback):
+    requests, state = provider_http
+    if not fallback:
+        monkeypatch.setenv("RESEND_API_KEY", "")
+    state["handler"] = lambda request: httpx.Response(401, json={"code": "unauthorized"})
+    result = await channels.send_email("receiver@example.invalid", "fixture", "<p>fixture</p>")
+    assert [r.url.host for r in requests] == (["api.brevo.com", "api.resend.com"] if fallback else ["api.brevo.com"])
+    assert result.status == "failed" and result.provider_id is None
+    assert result.error == ("resend_http_401" if fallback else "brevo_http_401")
 
 
 @pytest.mark.asyncio
@@ -384,7 +398,7 @@ async def test_both_configured_email_providers_are_probed_without_redefining_pri
         probe_http, caplog, brevo_status):
     requests, state = probe_http
     state["brevo"] = brevo_status
-    result = await channels.configuration_health()
+    result = await channels.configuration_health(probe_email=True)
     assert result == {"email": "ready" if brevo_status == 200 else "unavailable", "telegram": "ready"}
     assert {request.url.host for request in requests} == {
         "api.telegram.org", "api.brevo.com", "api.resend.com"}
@@ -404,7 +418,7 @@ async def test_resend_only_preserves_configured_label_for_restricted_read_permis
     state["resend"] = resend_status
     monkeypatch.setenv("BREVO_API_KEY", "")
     monkeypatch.setenv("CAUCASHUB_TG_BOT_TOKEN", "")
-    result = await channels.configuration_health()
+    result = await channels.configuration_health(probe_email=True)
     assert result == {"email": "ready" if resend_status == 200 else "configured",
                       "telegram": "not_configured"}
     assert len(requests) == 1 and requests[0].url.host == "api.resend.com"
@@ -419,7 +433,7 @@ async def test_network_error_logs_only_class_and_still_probes_configured_fallbac
     requests, state = probe_http
     state["brevo_error"] = httpx.ReadTimeout
     state["resend"] = 403
-    result = await channels.configuration_health()
+    result = await channels.configuration_health(probe_email=True)
     assert result == {"email": "unreachable", "telegram": "ready"}
     assert len(requests) == 3
     lines = diagnostic_lines(caplog)
@@ -433,7 +447,7 @@ async def test_missing_configuration_logs_booleans_without_any_http(probe_http, 
     requests, _ = probe_http
     for name in TOKENS:
         monkeypatch.setenv(name, "")
-    result = await channels.configuration_health()
+    result = await channels.configuration_health(probe_email=True)
     assert result == {"email": "not_configured", "telegram": "not_configured"}
     assert requests == []
     lines = diagnostic_lines(caplog)
@@ -441,3 +455,40 @@ async def test_missing_configuration_logs_booleans_without_any_http(probe_http, 
     assert all("configured=false http_status=- error=-" in line for line in lines)
     assert_no_sensitive_logs(caplog)
 
+
+@pytest.mark.asyncio
+async def test_startup_does_not_query_administrative_mail_endpoints(probe_http, caplog):
+    requests, _ = probe_http
+    assert await channels.configuration_health() == {"email": "configured", "telegram": "ready"}
+    assert [req.url.host for req in requests] == ["api.telegram.org"]
+    assert_no_sensitive_logs(caplog)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status,expected,attempts", [
+    (200, "sent", 1), (202, "unknown", 1), (401, "sent", 2), (403, "sent", 2),
+    (400, "failed", 1), (408, "unknown", 1), (409, "unknown", 1), (422, "failed", 1),
+    (429, "retry", 1), (502, "unknown", 1), (None, "unknown", 1),
+])
+async def test_resend_primary_and_safe_fallback(provider_http, monkeypatch, caplog, status, expected, attempts):
+    monkeypatch.delenv("NOTIFICATION_EMAIL_PRIMARY", raising=False)
+    caplog.set_level(logging.INFO)
+    requests, state = provider_http
+
+    def handler(request):
+        if request.url.host == "api.brevo.com":
+            return httpx.Response(201, json={"messageId": "private-id"})
+        if status is None:
+            raise httpx.ReadTimeout("private-error", request=request)
+        return httpx.Response(status, json={"id": "private-id"} if status == 200 else {"message": "private-error"})
+
+    state["handler"] = handler
+    result = await channels.send_email("private@example.test", "subject", "private-content", idempotency_key="stable")
+    assert result.status == expected
+    assert [req.url.host for req in requests] == ["api.resend.com", "api.brevo.com"][:attempts]
+    if attempts == 2:
+        assert requests[0].headers["Idempotency-Key"] == json.loads(requests[1].content)["headers"]["idempotencyKey"]
+    assert sum("email_attempt provider=" in r.getMessage() for r in caplog.records) == attempts
+    for value in ("private@example.test", "private-content", "private-error", "private-id",
+                  "xkeysib-isolated-test", "re_isolated_test"):
+        assert value not in caplog.text

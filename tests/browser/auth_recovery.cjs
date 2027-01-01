@@ -288,7 +288,7 @@ async function run(configuration, index) {
     assert.equal(await page.locator(editMarker(loadId)).count(), 0, 'Logout must clear private cabinet HTML');
 
     await openLogin(page);
-    await page.locator('#formLogin a[onclick="showForgotForm()"]').click();
+    await page.locator('#formLogin button[onclick="showForgotForm()"]').click();
     await page.locator('#forgotEmail').fill(accountA.email);
     const notice = await clickResponse(page, '#btnForgotSend', '/api/auth/forgot-password', 200);
     assert.equal(typeof notice.message, 'string');
