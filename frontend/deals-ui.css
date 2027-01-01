@@ -192,7 +192,8 @@ body:has(#cdConfirm[open]) {overflow:hidden}
   #myDealsList:not(.cd-reading) .cd-detail,#myDealsList.cd-reading :is(.cd-tools,.cd-rows),
   .cab-workspace[data-page="deals"]:has(.cd-reading) .cc-tools {display:none}
   body:has(#sec-orders.active #cabinetPanel.cab-ready .cab-workspace[data-page="deals"] #myDealsList.cd-reading) :is(.bnav,.ai-fab,#pwaInstallBanner) {display:none!important}
-  #myDealsList.cd-ready.cd-reading {position:fixed;left:0;right:0;top:56px;height:calc(100dvh - 56px);z-index:20}
+  #cabinetPanel.cab-ready:has(.cab-workspace[data-page="deals"] .cd-ready.cd-reading) {padding:0}
+  #myDealsList.cd-ready.cd-reading {height:calc(100dvh - var(--header-height,56px))}
   #myDealsList .cd-detail {flex:1;border-radius:0;border:0;padding-bottom:calc(21px + env(safe-area-inset-bottom))}
   .cd-return {display:flex;justify-content:space-between;gap:8px;padding:6px 16px 6px 11px}
   #myDealsList .cd-return button {display:flex;gap:5px;align-items:center;color:var(--cd-ink);font-weight:660;background:none;border:0;font-size:15px;min-height:42px;padding:3px 4px}
