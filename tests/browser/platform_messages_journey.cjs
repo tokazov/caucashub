@@ -42,6 +42,11 @@ async function cabinet(page,mobile,tab){
  await openCabinetTab(page,tab);
  await page.locator('#cabTab-'+tab).waitFor({state:'visible'});
 }
+async function backToInbox(page){
+ await page.locator('.platform-message-back').click();
+ await page.locator('.bnav').waitFor({state:'visible'});
+ assert.equal(await page.locator('.bnav').evaluate(e=>getComputedStyle(e).position),'fixed');
+}
 async function openListed(page,id){
  await page.locator('#platformMessages button[data-conversation-id="'+id+'"]').click();
  await page.locator('#platformMessageThread[data-conversation-id="'+id+'"]').waitFor({state:'visible'});
@@ -69,7 +74,10 @@ async function composerLayout(page,label,{mobile=false}={}){
  try{await page.waitForFunction(measure,true,{timeout:5000,polling:'raf'});}
  catch(error){const state=await page.evaluate(measure);assert.fail(label+': composer must be fully visible, enabled and unobscured before interaction: '+JSON.stringify(state));}
  const state=await page.evaluate(measure);assert.equal(state.ready,true,label);
- if(mobile){assert.equal(state.nav.visible,true,label+': fixed mobile navigation must be present');assert.equal(state.nav.fixed,true,label+': fixed mobile navigation must be exercised');}
+ if(mobile){
+  assert.equal(state.nav.visible,false,label+': chat must not be covered by bottom navigation');
+  assert.equal(await page.locator('.platform-message-back').isVisible(),true,label+': user can return to the list');
+ }
  diagnostics.composerLayouts.push({label,...state});return state;
 }
 async function send(page,text){
@@ -116,9 +124,9 @@ async function send(page,text){
   await composerLayout(recipient,'390x844-empty-first-open',{mobile:true});
   await recipient.setViewportSize({width:394,height:760});
   await composerLayout(recipient,'394x760-empty-first-open',{mobile:true});
-  await siteHeader.language(recipient, 'ge');
+  await backToInbox(recipient);await siteHeader.language(recipient, 'ge');await openListed(recipient,conversationId);
   await composerLayout(recipient,'394x760-ge-empty-before-input',{mobile:true});
-  await siteHeader.language(recipient, 'ru');
+  await backToInbox(recipient);await siteHeader.language(recipient, 'ru');
   await recipient.setViewportSize({width:390,height:844});
   // Leave the thread so the incoming-message unread assertion remains genuine.
   await recipient.locator('.bitem[onclick*="showSection(\'loads\'"]').first().click();
@@ -145,13 +153,13 @@ async function send(page,text){
   diagnostics.checks.push('desktop-error-preserves-draft-safe-retry-one-message');
   const inboxBefore=await api('/api/conversations',{token:shipper.token});assert.equal(inboxBefore.unread_total,1);
   await recipient.reload({waitUntil:'domcontentloaded'});await cabinet(recipient,true,'messages');
-  await recipient.locator('#cabMessagesBadge:visible, [data-count="messages"]:visible').filter({hasText:/^1$/}).first().waitFor({state:'visible'});
+  await recipient.locator('.platform-unread-total:visible').filter({hasText:/^1$/}).first().waitFor({state:'visible'});
   await openListed(recipient,conversationId);
   await composerLayout(recipient,'390x844-mobile-before-first-input',{mobile:true});
   await recipient.locator('[data-message-id="'+first.id+'"]').getByText(question,{exact:true}).waitFor();
   await recipient.locator('#cabMessagesBadge[hidden]').waitFor({state:'attached'});
   await recipient.locator('[data-count="messages"]:visible').first().waitFor({state:'hidden'});
-  await siteHeader.language(recipient, 'ge');
+  await backToInbox(recipient);await siteHeader.language(recipient, 'ge');await openListed(recipient,conversationId);
   await composerLayout(recipient,'390x844-ge-before-first-input',{mobile:true});
   const answer='გამარჯობა! მსურს ავეჯის გადაზიდვა თბილისიდან ბათუმში.';
   const second=await send(recipient,answer);assert.equal(second.conversation_id,conversationId);
@@ -193,8 +201,9 @@ async function send(page,text){
    await log.evaluate(el=>{el.scrollTop=el.scrollHeight;el.dispatchEvent(new Event('scroll'));});
    await composerLayout(recipient,label+'-scrolled-to-latest',{mobile:true});
   }
+  await backToInbox(recipient);
   await recipient.locator('.bitem[onclick*="showSection(\'loads\'"]').first().click();
-  await cabinet(recipient,true,'messages');
+  await cabinet(recipient,true,'messages');await openListed(recipient,conversationId);
   await composerLayout(recipient,'394x563-return-to-existing-thread',{mobile:true});
   const keyboardDraft='სატესტო მონახაზი — ეკრანის შემცირების შემდეგ გასაგზავნად';
   await recipient.locator('#platformMessageText').fill(keyboardDraft);
@@ -207,7 +216,7 @@ async function send(page,text){
   await recipient.setViewportSize({width:390,height:844});
   await composerLayout(recipient,'390x844-after-viewport-restore',{mobile:true});
   await recipient.screenshot({path:path.join(ARTIFACTS,'mobile-visible-composer-long-thread.jpg'),type:'jpeg'});
-  diagnostics.checks.push('mobile-composer-visible-above-fixed-navigation-before-input-and-after-long-history-scroll');
+  diagnostics.checks.push('mobile-composer-visible-in-full-screen-chat-before-input-and-after-long-history-scroll');
   diagnostics.checks.push('394-css-pixel-layout-and-focused-viewport-shrink-preserve-draft-and-send');
   const finalState=await api('/__test__/notification-state',{token:carrier.token});
   assert.equal(finalState.provider_attempts.length,neutralBefore.provider_attempts.length);assert.equal(finalState.unexpected_provider_requests,0);

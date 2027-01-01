@@ -1,0 +1,241 @@
+/* Conversation navigation. Only the list scrolls, so search stays reachable. */
+#platformMessages .platform-conversation-sidebar {
+  --list-pad: 19px;
+  --list-gap: 12px;
+  --list-pic: 44px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  background: #fff;
+  border-right: 1px solid #dce4ef;
+  color: #191e33;
+}
+#platformMessages .platform-conversation-sidebar h3 {
+  margin: 0;
+  padding: 19px var(--list-pad) 0;
+  font-size: 22px;
+  letter-spacing: -.75px;
+  font-weight: 750;
+  line-height: 1.3;
+}
+#platformMessages .platform-list-tools {
+  flex: none;
+  padding: 0 var(--list-pad);
+  border-bottom: 1px solid #e3e8f0;
+}
+#platformMessages .platform-list-find {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 41px;
+  margin: 15px 0 2px;
+  padding: 0 12px;
+  border: 1px solid #e4e9f1;
+  border-radius: 12px;
+  color: #677994;
+  background: #f4f6fa;
+}
+#platformMessages .platform-list-find:focus-within {
+  background: #fff;
+  box-shadow: 0 0 0 3px #3457a00d;
+  border-color: #7d9cce;
+}
+#platformMessages .platform-list-find svg { width: 18px; height: 18px; flex: none; }
+#platformConversationSearch {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  height: 100%;
+  font: inherit;
+  font-size: 13px;
+  letter-spacing: -.16px;
+  appearance: none;
+  color: #191e33;
+  border: none;
+  background: transparent;
+  outline: 0;
+  box-shadow: none;
+}
+#platformConversationSearch::-webkit-search-cancel-button { appearance: none; }
+#platformConversationSearch::placeholder { color: #64748a; opacity: 1; }
+#platformMessages :is(.platform-search-clear,.platform-list-filter,.platform-list-reset) {
+  border: 0;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+#platformMessages .platform-search-clear { padding: 11px; margin-right: -11px; color: #546682; }
+#platformMessages .platform-search-clear[hidden] { display: none; }
+#platformMessages .platform-search-clear svg { display: block; }
+#platformMessages .platform-list-filters { display: flex; gap: 21px; }
+#platformMessages .platform-list-filter {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 38px;
+  height: 47px;
+  gap: 6px;
+  color: #5b6c88;
+  font-size: 13.5px;
+  font-weight: 570;
+  letter-spacing: -.18px;
+}
+#platformMessages .platform-list-filter[aria-pressed=true] { color: #181c32; font-weight: 720; }
+#platformMessages .platform-list-filter[aria-pressed=true]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: #ffbd30;
+}
+#platformMessages .platform-unread-total {
+  min-width: 19px;
+  padding: 0 5px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  line-height: 19px;
+  font-weight: 720;
+  color: #302806;
+  background: #ffce60;
+}
+#platformConversationList {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #36527733 transparent;
+}
+#platformMessages .platform-conversation {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--list-gap);
+  position: relative;
+  width: 100%;
+  padding: 15px var(--list-pad);
+  border: 0;
+  text-align: left;
+  color: #191e33;
+  background: #fff;
+  letter-spacing: -.12px;
+}
+#platformMessages .platform-conversation::after {
+  content: "";
+  position: absolute;
+  left: calc(var(--list-pad) + var(--list-pic) + var(--list-gap));
+  right: 14px;
+  bottom: 0;
+  height: 1px;
+  background: #e9edf3;
+}
+@media (hover:hover) {
+  #platformMessages .platform-conversation:hover { background: #f6f8fc; }
+}
+#platformMessages .platform-conversation.active {
+  background: #fff5da;
+  box-shadow: inset 3.5px 0 0 #ffbb2c;
+}
+#platformMessages .platform-conversation.active::after,
+#platformMessages .platform-conversation:has(+.active)::after { opacity: 0; }
+#platformMessages .platform-conversation .platform-chat-avatar {
+  width: var(--list-pic);
+  height: var(--list-pic);
+  margin-top: 1px;
+  background: var(--bg);
+  color: var(--fg);
+}
+#platformMessages .platform-conversation-copy {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+#platformMessages :is(.platform-conversation-person,.platform-conversation-last) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 18px;
+  gap: 8px;
+}
+#platformMessages .platform-conversation :is(strong,.platform-conversation-route,.platform-conversation-preview) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+#platformMessages .platform-conversation strong { font-size: 14.5px; font-weight: 690; letter-spacing: -.3px; line-height: 20px; }
+#platformMessages .platform-conversation time { flex: none; font-size: 11.5px; font-weight: 490; color: #60718a; font-variant-numeric: tabular-nums; }
+#platformMessages .platform-conversation-route { font-size: 12.5px; font-weight: 530; line-height: 18px; color: #445574; }
+#platformMessages .platform-conversation-preview { font-size: 13px; font-weight: 430; line-height: 19px; color: #607089; }
+#platformMessages .platform-conversation.fresh strong { font-weight: 755; }
+#platformMessages .platform-conversation.fresh .platform-conversation-preview { font-weight: 540; color: #303b54; }
+#platformMessages .platform-conversation.fresh time { color: #3a5fa2; font-weight: 630; }
+#platformMessages .platform-conversation-draft { color: #925305; font-weight: 580; }
+#platformMessages .platform-conversation .cab-tab-badge {
+  flex: none;
+  font-size: 11px;
+  min-width: 19px;
+  line-height: 19px;
+  padding: 0 5px;
+  border-radius: 50px;
+  background: #232840;
+  color: #fff;
+  font-weight: 710;
+  text-align: center;
+}
+#platformMessages .platform-list-empty {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: auto;
+  text-align: center;
+  padding: 22px;
+  max-width: 294px;
+}
+#platformMessages .platform-list-seal {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  background: #fff0c5;
+  color: #955408;
+  border-radius: 20px;
+  margin-bottom: 16px;
+}
+#platformMessages .platform-list-seal svg { width: 30px; height: 30px; }
+#platformMessages .platform-list-empty strong { font-size: 17px; letter-spacing: -.5px; margin-bottom: 6px; }
+#platformMessages .platform-list-empty p { font-size: 13px; line-height: 1.6; color: #5b6b83; margin: 0; }
+#platformMessages .platform-list-reset { margin-top: 13px; color: #275ba2; font-size: 14px; font-weight: 580; padding: 10px 12px; }
+#platformMessages #platformConversationList > .cab-btn { display: block; margin: 12px auto; }
+@media (min-width:769px) and (max-width:1100px) {
+  #platformMessages .platform-conversation-sidebar { --list-pic:40px; --list-gap:10px; --list-pad:14px; }
+  #platformMessages .platform-conversation { padding-block: 14px; }
+  #platformMessages .platform-list-filters { gap: 14px; }
+  #platformMessages .platform-list-filter { font-size: 13px; }
+}
+@media (max-width:768px) {
+  #platformMessages.has-thread .platform-conversation-sidebar { display: none; }
+  #platformMessages .platform-conversation-sidebar { --list-pic:47px; --list-gap:13px; --list-pad:17px; border: 0; }
+  #platformMessages .platform-conversation-sidebar h3 { padding-top: 16px; }
+  #platformMessages .platform-list-find { height: 43px; margin: 12px 0 0; }
+  #platformConversationSearch { font-size: 16px; }
+  #platformConversationSearch::placeholder { font-size: 14px; }
+  #platformMessages .platform-conversation { padding-block: 11px; }
+  #platformMessages .platform-conversation strong { font-size: 15.5px; }
+  #platformMessages .platform-conversation-route { font-size: 13px; }
+  #platformMessages .platform-conversation-preview { font-size: 13.5px; }
+}
+@media (max-width:360px) {
+  #platformMessages .platform-conversation-sidebar { --list-pic:40px; --list-gap:10px; --list-pad:12px; }
+}

@@ -1,136 +1,164 @@
-/* Cabinet messages. The viewport and bottom navigation are measured by fitLayout. */
+/* Messages share the cabinet menu but reserve the workspace for list + thread. */
+#cabinetPanel.cab-ready:has(.cab-workspace[data-page="messages"]) {
+  width:min(95%,1420px);grid-template-columns:minmax(0,1fr);margin:18px auto;
+}
+#cabinetPanel:has(.cab-workspace[data-page="messages"]) .cab-side,
+.cab-workspace[data-page="messages"] :is(.cc-heading h1,.cc-shortcuts,.cc-create) {display:none}
+.cab-workspace[data-page="messages"] {
+  position:relative;--inbox-width:clamp(282px,32vw,388px);
+}
+.cab-workspace[data-page="messages"] .cc-tools {
+  position:absolute;top:13px;right:calc(100% - var(--inbox-width) + 10px);z-index:2;padding:0;
+}
+.cab-workspace[data-page="messages"] .cc-heading {margin:0;min-height:0}
+.cab-workspace[data-page="messages"] .cc-btn.cc-menu {
+  display:flex;justify-content:center;align-items:center;padding:0;gap:0;width:42px;height:42px;
+  background:transparent;color:#425471;font-size:0;border:none;border-radius:12px;
+}
+.cab-workspace[data-page="messages"] .cc-btn.cc-menu svg {width:22px;height:22px}
+.cab-workspace[data-page="messages"] .cc-btn.cc-menu:hover {background:#f1f5fb}
 #platformMessages {
-  --chat-line: #e1e6ee;
-  --chat-ink: #1a1c30;
-  --chat-secondary: #586781;
-  --chat-gold: #ffca55;
-  color: var(--chat-ink);
-  background: #fff;
-  border: 1px solid var(--chat-line);
-  border-radius: 17px;
-  font-size: 15px;
-  line-height: 1.4;
-  min-width: 0;
+  --chat-line:#dce4ef;--chat-ink:#191e33;--chat-secondary:#51617e;--chat-gold:#ffce60;
+  color:var(--chat-ink);background:#fff;border:1px solid var(--chat-line);border-radius:18px;
+  font-size:15px;line-height:1.4;min-width:0;min-height:0;overflow:hidden;
+  box-shadow:0 3px 12px #19294b06;
 }
-#platformMessages button { font-family: inherit; cursor:pointer; }
-#platformMessages :is(button,textarea):focus-visible { outline: 2px solid #437bc6; outline-offset: -2px; }
-#platformMessages .platform-conversation-sidebar { min-height:0; padding:0; border-color:var(--chat-line); }
-#platformMessages .platform-conversation-sidebar h3 {
-  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+#platformMessages button {font-family:inherit;cursor:pointer}
+#platformMessages button:disabled {opacity:.6;cursor:wait}
+#platformMessages :is(button,textarea):focus-visible {outline:2px solid #437bc6;outline-offset:-2px}
+#platformMessages .platform-conversation-sidebar>h3 {padding-right:54px}
+#platformMessages [hidden] {display:none!important}
+#platformMessages .platform-chat-avatar {
+  display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;
+  background:var(--bg);color:var(--fg);font-size:14px;font-weight:700;overflow:hidden;
 }
-#platformConversationList { height:100%; overflow-y:auto; overscroll-behavior:contain; }
-#platformMessages .platform-conversation {
-  display:grid;
-  grid-template-columns:auto minmax(0,1fr) auto;
-  grid-template-rows:auto auto auto;
-  gap:3px 10px;
-  padding:17px 14px;
-  border-bottom:1px solid var(--chat-line);
-  font-size:15px;
-  line-height:1.4;
-  color:inherit;
-  align-items:center;
-}
-.platform-chat-avatar {
-  display:grid; place-items:center; flex:none; width:38px; height:38px; border-radius:50%;
-  background:#ffcf68; color:var(--chat-ink); font-size:14px; font-weight:700; overflow:hidden;
-}
-.platform-conversation .platform-chat-avatar { grid-row:1/4; grid-column:1; }
-.platform-conversation :is(strong,.platform-conversation-route,.platform-conversation-preview) {
-  grid-column:2; min-width:0; white-space:nowrap; text-overflow:ellipsis; overflow:hidden;
-}
-#platformMessages .platform-conversation .cab-tab-badge {
-  grid-column:3; grid-row:1/4; background:var(--chat-ink); color:white; border-radius:8px;
-  padding:2px 5px; min-width:21px; font-size:12px; font-weight:650; text-align:center;
-}
-#platformMessages .platform-conversation:hover { background:#f4f6fb; }
-#platformMessages .platform-conversation.active { background:#fff5dd; box-shadow:inset 3px 0 var(--chat-gold); }
-#platformMessages .platform-conversation-route { color:#354961; font-size:13px; font-weight:500; }
-#platformMessages .platform-conversation-preview { color:var(--chat-secondary); font-size:13px; }
-#platformMessages .platform-message-thread {
-  min-height:0; display:flex; flex-direction:column; overflow:hidden; padding:0; height:100%;
-  background:#f7f9fc;
+#platformMessageThread {
+  position:relative;display:flex;flex-direction:column;min-height:0;min-width:0;
+  height:100%;overflow:hidden;padding:0;background:#fff;
 }
 #platformMessages .platform-message-heading {
-  flex:0 1 auto; min-height:0; max-height:32%; overflow-y:auto;
-  display:flex; align-items:center; flex-direction:row; gap:11px;
-  padding:14px 20px; border-bottom:1px solid var(--chat-line); background:white; font-size:16px;
+  display:flex;flex-direction:row;align-items:center;gap:11px;flex:none;padding:14px 16px;
+  border-bottom:1px solid var(--chat-line);max-height:none;background:white;font-size:16px;
 }
-.platform-chat-context { display:grid; gap:3px; min-width:0; }
-.platform-chat-context span { color:var(--chat-secondary); font-size:14px; }
-#platformMessages .platform-message-back {
-  align-self:center; display:grid; place-items:center; flex:none; margin:0; padding:0;
-  width:42px; height:42px; border:0; border-radius:50%; background:#f1f4f8; color:var(--chat-ink);
+#platformMessages .platform-chat-context {display:grid;gap:2px;flex:1;min-width:0}
+#platformMessages .platform-chat-context :is(strong,span span) {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#platformMessages .platform-message-route {display:flex;align-items:center;gap:6px;color:var(--chat-secondary);font-size:13px}
+#platformMessages .platform-message-route svg {width:16px;height:16px;flex:none}
+#platformMessages :is(.platform-message-back,.platform-message-quick,.platform-message-details,.platform-message-send,.platform-sheet-close,.platform-message-jump) {
+  display:flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;
+  border:none;background:none;color:inherit;padding:0;margin:0;border-radius:14px;
 }
+#platformMessages .platform-message-back {display:none}
+#platformMessages .platform-message-details {
+  width:auto;height:auto;gap:7px;padding:9px 11px;border:1px solid var(--chat-line);
+  color:#354761;font-size:13px;font-weight:550;border-radius:11px;
+}
+#platformMessages .platform-message-details svg {width:17px;height:17px}
+#platformMessages .platform-message-status {min-height:0;margin:0;text-align:center;padding:8px 10px}
+#platformMessages .platform-message-status:empty,#platformMessages .platform-message-error:empty {display:none}
+#platformMessages .platform-sent {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;padding:0}
+#platformMessages .platform-message-error {padding:8px 14px;font-size:13px;background:#fff7f5;text-align:center}
+#platformMessages .platform-message-error p {margin:0 0 4px}
+#platformMessages .platform-message-error button,#platformMessageThread>.cab-btn {margin:4px auto;display:block}
+#platformMessages .platform-message-wall {
+  display:flex;flex-direction:column;flex:1;min-height:0;position:relative;
+  background:url('./messages-landscape.svg') center bottom / 100% auto no-repeat,linear-gradient(#f5f8fc,#e9f0f8);
+}
+#platformMessages .platform-message-blank {align-items:center;justify-content:center;gap:12px;color:var(--chat-secondary);padding-bottom:10%}
+#platformMessages .platform-message-blank svg {width:40px;height:40px;color:#7289ab}
 #platformMessages .platform-message-log {
-  min-height:0; height:auto; flex:1 1 0; padding:20px; gap:12px;
+  flex:1;min-height:0;height:auto;gap:11px;padding:18px 21px;scrollbar-width:thin;
+  scroll-padding:14px;overflow-anchor:none;
 }
 #platformMessages .platform-message {
-  flex:none; border:1px solid var(--chat-line); background:white; border-radius:15px 15px 15px 3px;
-  max-width:82%; padding:11px 14px; color:var(--chat-ink);
+  flex:none;background:white;border:1px solid #e2e9f3;border-radius:18px 18px 18px 6px;
+  box-shadow:0 1px 2px #19294b06;max-width:min(82%,640px);padding:10px 13px;color:var(--chat-ink);
 }
-#platformMessages .platform-message.own { background:#ffefc5; border-color:#ffebbb; border-radius:15px 15px 3px 15px; }
-#platformMessages .platform-message p { display:inline; font-size:15px; line-height:1.45; }
-#platformMessages .platform-message time { float:right; margin:6px 0 -4px 13px; color:#646b78; font-size:11px; }
-#platformMessages :is(.platform-message-hint,.platform-message-status,.platform-message-error) {
-  margin:0; padding:10px 16px; font-size:13px; line-height:1.4;
+#platformMessages .platform-message.own {background:#ffedb9;border-color:#fae6b1;border-radius:18px 18px 6px 18px}
+#platformMessages .platform-message p {display:inline;margin:0;font-size:15px;line-height:1.42}
+#platformMessages .platform-message time {float:right;font-size:11px;line-height:15px;margin:6px -2px -3px 12px;color:#5c6f8a}
+#platformMessages .platform-message.own time {color:#805219}
+#platformMessages .platform-message-day {
+  align-self:center;background:#e3eaf3;border-radius:20px;color:var(--chat-secondary);
+  font-size:12px;font-weight:550;line-height:1.4;padding:4px 12px;margin-bottom:6px;
 }
-#platformMessages :is(.platform-message-status,.platform-message-hint) { text-align:center; color:var(--chat-secondary); }
-#platformMessages :is(.platform-message-status,.platform-message-error):empty { display:none; }
-#platformMessages .platform-message-error { max-height:26%; overflow-y:auto; }
-#platformMessages .platform-message-thread > .platform-message-hint { margin:auto; }
-#platformMessages :is(.platform-message-older,#platformConversationList > .cab-btn,.platform-message-error button,.platform-message-thread > button) {
-  flex:none; background:white; border:1px solid #cbd5e1; font-size:13px; color:var(--chat-ink);
-  border-radius:10px; padding:9px 14px; margin:5px auto; align-self:center;
-}
-#platformMessages #platformConversationList > .cab-btn { display:block; margin:12px auto; }
+#platformMessages .platform-message-hint {color:var(--chat-secondary);font-size:14px;padding:14px;text-align:center;margin:0}
+#platformMessages .platform-message-log .platform-message-hint {align-self:center;margin:auto 0;padding:10px 18px;background:#ffffffe6;border-radius:18px}
+#platformMessages .platform-message-older {flex:none;padding:7px 12px}
+#platformMessages .platform-message-jump {position:absolute;right:12px;bottom:12px;background:white;border-radius:50%;box-shadow:0 2px 12px #1b305225}
 #platformMessages .platform-message-composer {
-  display:flex; align-items:center; flex:none; gap:10px; background:white;
-  padding:15px 18px; border-top:1px solid var(--chat-line);
+  display:flex;align-items:flex-end;flex:none;gap:10px;padding:12px 14px;background:#fff;
+  border-top:1px solid var(--chat-line);margin:0;
 }
-#platformMessageText {
-  display:block; flex:1; min-width:0; height:46px; min-height:46px; max-height:105px;
-  border-radius:11px; border:1px solid #cbd4e1; padding:11px 13px;
-  color:var(--chat-ink); background:white; font:inherit; line-height:22px;
+#platformMessages .platform-message-field {
+  flex:1;display:flex;align-items:flex-end;border:1px solid var(--chat-line);border-radius:16px;background:#f5f7fa;
 }
-#platformMessages .platform-message-controls { margin:0; gap:10px; }
-#platformMessages #platformMessageCount { padding:0; font-size:11px; font-variant-numeric:tabular-nums; }
-#platformMessages #platformMessageSend {
-  display:grid; place-items:center; width:46px; height:46px; border-radius:11px;
-  padding:0; border:0; color:var(--chat-ink); background:var(--chat-gold);
+#platformMessages .platform-message-field:focus-within {border-color:#748fb8;background:#fff}
+#platformMessages .platform-message-quick {height:46px;width:46px;color:#536784}
+#platformMessages #platformMessageText {
+  flex:1;min-width:0;min-height:46px;max-height:min(118px,28dvh);padding:12px 10px 12px 0;display:block;
+  color:inherit;resize:none;outline:none;border:0;background:none;font:inherit;line-height:22px;box-shadow:none;
 }
-#platformMessageSend svg,.platform-message-back svg { pointer-events:none; }
-#platformMessages #platformMessageSend:hover { background:#f9bc38; }
-body.platform-chat-active .ai-fab { visibility:hidden; pointer-events:none; }
+#platformMessageText::placeholder {color:#65758c}
+#platformMessageCount {align-self:center;padding-right:6px;font-size:11px;color:var(--chat-secondary)}
+#platformMessages .platform-message-send {width:48px;height:48px;background:var(--chat-gold);border-radius:16px}
+#platformMessages .platform-message-send:hover {background:#ffc344}
+#platformMessages .platform-message-sheet {
+  box-sizing:border-box;color:var(--chat-ink);background:#fff;border-radius:22px;box-shadow:0 15px 60px #14203933;
+  border:none;width:min(416px,94vw);max-height:88dvh;margin:auto;padding:18px 22px 24px;overscroll-behavior:contain;
+}
+#platformMessages .platform-message-sheet::backdrop {background:#111b3659}
+#platformMessages .platform-sheet-heading {display:flex;align-items:center;justify-content:space-between;gap:10px}
+#platformMessages .platform-sheet-heading h3 {font-size:19px;letter-spacing:-.4px;margin:0}
+#platformMessages .platform-sheet-close {background:#f1f4f9;border-radius:50%}
+#platformMessages .platform-message-sheet p {font-size:14px;color:var(--chat-secondary);margin:10px 0 14px}
+#platformMessages .platform-message-sheet dl {margin:0;overflow-wrap:anywhere}
+#platformMessages .platform-message-sheet dt {margin:15px 0 3px;color:var(--chat-secondary);font-size:13px}
+#platformMessages .platform-message-sheet dd {font-size:16px;font-weight:600;margin:0}
+#platformMessages .platform-message-phrase {
+  width:100%;background:#f4f7fb;color:inherit;border:none;text-align:left;border-radius:12px;
+  margin-top:6px;padding:12px 14px;font-size:15px;line-height:1.45;
+}
+#platformMessages .platform-message-phrase:hover {background:#fff3d3}
+body.platform-chat-active .ai-fab {visibility:hidden;pointer-events:none}
 @media (min-width:769px) {
   #platformMessages.platform-messages {
-    display:grid; grid-template-columns:minmax(194px,32%) minmax(0,1fr); grid-template-rows:minmax(0,1fr);
-    height:clamp(260px,var(--platform-chat-desktop-height,calc(100dvh - 210px)),760px); min-height:0;
+    display:grid;grid-template-columns:var(--inbox-width) minmax(0,1fr);grid-template-rows:minmax(0,1fr);
+    height:clamp(300px,var(--platform-chat-desktop-height,calc(100dvh - 126px)),960px);
   }
-  #platformMessages .platform-message-back { display:none; }
-}
-@media (min-width:769px) and (max-width:1150px) {
-  #platformMessages .platform-conversation { grid-template-columns:minmax(0,1fr) auto; gap:3px 6px; padding:14px 12px; }
-  #platformMessages .platform-conversation :is(strong,.platform-conversation-route,.platform-conversation-preview) { grid-column:1; }
-  #platformMessages .platform-conversation .cab-tab-badge { grid-column:2; }
-  #platformMessages .platform-conversation .platform-chat-avatar { display:none; }
-}
-@media (max-width:1150px) {
-  #platformMessages .platform-message-composer { padding:10px; gap:8px; }
-  #platformMessages #platformMessageCount { display:none; }
-  #platformMessages .platform-message-heading { padding:10px 12px; gap:9px; }
-  #platformMessages .platform-message-log { padding:12px; gap:9px; }
-  #platformMessages .platform-message { max-width:88%; padding:9px 11px; }
 }
 @media (max-width:768px) {
-  #platformMessages { border-radius:14px; }
-  #platformMessages:not(.has-thread) .platform-message-thread { display:none; }
-  #platformMessages .platform-message-heading { font-size:15px; padding:9px; }
-  .platform-chat-context span { font-size:13px; }
-  #platformMessages .platform-message-heading .platform-chat-avatar { display:none; }
-  #platformMessageText { font-size:16px; resize:none; }
-  #platformMessages .platform-message-composer { padding:8px; }
-  #platformMessages .platform-message-status { font-size:12px; padding:4px 8px; }
-  #platformMessages .platform-message-error { padding:5px 10px; }
-  #platformMessages .platform-message-error button { margin:2px; padding:6px 10px; }
+  #cabinetPanel.cab-ready:has(.cab-workspace[data-page="messages"]) {width:100%;padding:0 9px 90px;margin:10px auto}
+  .cab-workspace[data-page="messages"] .cc-tools {right:9px;top:10px}
+  #platformMessages {height:calc(100dvh - 170px - env(safe-area-inset-bottom));min-height:225px;border-radius:15px}
+  body.platform-chat-mobile-active {overflow:hidden}
+  body.platform-chat-mobile-active :is(.bnav,.header,.cc-tools,#pwaInstallBanner) {display:none!important}
+  body.platform-chat-mobile-active #platformMessages.has-thread {
+    position:fixed;inset-inline:0;top:var(--chat-top,0);height:var(--platform-chat-height,100dvh);
+    width:100%;min-height:0;border:none;border-radius:0;z-index:3000;
+  }
+  #platformMessages:not(.has-thread) .platform-message-thread {display:none}
+  #platformMessages .platform-message-heading {
+    background:#1a1b30;color:#fff;gap:9px;font-size:16px;border:0;padding:calc(14px + env(safe-area-inset-top)) 9px 14px 2px;
+  }
+  #platformMessages .platform-message-heading .platform-chat-avatar {width:40px;height:40px;font-size:13px}
+  #platformMessages .platform-message-back {display:flex;align-self:center;margin-right:-6px}
+  #platformMessages .platform-message-route {font-size:12.5px;color:#e0e8fd}
+  #platformMessages .platform-message-route svg {color:#ffcf5f}
+  #platformMessages .platform-message-details {width:44px;height:44px;color:#fff;padding:0;border:none}
+  #platformMessages .platform-message-details span {display:none}
+  #platformMessages .platform-message-details svg {width:22px;height:22px}
+  #platformMessages .platform-message-wall {background-size:142% auto,cover}
+  #platformMessages .platform-message-log {padding:16px 12px;gap:11px}
+  #platformMessages .platform-message {max-width:86%;padding:10px 12px}
+  #platformMessages .platform-message-composer {padding:11px 12px calc(11px + env(safe-area-inset-bottom));gap:8px}
+  #platformMessages #platformMessageText {font-size:16px}
+  #platformMessages .platform-message-sheet {
+    margin:auto auto 0;width:100%;max-width:none;max-height:88dvh;border-radius:22px 22px 0 0;
+    padding-bottom:calc(22px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width:768px) and (max-height:470px) {
+  #platformMessages .platform-message-heading {padding-block:4px}
+  #platformMessages .platform-message-composer {padding-block:5px}
 }
