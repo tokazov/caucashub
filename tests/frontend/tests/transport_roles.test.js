@@ -109,7 +109,7 @@ test('modal labels and placeholders are wired to real RU/GE translations',t=>{
 
 for(const edited of [false,true])
 test('existing settings GET hydrates canonical role without overwriting a manual both selection: '+edited,async t=>{
- const h=harness(t,'both'),held=deferred();Object.assign(h.w,{_documentNameSettings:null,documentNameError(){},refreshDocumentNameLanguage(){}});h.w.eval(fn('initializeDocumentNameSettings'));
+ const h=harness(t,'both'),held=deferred();Object.assign(h.w,{_documentNameSettings:null,documentNameError(){},refreshDocumentNameLanguage(){}});h.w.eval(fn('setNotificationFields'));h.w.eval(fn('initializeDocumentNameSettings'));
  h.w.respond=()=>held.promise;h.w.openSettings();await settle();assert.equal(h.calls.requests.length,1);
  if(edited){h.node('sRole').value='both';h.node('sRole').dispatchEvent(new h.w.Event('change'));}
  held.resolve(response({id:7,role:'carrier',legal_name_ka:null,legal_name_ka_confirmed:false}));await h.w.openSettings.documentRequisitesReady;

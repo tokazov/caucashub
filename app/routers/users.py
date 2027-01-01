@@ -18,12 +18,14 @@ from app.services.transport_capacity import validate_transport_capacity
 from app.services.public_ratings import public_ratings, public_rating_fields
 from app.services.document_names import apply_name_update, normalize_legal_name, private_name_fields
 from app.services.business_roles import lock_active_user
+from app.services.notification_preferences import Category, preferences
 from app.services.plan_check import FREE_PILOT, plan_terms, platform_fee_mode
 
 router = APIRouter()
 
 
 class UpdateProfileRequest(CarrierProfileFields):
+    notification_preferences: dict[Category, StrictBool] = Field(default_factory=dict)
     role: Optional[UserRole] = None
     company_name: Optional[str] = None
     legal_name_ka: Optional[str] = Field(None, max_length=255)
@@ -91,6 +93,7 @@ async def get_me(
         "email":                 user.email,
         "company_name":          user.company_name,
         **private_name_fields(user),
+        "notification_preferences": preferences(user.notification_preferences),
         "phone":                 user.phone,
         "role":                  user.role,
         "plan":                  plan_val,
@@ -148,6 +151,9 @@ async def update_me(
         user.org_type = data.org_type
     if data.city is not None:
         user.city = data.city
+    if data.notification_preferences:
+        user.notification_preferences = {**preferences(user.notification_preferences),
+                                         **data.notification_preferences}
     if data.lang is not None:
         user.lang = data.lang
     if "role" in data.model_fields_set:
@@ -168,6 +174,7 @@ async def update_me(
         "company_name": user.company_name,
         "role":         user.role,
         **private_name_fields(user),
+        "notification_preferences": preferences(user.notification_preferences),
         "phone":        user.phone,
         "inn":          user.inn,
         "org_type":     user.org_type,
@@ -210,6 +217,10 @@ async def request_phone_change(
     if not new_phone:
         raise HTTPException(status_code=422, detail="Неверный формат телефона")
 
+    user_id, email = current_user.id, (current_user.email or "").strip()
+    if not email:
+        raise HTTPException(status_code=503, detail="Нет email для подтверждения смены телефона.")
+
     # Проверяем что такой телефон не занят другим пользователем
     existing = await db.execute(
         select(User).where(User.phone == new_phone, User.id != current_user.id)
@@ -217,16 +228,18 @@ async def request_phone_change(
     if existing.scalar_one_or_none():
         raise HTTPException(status_code=400, detail="Этот телефон уже используется другим аккаунтом")
 
+    await db.commit()  # Do not hold a connection while waiting on the provider.
     code = str(secrets.randbelow(900000) + 100000)
-    _phone_change_codes[current_user.id] = {
+    # Do not enable a code before the provider accepts the message. The entry
+    # also identifies superseded requests and concurrent password revocation.
+    pending = {
         "new_phone": new_phone,
-        "code": code,
+        "code": None,
         "expires_at": __import__("time").time() + 900,  # 15 минут
     }
+    _phone_change_codes[user_id] = pending
 
-    # Отправляем код на email (SMS нет — OQ-007)
-    if current_user.email:
-        html = f"""
+    html = f"""
         <div style="font-family:Arial;padding:20px;max-width:480px">
           <div style="background:#1a1a2e;padding:16px;text-align:center;border-radius:10px 10px 0 0">
             <span style="color:#fff;font-weight:900;font-size:20px">Caucas<span style="color:#f7b731">Hub</span></span>
@@ -240,18 +253,20 @@ async def request_phone_change(
             <p style="font-size:12px;color:#888">⏱ Код действует 15 минут. Если вы не запрашивали смену — проигнорируйте.</p>
           </div>
         </div>"""
-        from app.services import notification_channels
-        try:
-            result = await notification_channels.send_email(
-                current_user.email, "CaucasHub — подтверждение нового телефона", html,
-                idempotency_key=f"phone-change:{current_user.id}:{code}")
-        except Exception:
-            _phone_change_codes.pop(current_user.id, None)
-            raise HTTPException(status_code=503, detail="Не удалось отправить код. Попробуйте позднее.")
-        if result.status != "sent":
-            _phone_change_codes.pop(current_user.id, None)
-            raise HTTPException(status_code=503, detail="Не удалось отправить код. Попробуйте позднее.")
-
+    from app.services import notification_channels
+    try:
+        result = await notification_channels.send_email(
+            email, "CaucasHub — подтверждение нового телефона", html,
+            idempotency_key=f"phone-change:{user_id}:{secrets.token_urlsafe(16)}")
+        accepted = result.status == "sent"
+    except Exception:
+        accepted = False
+    if _phone_change_codes.get(user_id) is not pending:
+        raise HTTPException(status_code=409, detail="Запрос смены телефона уже неактуален.")
+    if not accepted:
+        _phone_change_codes.pop(user_id, None)
+        raise HTTPException(status_code=503, detail="Не удалось отправить код. Попробуйте позднее.")
+    pending["code"] = code
     return {"message": "Код подтверждения отправлен на ваш email"}
 
 
@@ -267,7 +282,7 @@ async def confirm_phone_change(
     import time
 
     entry = _phone_change_codes.get(current_user.id)
-    if not entry:
+    if not entry or not entry.get("code"):
         raise HTTPException(status_code=400, detail="Нет активного запроса смены телефона")
     if time.time() > entry["expires_at"]:
         _phone_change_codes.pop(current_user.id, None)

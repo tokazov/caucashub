@@ -137,7 +137,12 @@ for(const path of ['main.js','frontend/main.js']){
    event:{target:button},document:{getElementById:id=>fields[id]||null},fetch:()=>{calls.requests++;return held.promise;},
    _lsSet:(...args)=>calls.stored.push(args),pushNotif:(...args)=>calls.acks.push(args),
    closePhoneChange(){},lang:'ru',TRANSLATIONS:{ru:{}}};
-  vm.createContext(context);evaluateFunction(read(path),name,context);
+  vm.createContext(context);
+  if(path==='frontend/main.js'){
+   context.window={};
+   const source=read(path);
+   vm.runInContext(source.slice(source.indexOf('let _phoneChangeRevision='),source.indexOf('// ── 3.8.3:')),context);
+  }else evaluateFunction(read(path),name,context);
   return{context,fields,calls,held};
  }
  for(const name of ['sendPhoneCode','confirmPhoneCode'])test(path+': '+name+' cannot apply a late account-A result to account B',async()=>{
@@ -147,4 +152,37 @@ for(const path of ['main.js','frontend/main.js']){
   assert.equal(h.context.user.phone,'ACCOUNT B');assert.equal(h.fields.sPhone.value,'BEFORE');
   assert.equal(h.calls.stored.length,0);assert.equal(h.calls.acks.length,0);
  });
+ if(path==='frontend/main.js'){
+  for(const lang of ['ru','ge'])test('phone request stays on step one after mail failure '+lang,async()=>{
+   for(const [data,status] of [[{detail:'INTERNAL_MAIL'},503],[{},200],[{ok:false,message:'failure'},200]]){
+    const h=phone();h.context.lang=lang;
+    const pending=h.context.sendPhoneCode();await h.context.sendPhoneCode();
+    assert.equal(h.calls.requests,1);
+    h.held.resolve(reply(data,status));await pending;
+    assert.match(h.fields.phoneChangeErr1.textContent,lang==='ge'?/კოდის გაგზავნა/:/отправить код/);
+    assert.doesNotMatch(h.fields.phoneChangeErr1.textContent,/INTERNAL/);
+    assert.notEqual(h.fields.phoneChangeStep1.style.display,'none');
+    assert.equal(h.fields.sPhone.value,'BEFORE');
+    assert.equal(h.calls.stored.length,0);assert.equal(h.calls.acks.length,0);
+    assert.equal(h.fields.sPhoneNew.readOnly,false);
+   }
+  });
+  test('phone confirmation requires six digits and a confirmed number before updating the UI',async()=>{
+   const h=phone();h.fields.sPhoneCode.value='abcdef';
+   await h.context.confirmPhoneCode();assert.equal(h.calls.requests,0);
+   h.fields.sPhoneCode.value='111111';
+   const pending=h.context.confirmPhoneCode();h.held.resolve(reply({ok:true}));await pending;
+   assert.equal(h.fields.sPhone.value,'BEFORE');assert.equal(h.calls.acks.length,0);
+   const next=phone();
+   const submit=next.context.confirmPhoneCode();next.held.resolve(reply({ok:true,phone:'fixture-number'}));await submit;
+   assert.equal(next.fields.sPhone.value,'fixture-number');assert.equal(next.calls.acks.length,1);
+   assert.equal(next.fields.sPhoneCode.value,'');
+  });
+  test('closing phone flow invalidates an older successful request and clears its draft',async()=>{
+   const h=phone(),pending=h.context.sendPhoneCode();h.context.closePhoneChange();
+   h.held.resolve(reply({message:'accepted'}));await pending;
+   assert.notEqual(h.fields.phoneChangeStep1.style.display,'none');
+   assert.equal(h.fields.sPhoneCode.value,'');assert.equal(h.fields.sPhoneNew.value,'');
+  });
+ }
 }

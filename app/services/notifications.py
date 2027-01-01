@@ -6,6 +6,8 @@ import math
 from sqlalchemy import select
 from app.models.notification import Notification, NotificationDelivery
 from app.services.public_text import redact_public_phones
+from app.models.user import User
+from app.services.notification_preferences import allows_event
 
 KINDS = frozenset({"new_response", "new_transport_request", "deal_created",
                    "delivery_waiting", "delivery_confirmation_required", "deal_completed",
@@ -69,6 +71,10 @@ async def enqueue_event(db, *, event_key, kind, recipient_ids, actor_id=None, da
         from sqlalchemy.dialects.sqlite import insert
     else:
         raise RuntimeError("Notification events require a supported transactional store")
+    enabled = set()
+    if recipients and kind != "delivery_waiting" and not in_app_only:
+        settings = await db.execute(select(User.id, User.notification_preferences).where(User.id.in_(recipients)))
+        enabled = {uid for uid, prefs in settings if allows_event(prefs, kind)}
     rows = []
     for recipient in recipients:
         statement = insert(Notification).values(
@@ -81,7 +87,7 @@ async def enqueue_event(db, *, event_key, kind, recipient_ids, actor_id=None, da
                 Notification.event_key == event_key, Notification.recipient_id == recipient))).scalar_one()
         else:
             row = await db.get(Notification, identifier)
-            if kind != "delivery_waiting" and not in_app_only:
+            if recipient in enabled:
                 db.add_all([NotificationDelivery(notification_id=identifier, channel=channel)
                             for channel in ("email", "telegram")])
         rows.append(row)

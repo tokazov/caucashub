@@ -19,6 +19,8 @@ from app.models.user import User
 from app.services.city_identity import endpoint_match_value
 from app.models.load import Load
 from app.services.public_text import redact_public_phones
+from app.services import notification_channels as channels
+from app.services.notification_preferences import preferences
 
 logger = logging.getLogger(__name__)
 
@@ -29,8 +31,8 @@ DEBOUNCE_SECONDS = 60
 
 def _is_debounced(sub_id: int, load_id: int) -> bool:
     key = (sub_id, load_id)
-    last = _debounce_cache.get(key, 0)
-    return (time.monotonic() - last) < DEBOUNCE_SECONDS
+    last = _debounce_cache.get(key)
+    return last is not None and (time.monotonic() - last) < DEBOUNCE_SECONDS
 
 
 def _mark_debounce(sub_id: int, load_id: int) -> None:
@@ -82,7 +84,7 @@ async def find_matching_subscriptions(
     Не возвращает подписку владельца груза (незачем самому себе слать).
     """
     result = await db.execute(
-        select(RouteSubscription).where(
+        select(RouteSubscription).execution_options(populate_existing=True).where(
             RouteSubscription.is_active == True,  # noqa: E712
             RouteSubscription.user_id != load.user_id,
         )
@@ -123,21 +125,17 @@ async def _send_tg_notification(
     telegram_id: str,
     load: Load,
     site_url: str = "https://caucashub.ge",
-) -> bool:
-    """Отправляет TG-уведомление. Возвращает True если успешно."""
-    import os
-    import httpx
-
-    bot_token = os.getenv("CAUCASHUB_TG_BOT_TOKEN", "")
-    if not bot_token or telegram_id.startswith("pending:"):
+) -> bool | None:
+    """None means unknown acceptance: do not fall back to another channel."""
+    if not telegram_id or telegram_id.startswith("pending:"):
         return False
 
     price_str  = _format_price(load)
     weight_str = _format_weight(load)
     truck_str  = redact_public_phones(load.truck_type) or ""
 
-    parts = ["🚛 *Новый груз по подписке*"]
-    parts.append(f"*{redact_public_phones(load.from_city)} → {redact_public_phones(load.to_city)}*")
+    parts = ["🚛 Новый груз по подписке"]
+    parts.append(f"{redact_public_phones(load.from_city)} → {redact_public_phones(load.to_city)}")
     details = []
     if truck_str:
         details.append(truck_str)
@@ -148,39 +146,17 @@ async def _send_tg_notification(
     if details:
         parts.append(" · ".join(details))
     if load.cargo_desc:
-        parts.append(f"_{redact_public_phones(load.cargo_desc)[:80]}_")
-    parts.append(f"[Открыть груз]({site_url})")
-
-    text = "\n".join(parts)
-    payload = {
-        "chat_id": telegram_id,
-        "text": text,
-        "parse_mode": "Markdown",
-        "disable_web_page_preview": True,
-    }
-    try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            resp = await client.post(
-                f"https://api.telegram.org/bot{bot_token}/sendMessage",
-                json=payload,
-            )
-            return resp.status_code == 200
-    except Exception as e:
-        logger.warning(f"[SUB] TG notify failed for {telegram_id}: {e}")
-        return False
+        parts.append(redact_public_phones(load.cargo_desc)[:80])
+    parts.append(f"Открыть груз: {site_url}")
+    return await channels.subscription_outcome(channels.send_telegram(telegram_id, "\n".join(parts)))
 
 
 async def _send_email_notification(
     email: str,
     load: Load,
     site_url: str = "https://caucashub.ge",
-) -> bool:
-    """Email fallback уведомление."""
-    try:
-        from app.services.email_service import send_email
-    except ImportError:
-        return False
-
+    *, idempotency_key: str | None = None,
+) -> bool | None:
     price_str  = _format_price(load)
     weight_str = _format_weight(load)
     public_from = redact_public_phones(load.from_city) or ''
@@ -200,12 +176,8 @@ async def _send_email_notification(
       <a href="{site_url}" style="display:inline-block;margin-top:16px;background:#f7b731;color:#1a1a2e;padding:10px 20px;border-radius:8px;text-decoration:none;font-weight:bold">Открыть биржу →</a>
     </div>
     """
-    try:
-        await send_email(email, subject, html)
-        return True
-    except Exception as e:
-        logger.warning(f"[SUB] Email notify failed for {email}: {e}")
-        return False
+    return await channels.subscription_outcome(
+        channels.send_email(email, subject, html, idempotency_key=idempotency_key))
 
 
 async def notify_subscribers(load: Load, db: AsyncSession) -> int:
@@ -213,7 +185,6 @@ async def notify_subscribers(load: Load, db: AsyncSession) -> int:
     Главная функция — вызывается из BackgroundTasks после создания груза.
     Возвращает кол-во отправленных уведомлений.
     """
-    import traceback as _traceback
     try:
         matched = await find_matching_subscriptions(load, db)
         if not matched:
@@ -223,7 +194,8 @@ async def notify_subscribers(load: Load, db: AsyncSession) -> int:
         # Task 9: batch SELECT users (N+1 → 1 запрос)
         user_ids = [sub.user_id for sub in matched]
         if user_ids:
-            users_res = await db.execute(select(User).where(User.id.in_(user_ids)))
+            users_res = await db.execute(select(User).where(User.id.in_(user_ids))
+                                         .execution_options(populate_existing=True))
             users_map = {u.id: u for u in users_res.scalars().all()}
         else:
             users_map = {}
@@ -234,7 +206,7 @@ async def notify_subscribers(load: Load, db: AsyncSession) -> int:
                 continue
 
             user = users_map.get(sub.user_id)
-            if not user or user.is_deleted:
+            if not user or user.is_deleted or not user.is_active or not preferences(user.notification_preferences)["routes"]:
                 continue
 
             ok = False
@@ -244,11 +216,14 @@ async def notify_subscribers(load: Load, db: AsyncSession) -> int:
                 ok = await _send_tg_notification(user.telegram_id, load)
 
             # Email — fallback
-            if not ok and sub.notify_email and user.email:
-                ok = await _send_email_notification(user.email, load)
+            if ok is False and sub.notify_email and user.email:
+                ok = await _send_email_notification(
+                    user.email, load,
+                    idempotency_key=f"subscription:load:{sub.user_id}:{sub.id}:{load.id}")
 
-            if ok:
+            if ok is True or ok is None:
                 _mark_debounce(sub.id, load.id)
+            if ok is True:
                 sent += 1
                 logger.info(f"[SUB] notified sub={sub.id} user={sub.user_id} load={load.id}")
 
@@ -259,8 +234,7 @@ async def notify_subscribers(load: Load, db: AsyncSession) -> int:
             extra={
                 "task": "notify_subscribers",
                 "load_id": getattr(load, "id", None),
-                "error": str(e),
-                "traceback": _traceback.format_exc(),
+                "error": type(e).__name__,
             }
         )
         return 0

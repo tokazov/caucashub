@@ -176,7 +176,11 @@ for(const prefix of ['', 'frontend/'])test(prefix+'actual recovery/change markup
  const change=html.indexOf('<details id="passwordChangeBlock"'),save=html.indexOf('onclick="saveSettings()"');
  assert.ok(change>html.indexOf('id="settingsOverlay"')&&change<save,'Keep the functional details inside settings before the existing actions');
  assert.match(html,/id="forgotCode"[^>]*inputmode="numeric"[^>]*pattern="\[0-9\]\{6\}"/);
- assert.match(html,/auth_recovery_notice">Если аккаунт существует/);
+ if(prefix){
+  assert.match(html,/auth_recovery_notice">Запрос принят\./);
+  assert.doesNotMatch(html,/href="#" onclick="(?:showForgotForm|switchAuth)/);
+  assert.match(html,/<button type="button" onclick="showForgotForm\(\)"/);
+ }else assert.match(html,/auth_recovery_notice">Если аккаунт существует/);
  assert.ok(!html.includes('onclick="doForgotStep1()">Отправить код повторно'));
 });
 for(const path of ['api.js','frontend/api.js'])test(path+': API recovery helpers preserve their exact endpoint body contract',async()=>{
@@ -196,4 +200,52 @@ for(const path of ['main.js','frontend/main.js'])test(path+': ordinary logout cl
  h.context.doLogout();
  for(const id of ['loginPass','regPass','forgotCode','forgotNewPass','forgotNewPass2','changeOldPass','changeNewPass','changeNewPass2','deletePasswordInput'])assert.equal(h.fields[id].value,'',id);
  assert.equal(h.context.user,null);assert.equal(h.context.token,null);
+});
+
+for(const lang of ['ru','ge']){
+ test('frontend recovery notices stay neutral and localized '+lang,()=>{
+  for(const filename of ['frontend/main.js','frontend/translations.js']){
+   const texts=[...read(filename).matchAll(/auth_recovery_notice:\s*'([^']+)'/g)];
+   assert.equal(texts.length,2);
+   const notice=texts[lang==='ge'?1:0][1];
+   assert.match(notice,lang==='ge'?/მოთხოვნა მიღებულია.*სპამ/:/Запрос принят.*Спам/);
+   assert.doesNotMatch(notice,/код отправлен|код выслан|კოდი გაიგზავნა|კოდი გამოგიგზავნეთ/i);
+  }
+ });
+ test('frontend recovery never shows provider detail and keeps resend errors visible '+lang,async()=>{
+  const h=auth('frontend/main.js');h.context.lang=lang;
+  await h.requestCode();h.advance(60000);
+  h.context.respond=async()=>response({detail:'INTERNAL_MAIL_PROVIDER_ERROR'},503);
+  await h.context.doResendCode();
+  assert.equal(h.fields.forgotStep2.style.display,'block');
+  assert.equal(h.fields.forgotError2.style.display,'block');
+  assert.equal(h.fields.btnResendCode.disabled,false);
+  assert.match(h.fields.forgotError2.textContent,lang==='ge'?/კოდის მოთხოვნა/:/запросить код/);
+  assert.doesNotMatch(h.fields.forgotError2.textContent,/INTERNAL/);
+  h.resetDraft();
+  h.context.respond=async()=>response({detail:'INTERNAL_CODE_CHECK'},400);
+  await h.context.doForgotStep2();
+  assert.equal(h.fields.forgotSuccess.style.display,'none');
+  assert.match(h.fields.forgotError2.textContent,lang==='ge'?/კოდი არასწორია/:/Код неверный/);
+  assert.doesNotMatch(h.fields.forgotError2.textContent,/INTERNAL/);
+ });
+}
+test('frontend recovery rejects explicit failures with an HTTP 200 envelope',async()=>{
+ const h=auth('frontend/main.js');
+ h.context.respond=async()=>response({ok:false,message:'failure'});
+ await h.requestCode();
+ assert.equal(h.fields.forgotStep2.style.display,'none');
+ h.context.respond=async()=>response({message:'Request accepted'});
+ await h.requestCode();h.resetDraft();
+ h.context.respond=async()=>response({ok:false,message:'failure'});
+ await h.context.doForgotStep2();
+ assert.equal(h.fields.forgotSuccess.style.display,'none');
+ assert.equal(h.fields.forgotError2.style.display,'block');
+});
+test('frontend 429 respects Retry-After and keeps email-specific cooldown',async()=>{
+ const h=auth('frontend/main.js');
+ h.context.respond=async()=>({...response({},429),headers:{get:()=> '90'}});
+ await h.requestCode();assert.equal(h.fields.forgotStep2.style.display,'none');
+ h.advance(60000);await h.requestCode();assert.equal(h.calls.requests.length,1);
+ h.advance(30000);await h.requestCode();assert.equal(h.calls.requests.length,2);
 });

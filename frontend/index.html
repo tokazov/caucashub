@@ -900,45 +900,45 @@ window.loadYmapsLazy = function(cb, onError) {
         <div class="pass-wrap"><input class="form-input" type="password" id="loginPass" placeholder="••••••••" style="padding-right:36px"><button type="button" class="eye-btn" onclick="var i=document.getElementById('loginPass');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁':'🙈'">👁</button></div>
       </div>
       <div style="text-align:right;margin-bottom:10px">
-        <a href="#" onclick="showForgotForm()" style="font-size:12px;color:#888;text-decoration:underline"><span data-i18n="None"><span data-i18n="forgot_pwd"><span data-i18n="link_forgot">Забыли пароль?</span></span></span></a>
+        <button type="button" onclick="showForgotForm()" style="background:none;border:0;padding:0;font:inherit;cursor:pointer;font-size:12px;color:#888;text-decoration:underline"><span data-i18n="None"><span data-i18n="forgot_pwd"><span data-i18n="link_forgot">Забыли пароль?</span></span></span></button>
       </div>
       <div id="loginErrorMsg" style="display:none;color:#e74c3c;font-size:13px;text-align:center;margin-bottom:10px;padding:8px;background:#fef0f0;border-radius:8px"></div>
       <button class="btn-primary" onclick="doLogin()"><span data-i18n="None"><span data-i18n="login_title"><span data-i18n="btn_login_submit">Войти в аккаунт</span></span></span></button>
-      <div style="text-align:center;margin-top:12px;font-size:13px;color:#888" data-i18n-prefix="no_account_q"><span data-i18n="no_account_q">Нет аккаунта?</span> <a href="#" onclick="switchAuth('register')" style="color:#f7b731;font-weight:700"><span data-i18n="None"><span data-i18n="btn_register2"><span data-i18n="btn_register_submit">Зарегистрироваться</span></span></span></a></div>
+      <div style="text-align:center;margin-top:12px;font-size:13px;color:#888" data-i18n-prefix="no_account_q"><span data-i18n="no_account_q">Нет аккаунта?</span> <button type="button" onclick="switchAuth('register')" style="background:none;border:0;padding:0;font:inherit;cursor:pointer;color:#f7b731;font-weight:700"><span data-i18n="None"><span data-i18n="btn_register2"><span data-i18n="btn_register_submit">Зарегистрироваться</span></span></span></button></div>
     </div>
 
     <!-- FORGOT PASSWORD -->
     <div id="formForgot" style="display:none">
       <div style="text-align:center;margin-bottom:16px">
         <div style="font-size:18px;font-weight:900;margin-bottom:4px"><span data-i18n="None"><span data-i18n="pwd_reset_title">🔑 Сброс пароля</span></span></div>
-        <div style="font-size:13px;color:#888"><span data-i18n="None"><span data-i18n="forgot_hint"><span data-i18n="hint_forgot_email">Введите ваш email — пришлём код</span></span></span></div>
+        <div style="font-size:13px;color:#888"><span data-i18n="None"><span data-i18n="forgot_hint"><span data-i18n="hint_forgot_email">Для восстановления пароля нужен код из письма.</span></span></span></div>
       </div>
       <div id="forgotStep1">
         <div class="form-group">
           <label for="forgotEmail" data-i18n="lbl_email">Email</label>
           <input class="form-input" type="email" id="forgotEmail" autocomplete="email" maxlength="254" placeholder="your@email.com">
         </div>
-        <div id="forgotError" style="color:#e74c3c;font-size:13px;text-align:center;display:none;margin-bottom:10px"></div>
-        <button type="button" class="btn-primary" id="btnForgotSend" onclick="doForgotStep1()">Получить код</button>
+        <div id="forgotError" role="alert" style="color:#e74c3c;font-size:13px;text-align:center;display:none;margin-bottom:10px"></div>
+        <button type="button" class="btn-primary" id="btnForgotSend" onclick="doForgotStep1()" data-i18n="auth_request_code">Получить код</button>
       </div>
       <div id="forgotStep2" style="display:none">
         <div style="background:#fff7e6;border:1px solid #fde8a0;border-radius:10px;padding:12px;margin-bottom:14px;font-size:13px;text-align:center">
-          📧 <span data-i18n="auth_recovery_notice">Если аккаунт существует, код отправлен на</span> <strong id="forgotEmailShow"></strong>
+          📧 <strong id="forgotEmailShow" style="overflow-wrap:anywhere"></strong><br><span role="status" data-i18n="auth_recovery_notice">Запрос принят. Если письма нет, проверьте папку «Спам» и повторите запрос позже.</span>
         </div>
         <div class="form-group">
           <label for="forgotCode"><span data-i18n="None"><span data-i18n="code_label"><span data-i18n="lbl_code">Код подтверждения (6 цифр)</span></span></span></label>
           <input class="form-input" type="text" id="forgotCode" placeholder="000000" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" style="letter-spacing:6px;font-size:22px;text-align:center">
         </div>
         <div class="form-group">
-          <label for="forgotNewPass">Новый пароль</label>
+          <label for="forgotNewPass" data-i18n="auth_new_password">Новый пароль</label>
           <div class="pass-wrap"><input class="form-input" type="password" id="forgotNewPass" autocomplete="new-password" minlength="8" maxlength="72" placeholder="Минимум 8 символов" data-i18n-ph="auth_password_placeholder" style="padding-right:36px"><button type="button" class="eye-btn" onclick="var i=document.getElementById('forgotNewPass');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁':'🙈'">👁</button></div>
         </div>
         <div class="form-group">
-          <label for="forgotNewPass2">Повторите пароль</label>
-          <input class="form-input" type="password" id="forgotNewPass2" autocomplete="new-password" minlength="8" maxlength="72" placeholder="Повторите пароль">
+          <label for="forgotNewPass2" data-i18n="auth_repeat_password">Повторите новый пароль</label>
+          <input class="form-input" type="password" id="forgotNewPass2" data-i18n-ph="auth_repeat_password" autocomplete="new-password" minlength="8" maxlength="72" placeholder="Повторите пароль">
         </div>
-        <div id="forgotError2" style="color:#e74c3c;font-size:13px;text-align:center;display:none;margin-bottom:10px"></div>
-        <button type="button" class="btn-primary" id="btnForgotReset" onclick="doForgotStep2()">Сменить пароль</button>
+        <div id="forgotError2" role="alert" style="color:#e74c3c;font-size:13px;text-align:center;display:none;margin-bottom:10px"></div>
+        <button type="button" class="btn-primary" id="btnForgotReset" onclick="doForgotStep2()" data-i18n="auth_change_title">Сменить пароль</button>
         <!-- 3.6: cooldown кнопки повторной отправки -->
         <div style="text-align:center;margin-top:10px">
           <button type="button" id="btnResendCode" onclick="doResendCode()" style="background:none;border:none;font-size:12px;color:#888;cursor:pointer;text-decoration:underline" disabled><span data-i18n="auth_resend">Отправить код повторно</span> <span id="resendCooldownText">(<span id="resendCountdown">60</span> <span data-i18n="auth_seconds">с</span>)</span></button>
@@ -951,7 +951,7 @@ window.loadYmapsLazy = function(cb, onError) {
         <button class="btn-primary" onclick="switchAuth('login')"><span data-i18n="None"><span data-i18n="btn_login_short">Войти</span></span></button>
       </div>
       <div style="text-align:center;margin-top:14px">
-        <a href="#" onclick="switchAuth('login')" style="font-size:13px;color:#888"><span data-i18n="None"><span data-i18n="btn_back_login">← Назад ко входу</span></span></a>
+        <button type="button" onclick="switchAuth('login')" style="background:none;border:0;padding:0;font:inherit;cursor:pointer;font-size:13px;color:#888"><span data-i18n="None"><span data-i18n="btn_back_login">← Назад ко входу</span></span></button>
       </div>
     </div>
 
@@ -1071,7 +1071,7 @@ window.loadYmapsLazy = function(cb, onError) {
       <div style="text-align:center;margin-top:10px">
         <button type="button" onclick="openPlansModal(event)" style="background:none;border:none;color:#f7b731;font-size:13px;cursor:pointer;text-decoration:underline"><span data-i18n="free_info">📊 Как работает платформа →</span></button>
       </div>
-      <div style="text-align:center;margin-top:8px;font-size:13px;color:#888"><span data-i18n="already_account">Уже есть аккаунт?</span> <a href="#" onclick="switchAuth('login')" style="color:#f7b731;font-weight:700"><span data-i18n="None"><span data-i18n="btn_login_short">Войти</span></span></a></div>
+      <div style="text-align:center;margin-top:8px;font-size:13px;color:#888"><span data-i18n="already_account">Уже есть аккаунт?</span> <button type="button" onclick="switchAuth('login')" style="background:none;border:0;padding:0;font:inherit;cursor:pointer;color:#f7b731;font-weight:700"><span data-i18n="None"><span data-i18n="btn_login_short">Войти</span></span></button></div>
     </div>
   </div>
 </div>
@@ -1423,19 +1423,19 @@ window.loadYmapsLazy = function(cb, onError) {
     </div>
     <!-- Виджет смены телефона (скрыт по умолчанию) -->
     <div id="phoneChangeBlock" style="display:none;background:#fff8e6;border:1.5px solid #f7b731;border-radius:10px;padding:14px;margin-bottom:12px">
-      <div style="font-size:13px;font-weight:700;margin-bottom:10px">📱 Смена телефона</div>
+      <div style="font-size:13px;font-weight:700;margin-bottom:10px" data-i18n="phone_change_title">📱 Смена номера телефона</div>
       <div id="phoneChangeStep1">
-        <input class="form-input" id="sPhoneNew" placeholder="Новый телефон (+995...)" style="margin-bottom:8px">
-        <button type="button" onclick="sendPhoneCode()" style="width:100%;background:#1a1a2e;color:#fff;border:none;padding:10px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">Отправить код на email</button>
-        <div id="phoneChangeErr1" style="color:#e74c3c;font-size:12px;margin-top:6px;display:none"></div>
+        <input class="form-input" id="sPhoneNew" type="tel" data-i18n-ph="phone_new_hint" placeholder="Новый номер (+995...)" style="margin-bottom:8px">
+        <button type="button" id="btnPhoneSend" onclick="sendPhoneCode()" data-i18n="phone_request_code" style="width:100%;background:#1a1a2e;color:#fff;border:none;padding:10px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">Отправить код на почту</button>
+        <div id="phoneChangeErr1" role="alert" style="color:#e74c3c;font-size:12px;margin-top:6px;display:none"></div>
       </div>
       <div id="phoneChangeStep2" style="display:none">
-        <div style="font-size:12px;color:#888;margin-bottom:8px">Код отправлен на ваш email</div>
-        <input class="form-input" id="sPhoneCode" placeholder="6-значный код" maxlength="6" style="margin-bottom:8px">
-        <button type="button" onclick="confirmPhoneCode()" style="width:100%;background:#2ecc71;color:#fff;border:none;padding:10px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">✅ Подтвердить</button>
-        <div id="phoneChangeErr2" style="color:#e74c3c;font-size:12px;margin-top:6px;display:none"></div>
+        <div style="font-size:12px;color:#888;margin-bottom:8px" data-i18n="phone_code_hint">Введите код из письма для подтверждения номера.</div>
+        <input class="form-input" id="sPhoneCode" data-i18n-ph="phone_code_input" placeholder="Код из 6 цифр" inputmode="numeric" autocomplete="one-time-code" maxlength="6" style="margin-bottom:8px">
+        <button type="button" id="btnPhoneConfirm" onclick="confirmPhoneCode()" data-i18n="phone_code_confirm" style="width:100%;background:#2ecc71;color:#fff;border:none;padding:10px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">✅ Подтвердить</button>
+        <div id="phoneChangeErr2" role="alert" style="color:#e74c3c;font-size:12px;margin-top:6px;display:none"></div>
       </div>
-      <button type="button" onclick="closePhoneChange()" style="margin-top:8px;background:transparent;border:none;color:#888;font-size:12px;cursor:pointer">Отмена</button>
+      <button type="button" onclick="closePhoneChange()" data-i18n="btn_cancel_form" style="margin-top:8px;background:transparent;border:none;color:#888;font-size:12px;cursor:pointer">Отмена</button>
     </div>
     <div class="form-group">
       <label for="sRole" data-i18n="lbl_you">Вы:</label>
@@ -1453,11 +1453,12 @@ window.loadYmapsLazy = function(cb, onError) {
         <button type="button" id="tgConnectBtn" onclick="connectTelegram()" style="display:none;background:#229ED9;color:#fff;border:none;border-radius:8px;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer;width:100%">
           📲 Подключить Telegram
         </button>
-        <div id="tgLinkedBlock" style="display:none;background:#e8f5e9;border-radius:8px;padding:10px 14px;font-size:13px;display:flex;align-items:center;gap:10px">
+        <span id="tgStatusUnavailable" hidden role="status" data-i18n="tg_unknown">Не удалось проверить связь с Telegram. Откройте настройки позже.</span>
+        <div id="tgLinkedBlock" style="display:none;background:#e8f5e9;border-radius:8px;padding:10px 14px;font-size:13px;align-items:center;gap:10px">
           <span style="font-size:20px">✅</span>
           <div>
             <div style="font-weight:600;color:#1a6b3c" data-i18n="tg_connected">Telegram подключён</div>
-            <div style="color:#555;font-size:12px" data-i18n="tg_connected_sub">Уведомления об откликах и сделках приходят в Telegram</div>
+            <div style="color:#555;font-size:12px" data-i18n="tg_connected_sub">Выберите нужные уведомления в настройках.</div>
           </div>
           <button type="button" onclick="unlinkTelegram()" style="margin-left:auto;background:none;border:1px solid #ccc;border-radius:6px;padding:4px 10px;font-size:12px;color:#999;cursor:pointer" data-i18n="btn_tg_disconnect">Отключить</button>
         </div>
@@ -1516,12 +1517,12 @@ window.loadYmapsLazy = function(cb, onError) {
     </div>
     <details class="form-group">
       <summary data-i18n="cab_notifications">🔔 Уведомления</summary>
-    <button id="pushToggleBtn" onclick="togglePushNotification()" style="width:100%;background:#f7b731;color:#1a1a2e;border:none;padding:11px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:12px" data-i18n="btn_push_enable">🔔 Включить push-уведомления</button>
+    <p data-i18n="btn_push_enable">Настройки касаются почты и Telegram. Уведомления в кабинете сохраняются. Push пока недоступен.</p>
     <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px">
-      <label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer"><input type="checkbox" checked> <span data-i18n="notif_new_responses">Новые отклики на мои грузы</span></label>
-      <label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer"><input type="checkbox" checked> <span data-i18n="notif_my_routes">Грузы по моим маршрутам</span></label>
-      <label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer"><input type="checkbox"> <span data-i18n="notif_rate_changes">Изменение ставок на маршрутах</span></label>
-      <label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer"><input type="checkbox" checked> <span data-i18n="notif_my_status">Статус моих заявок</span></label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer"><input type="checkbox" id="pref_new_responses" disabled> <span data-i18n="notif_new_responses">Новые отклики на груз и запросы на транспорт</span></label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer"><input type="checkbox" id="pref_routes" disabled> <span data-i18n="notif_my_routes">Грузы и транспорт по моим подпискам</span></label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer"><input type="checkbox" id="pref_rate_changes" disabled> <span data-i18n="notif_rate_changes">Изменение ставок (пока недоступно)</span></label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer"><input type="checkbox" id="pref_status" disabled> <span data-i18n="notif_my_status">Статус заявок и сделок</span></label>
     </div>
     </details>
     <details id="passwordChangeBlock" class="form-group">
@@ -1777,7 +1778,7 @@ window.loadYmapsLazy = function(cb, onError) {
 <script src="route-distance.js?v=20261030-road-distance"></script>
 <script src="location-presentation.js?v=20261030-address-language"></script>
 <script src="public-profile.js?v=20261030-public-profile"></script>
-<script src="main.js?v=20261231-profile"></script>
+<script src="main.js?v=20270101-notifications"></script>
 <script src="profile-menu.js?v=20261231-profile"></script>
 <script src="mobile-search.js?v=20261230-cards"></script>
 <script src="marketplace-intent.js?v=20261230-rates"></script>

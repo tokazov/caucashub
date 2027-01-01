@@ -97,3 +97,29 @@ for(const path of ['main.js','frontend/main.js']){
   assert.equal(h.calls.acks.length,0);
  });
 }
+
+test('frontend: unconfirmed status hides stale Telegram success and shows an unavailable notice',async()=>{
+ for(const respond of [async()=>reply({},false),async()=>reply({linked:'true'}),async()=>{throw Error('offline');}]){
+  const h=telegram('frontend/main.js');
+  h.elements.tgStatusUnavailable={hidden:true};
+  h.elements.tgLinkedBlock.style.display='flex';h.context.respond=respond;
+  await h.context._initTgStatus();
+  assert.equal(h.elements.tgLinkedBlock.style.display,'none');
+  assert.equal(h.elements.tgConnectBtn.style.display,'none');
+  assert.equal(h.elements.tgStatusUnavailable.hidden,false);
+  h.context.respond=async()=>reply({linked:false});await h.context._initTgStatus();
+  assert.equal(h.elements.tgStatusUnavailable.hidden,true);
+  assert.equal(h.elements.tgConnectBtn.style.display,'block');
+  assert.equal(h.calls.acks.length,0);
+ }
+});
+test('frontend: an older status request cannot overwrite the latest response in the same session',async()=>{
+ const h=telegram('frontend/main.js'),held=deferred();
+ h.context.respond=()=>held.promise;
+ const pending=h.context._initTgStatus();
+ h.context.respond=async()=>reply({linked:false});
+ await h.context._initTgStatus();
+ held.resolve(reply({linked:true}));await pending;
+ assert.equal(h.elements.tgLinkedBlock.style.display,'none');
+ assert.equal(h.elements.tgConnectBtn.style.display,'block');
+});

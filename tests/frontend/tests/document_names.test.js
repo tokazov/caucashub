@@ -75,7 +75,74 @@ test('all production frontend PDF entrypoints delegate without token anchors; fi
  assert.equal((main.match(/downloadDealAct\(/g)||[]).length>=3,true);
  assert.match(main,/downloadPDF\(deal\.id,deal\.deal_number\|\|'deal',this\)/);
  assert.ok(html.indexOf('id="sLegalNameKa"')>html.indexOf('id="settingsOverlay"'));
- assert.match(html,/main\.js\?v=20261231-profile"/);
+ assert.match(html,/main\.js\?v=20270101-notifications"/);
  assert.match(html,/styles\.css\?v=20261230-mobile-header"/);
  assert.ok(html.indexOf('id="documentRequisitesNotice"')<html.indexOf('</body>'));
+});
+
+// Notification preferences share the authenticated profile GET/PUT and session guards.
+const prefs={new_responses:true,routes:false,status:true};
+test('notification form loads preferences and saves only edits',async t=>{
+  const h=setup(t,{profile:{notification_preferences:prefs}});
+  await h.open();
+  assert.equal(h.field('pref_routes').disabled,false);
+  assert.equal(h.field('pref_routes').checked,false);
+  assert.equal(h.field('pref_status').checked,true);
+  assert.equal(h.field('pref_rate_changes').disabled,true);
+  assert.equal(h.field('pushToggleBtn'),null);
+  h.field('pref_routes').click();
+  await h.w.saveSettings();
+  assert.deepEqual(h.calls.requests.at(-1).body.notification_preferences,{routes:true});
+  assert.ok(h.calls.closed.includes('settingsOverlay'));
+  assert.ok(h.calls.saved.every(x=>!('notification_preferences' in x)));
+});
+test('no preferences on older API does not reset server choices or block a profile edit',async t=>{
+  const h=setup(t);
+  await h.open();
+  assert.ok(h.field('pref_status').disabled);
+  await h.w.saveSettings();
+  assert.equal(h.calls.requests.at(-1).body.notification_preferences,undefined);
+  assert.ok(h.calls.closed.includes('settingsOverlay'));
+});
+for(const language of ['ru','ge']){
+  test('no success when server drops notification changes '+language,async t=>{
+    const h=setup(t,{language,handler:(_url,options)=>reply(options.method==='PUT'?
+      {id:7,ok:true}:{id:7,notification_preferences:prefs})});
+    await h.open();
+    h.field('pref_new_responses').click();
+    await h.w.saveSettings();
+    assert.equal(h.calls.closed.includes('settingsOverlay'),false);
+    assert.match(h.calls.warnings.at(-1),language==='ge'?/შეტყობინებების/:/уведомлений/);
+  });
+}
+test('switching accounts resets controls and ignores late responses',async t=>{
+  let finish;
+  const h=setup(t,{handler:(_url,_options,i)=>i===1?reply({id:7,notification_preferences:prefs}):
+    i===2?new Promise(resolve=>{finish=resolve;}):
+      reply({id:8,notification_preferences:{...prefs,status:false,routes:true}})});
+  await h.open();
+  h.w.openSettings();
+  assert.ok(h.field('pref_status').disabled&&!h.field('pref_status').checked);
+  const pending=h.w.openSettings.documentRequisitesReady;
+  h.w.user={userId:8,name:'Fixture B',role:'shipper'};
+  h.w.currentUserId=8;
+  h.w.token='fixture-b';
+  await h.open();
+  finish(reply({id:7,notification_preferences:prefs}));
+  await pending;
+  assert.ok(!h.field('pref_status').checked&&h.field('pref_routes').checked);
+});
+test('reversing a change during save keeps the new edit pending',async t=>{
+  let finish;
+  const h=setup(t,{handler:(_url,_options,i)=>i===1?reply({id:7,notification_preferences:prefs}):
+    i===2?new Promise(resolve=>{finish=resolve;}):reply({id:7,ok:true,notification_preferences:prefs})});
+  await h.open();
+  h.field('pref_routes').click();
+  const pending=h.w.saveSettings();
+  h.field('pref_routes').click();
+  finish(reply({id:7,ok:true,notification_preferences:{...prefs,routes:true}}));
+  await pending;
+  assert.equal(h.calls.closed.includes('settingsOverlay'),false);
+  await h.w.saveSettings();
+  assert.deepEqual(h.calls.requests.at(-1).body.notification_preferences,{routes:false});
 });

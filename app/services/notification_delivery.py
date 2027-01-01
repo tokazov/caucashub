@@ -10,6 +10,7 @@ from app.models.notification import Notification, NotificationDelivery
 from app.models.user import User
 from app.services import notification_channels as channels
 from app.services.notifications import render_message
+from app.services.notification_preferences import allows_event
 from app.services.user_display import display_name
 
 logger = logging.getLogger("uvicorn.error.notifications")
@@ -30,6 +31,8 @@ async def _deliver(sessions, identifier, token):
             result = channels.DeliveryResult("skipped", error="in_app_only")
         elif user is None or user.is_deleted or not user.is_active:
             result = channels.DeliveryResult("skipped", error="recipient_unavailable")
+        elif not allows_event(user.notification_preferences, notification.kind):
+            result = channels.DeliveryResult("skipped", error="category_disabled")
         else:
             message = render_message(notification, user.lang, display_name(actor) if actor else "")
             if delivery.channel == "telegram" and (not user.telegram_id or str(user.telegram_id).startswith("pending:")):
