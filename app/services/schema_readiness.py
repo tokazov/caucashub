@@ -20,6 +20,29 @@ def application_metadata():
     return Base.metadata
 
 
+def _verify_route_index(connection):
+    from app.models.transport_subscription import ACTIVE_ROUTE_INDEX
+    name = 'transport_subscriptions'
+    try:
+        dialect = connection.dialect.name
+        index = next((i for i in inspect(connection).get_indexes(name)
+                      if i['name'] == ACTIVE_ROUTE_INDEX), None)
+        if (not index or not index['unique']
+                or index['column_names'] != ['user_id', 'from_city', 'to_city']):
+            raise SchemaNotReady("Active transport route uniqueness unavailable")
+        where = str(index.get('dialect_options', {}).get(dialect + '_where', ''))
+        predicate = ' '.join(where.lower().strip('() ').split())
+        if predicate != 'is_active is true' and not (dialect == 'sqlite' and predicate == 'is_active is 1'):
+            raise SchemaNotReady("Active transport route predicate unavailable")
+        if dialect == 'postgresql' and not connection.scalar(text(
+            "SELECT indisvalid AND indisready FROM pg_index "
+            "WHERE indexrelid = to_regclass(:idx) AND indrelid = to_regclass(:tbl)"
+        ), {'idx': ACTIVE_ROUTE_INDEX, 'tbl': name}):
+            raise SchemaNotReady("Active transport route index not ready")
+    except SQLAlchemyError:
+        raise SchemaNotReady("Active transport route index unavailable") from None
+
+
 def verify_connection(connection):
     """LIMIT 0 checks names and access, never loads customer records."""
     tables = application_metadata().sorted_tables
@@ -52,6 +75,7 @@ def verify_connection(connection):
         verify_source(connection)
     except (TransportDealSchemaError, SQLAlchemyError):
         raise SchemaNotReady('Transport deal schema unavailable: deals.load_id') from None
+    _verify_route_index(connection)
     return tuple(table.name for table in tables)
 
 

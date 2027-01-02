@@ -1465,7 +1465,7 @@ function doRespond(){
       }
       // 401 — токен истёк, открываем логин
       if(r.status === 401){
-        if(typeof doLogout==='function')doLogout();
+        if(typeof doLogout==='function')doLogout('local');
         else if(setToken(null)!==false)localStorage.removeItem('ch_user');
         btn.textContent=(TRANSLATIONS[lang]||TRANSLATIONS['ru']).btn_respond_back||'Откликнуться'; btn.disabled=false;
         closeModal('cargoOverlay');
@@ -1500,7 +1500,7 @@ function doRespond(){
         } else if(detail === 'Already responded'){
           showToastWarn((TRANSLATIONS[lang]||TRANSLATIONS['ru']).warn_already_responded||'⚠️ Вы уже откликались на этот груз');
         } else if(detail === 'Authorization required' || detail === 'Invalid or expired token' || detail.toLowerCase().includes('token')){
-          if(typeof doLogout==='function')doLogout();
+          if(typeof doLogout==='function')doLogout('local');
           else if(setToken(null)!==false)localStorage.removeItem('ch_user');
           closeModal('cargoOverlay');
           if(typeof openAuth==='function') openAuth('login');
@@ -1801,7 +1801,7 @@ function _clearPasswordInputs(){
   }
 }
 function _clearCredentialSession(){
-  if(typeof doLogout==='function')doLogout();
+  if(typeof doLogout==='function')doLogout('local');
   else{if(typeof setToken==='function')setToken(null);user=null;currentUserId=null;_lsDel('ch_user');}
   _clearPasswordInputs();
 }
@@ -2269,13 +2269,15 @@ function showUserState(){
   if(typeof window!=='undefined')window.CaucasLegal?.start?.();
   const od=document.getElementById('onlineDot');if(od)od.style.display='inline-block';
 }
-function doLogout(){
+function doLogout(reason='explicit'){
   if(typeof appSession!=='undefined' && appSession && !appSession.current())return;
+  const departing=reason==='explicit' && typeof revokeDepartingSession==='function' ? getToken() : null;
   if(typeof _clearPasswordInputs==='function')_clearPasswordInputs();
   if(typeof resetCabinetState==='function')resetCabinetState(true);
   if(typeof resetNotifications==='function')resetNotifications();
   if(typeof _stopTelegramPolling==='function')_stopTelegramPolling();
   if(typeof setToken==='function' && setToken(null)===false)return;
+  const revoked=departing ? revokeDepartingSession(departing) : undefined;
   currentUserId=null;
   user=null;
   if(typeof window!=='undefined')window.CaucasMarketplace?.sync?.();
@@ -2303,6 +2305,7 @@ function doLogout(){
   closeModal('profileOverlay');
   if(typeof syncLoadsFromServer==='function')syncLoadsFromServer();
   if(typeof loadTransportOffers==='function')loadTransportOffers();
+  return revoked;
 }
 function openProfile(){
   if(!user){openAuth('login');return;}
@@ -2489,7 +2492,7 @@ async function doPostLoad(){
     if(!r?.ok || !r.load?.serverId){
       if(typeof window!=='undefined'&&window.CaucasLegal?.handleError?.(r?.detail))return;
       if(r?.error==='session_expired'){
-        if(typeof doLogout==='function')doLogout();
+        if(typeof doLogout==='function')doLogout('local');
         else if(typeof setToken==='function')setToken(null);
         showToastWarn(T.warn_login||'Войдите в аккаунт');openAuth('login');
       } else if(r?.error==='limit_exceeded' && typeof showLimitModal==='function'){
@@ -6792,7 +6795,7 @@ function _isTokenValid(tok){
       .then(r=>{
         if(!_sameRestoreSession()) return null;
         if(r.status===401||r.status===403){
-          if(typeof doLogout==='function')doLogout();
+          if(typeof doLogout==='function')doLogout('local');
           else{_lsDel('ch_user');localStorage.removeItem('ch_token');user=null;currentUserId=null;}
           return null;
         }
@@ -7568,7 +7571,7 @@ async function doDeleteAccount(){
     }
 
     // Успешное удаление — чистим сессию
-    if(typeof doLogout==='function')doLogout();
+    if(typeof doLogout==='function')doLogout('local');
     else if(setToken(null)!==false)localStorage.removeItem('ch_user');
     closeModal('deleteAccountOverlay');
     // Показываем прощальное сообщение и редирект на главную

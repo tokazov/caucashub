@@ -137,3 +137,73 @@ test('History restore rechecks the current session after removing the private do
   assert.equal(keys.get('ch_token'),changed?'session-B':'session-A');
  }
 });
+
+// Run the real confirm handler together with the real API session guard.
+// Only the transport and unrelated DOM controls are replaced.
+function signedOutTab(locale='ru'){
+ const h=tab(),{c,keys}=h;
+ const pending=Promise.withResolvers(),requests=[],warnings=[];
+ keys.set('ch_user','profile-A');
+ c.document.getElementById=()=>({style:{}});
+ Object.assign(c,{
+  lang:locale,TRANSLATIONS:{ru:{},ge:{}},user:{userId:1},currentUserId:1,
+  closeModal(){},showToastWarn:message=>warnings.push(message),
+  fetch:(url,options)=>{requests.push({url,options});return pending.promise;}
+ });
+ vm.runInContext(main.slice(main.indexOf('function doLogout('),main.indexOf('function openProfile(){')),c);
+ return {...h,pending,requests,warnings};
+}
+
+test('explicit logout clears local state synchronously and revokes only the departing session',async()=>{
+ for(const status of [200,401]){
+  const {c,keys,pending,requests,warnings}=signedOutTab();
+  const revoked=status===200?c.doLogout():c.client.logout();
+  assert.equal(c.user,null);assert.equal(c.currentUserId,null);
+  assert.equal(keys.size,0);assert.equal(c.getToken(),null);
+  c.doLogout();
+  assert.equal(requests.length,1);
+  const {url,options}=requests[0];
+  assert.equal(new URL(url).pathname,'/api/auth/logout');assert.equal(new URL(url).search,'');
+  assert.equal(options.method,'POST');assert.equal(options.body,undefined);
+  assert.equal(options.headers.Authorization,'Bearer session-A');
+  assert.equal(options.keepalive,true);assert.equal(options.redirect,'error');
+  assert.equal(options.cache,'no-store');assert.equal(options.credentials,'omit');
+  pending.resolve({status,json:async()=>({ok:status===200})});
+  assert.equal(await revoked,true);assert.deepEqual(warnings,[]);
+ }
+});
+
+test('failed logout gives a localized warning without restoring credentials, retrying or showing raw errors',async()=>{
+ for(const locale of ['ru','ge'])for(const failure of ['offline','invalid','server']){
+  const {c,keys,pending,requests,warnings}=signedOutTab(locale);
+  const revoked=c.doLogout();
+  if(failure==='offline')pending.reject(Error('private response'));
+  else pending.resolve({status:failure==='invalid'?200:503,json:async()=>({ok:false,message:'private response'})});
+  assert.equal(await revoked,false);assert.equal(keys.size,0);assert.equal(c.user,null);
+  assert.equal(requests.length,1);assert.equal(warnings.length,1);
+  assert.match(warnings[0],locale==='ru'?/не подтверждено/:/ვერ დადასტურდა/);
+  assert.doesNotMatch(warnings[0],/session-A|private response/);
+ }
+});
+
+test('late logout failure cannot warn or sign out a new login on this or another tab',async()=>{
+ for(const remote of [false,true]){
+  const {c,keys,pending,requests,warnings}=signedOutTab();
+  const revoked=c.doLogout();
+  if(remote)keys.set('ch_token','session-B');else c.setToken('session-B');
+  keys.set('ch_user','profile-B');
+  pending.reject(Error('offline'));
+  assert.equal(await revoked,false);assert.deepEqual(warnings,[]);
+  assert.equal(keys.get('ch_token'),'session-B');assert.equal(keys.get('ch_user'),'profile-B');
+  assert.equal(requests.length,1);
+ }
+});
+
+test('expired and retired sessions never dispatch a logout request',()=>{
+ const {c,keys,requests}=signedOutTab();
+ c.doLogout('local');assert.equal(keys.size,0);assert.equal(requests.length,0);
+ const other=signedOutTab();
+ other.keys.set('ch_token','session-B');other.keys.set('ch_user','profile-B');
+ other.c.doLogout();assert.equal(other.requests.length,0);
+ assert.equal(other.keys.get('ch_token'),'session-B');assert.equal(other.keys.get('ch_user'),'profile-B');
+});

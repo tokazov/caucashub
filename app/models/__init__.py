@@ -17,3 +17,4 @@ from .notification import Notification as Notification, NotificationDelivery as 
 from .conversation import Conversation as Conversation
 from .chat_message import ChatMessage as ChatMessage
 from app.models.legal import PlatformLegalAcceptance, OrderAgreementVersion, OrderAgreementConfirmation
+from .session_revocation import SessionRevocation as SessionRevocation

@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy import select, delete, func
 from app.database import get_db
 from app.models.user import User, UserRole, ResetCode
+from app.models.session_revocation import SessionRevocation
 from app.config import settings
 from app.services.admin_auth import admin_secret_matches
 from pydantic import BaseModel, Field
@@ -167,28 +168,64 @@ def _verify_password(password: str, encoded: str | None) -> bool:
 def create_token(user_id: int, password_changed_at: datetime | None = None, password_version: int = 0):
     now = _utcnow()
     return jwt.encode(
-        {"sub": str(user_id), "exp": now + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES),
+        {"sub": str(user_id), "jti": secrets.token_urlsafe(24), "exp": now + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES),
          "iat": int(now.timestamp()), "pwdv": _password_version(password_changed_at),
          "ver": password_version},
         settings.SECRET_KEY, algorithm=settings.ALGORITHM,
     )
 
 
+def _session_digest(token: str) -> str:
+    # Use the signed header and claims, including jti for new sessions.
+    # Old tokens issued without jti can also be signed out individually.
+    return hashlib.sha256(token.rsplit(".", 1)[0].encode("utf-8")).hexdigest()
+
+
+def _verified_session(credentials: HTTPAuthorizationCredentials):
+    try:
+        payload = jwt.decode(credentials.credentials, settings.SECRET_KEY, algorithms=[settings.ALGORITHM],
+                             options={"require_exp": True})
+        user_id = int(payload["sub"])
+        issued = payload.get("iat")
+        if isinstance(issued, bool) or not isinstance(issued, (int, float)) or not math.isfinite(issued):
+            raise ValueError("Missing issuance time")
+        expires = datetime.fromtimestamp(int(payload["exp"]), timezone.utc)
+        return user_id, payload, expires
+    except (JWTError, KeyError, ValueError, TypeError, OSError, OverflowError):
+        raise HTTPException(status_code=401, detail="Invalid or expired token") from None
+
+
+@router.post("/logout")
+async def logout(
+    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+    db: AsyncSession = Depends(get_db),
+):
+    # Idempotent even for overlapping logout requests. Do not invalidate other logins.
+    _, _, expires = _verified_session(credentials)
+    if db.get_bind().dialect.name == "sqlite":
+        from sqlalchemy.dialects.sqlite import insert
+    else:
+        from sqlalchemy.dialects.postgresql import insert
+    marker = insert(SessionRevocation).values(
+        digest=_session_digest(credentials.credentials), expires_at=expires)
+    await db.execute(marker.on_conflict_do_nothing(index_elements=["digest"]))
+    # Keep a margin for clock skew and the JWT expiry second.
+    await db.execute(delete(SessionRevocation).where(
+        SessionRevocation.expires_at < _utcnow() - timedelta(days=1)))
+    await db.commit()
+    return {"ok": True}
+
+
 async def require_user(
     credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
     db: AsyncSession = Depends(get_db),
 ) -> User:
-    try:
-        payload = jwt.decode(credentials.credentials, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-        user_id = int(payload.get("sub"))
-        issued = payload.get("iat")
-        if isinstance(issued, bool) or not isinstance(issued, (int, float)) or not math.isfinite(issued):
-            raise ValueError("Missing issuance time")
-    except (JWTError, ValueError, TypeError):
-        raise HTTPException(status_code=401, detail="Invalid or expired token")
-    user = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
+    user_id, payload, _ = _verified_session(credentials)
+    revoked = select(SessionRevocation.digest).where(
+        SessionRevocation.digest == _session_digest(credentials.credentials)).exists()
+    user = (await db.execute(select(User).where(User.id == user_id, ~revoked))).scalar_one_or_none()
     if user is None:
-        raise HTTPException(status_code=401, detail="User not found")
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
     if user.is_deleted:
         raise HTTPException(status_code=401, detail="Аккаунт удалён")
     if not user.is_active:
@@ -202,7 +239,7 @@ async def require_user(
         # Preserve existing legacy sessions until an actual new password change.
         # The additive counter then revokes every legacy token, even in the same second.
         changed_second = int(_as_utc(changed).timestamp()) if changed is not None else None
-        valid = (user.password_version or 0) == 0 and (changed_second is None or issued >= changed_second)
+        valid = (user.password_version or 0) == 0 and (changed_second is None or payload["iat"] >= changed_second)
     if not valid:
         raise HTTPException(status_code=401, detail="Сессия устарела — войдите заново")
     return user

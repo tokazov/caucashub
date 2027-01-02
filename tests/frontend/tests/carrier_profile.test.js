@@ -198,7 +198,7 @@ function logoutActual(h){
  const{context,fields,code}=h;
  for(const id of ['btnLogin','btnReg','userAvatar','ordersList','ordersEmpty','authBtns','onlineDot'])
   fields[id]={style:{},innerHTML:''};
- const start=code.indexOf('function doLogout()');
+ const start=code.indexOf('function doLogout(');
  vm.runInContext(code.slice(start,code.indexOf('function openProfile()',start)),context);
  context.doLogout();
 }

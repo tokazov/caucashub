@@ -36,7 +36,7 @@ function auth(path){
  vm.runInContext(source.slice(start,end),context);
  const cool=source.indexOf('// Recovery resend cooldown applies only after a confirmed request.');
  vm.runInContext(source.slice(cool,source.indexOf('window.dealAction =',cool)),context);
- const logout=source.indexOf('function doLogout(){'),logoutEnd=source.indexOf('function openProfile(){',logout);
+ const logout=source.indexOf('function doLogout('),logoutEnd=source.indexOf('function openProfile(){',logout);
  vm.runInContext(source.slice(logout,logoutEnd),context);
  const open=source.indexOf('function openAuth('),openEnd=source.indexOf('// ── PASSWORD RECOVERY & CHANGE',open);
  vm.runInContext(source.slice(open,openEnd),context);

@@ -5,11 +5,12 @@ TransportSubscription — подписка грузовладельца на т�
 - Грузовладелец подписывается на маршрут
 - Уведомление приходит когда перевозчик публикует TransportOffer по этому маршруту
 """
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Index
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 from app.database import Base
 
+ACTIVE_ROUTE_INDEX = "uq_transport_subscriptions_active_route"
 TRANSPORT_SUBSCRIPTION_LIMIT = 50  # safety-cap
 
 
@@ -36,3 +37,14 @@ class TransportSubscription(Base):
     last_notified_at = Column(DateTime(timezone=True), nullable=True)
 
     user = relationship("User")
+
+    __table_args__ = (
+        Index(ACTIVE_ROUTE_INDEX, user_id, from_city, to_city, unique=True,
+              postgresql_where=is_active.is_(True), sqlite_where=is_active.is_(True)),
+    )
+
+
+def same_transport_route(a, b, origin, destination):
+    """Use the matcher's city identities and preserve literal matches for opaque labels."""
+    from app.services.city_identity import same_city
+    return (a == origin or same_city(a, origin)) and (b == destination or same_city(b, destination))

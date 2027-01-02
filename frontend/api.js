@@ -55,6 +55,27 @@ function setToken(t){
   return true;
 }
 
+// Local credentials have already been cleared. Never read a replacement
+// session for this POST, retry it under a different identity or log its data.
+async function revokeDepartingSession(token){
+  const revision=appSession?.stamp();
+  try{
+    const response=await fetch(API_BASE+'/api/auth/logout',{
+      method:'POST',headers:{Authorization:'Bearer '+token},
+      credentials:'omit',cache:'no-store',redirect:'error',keepalive:true,
+      signal:AbortSignal.timeout(10000)
+    });
+    if(response.status===401 || (response.status===200 && (await response.json())?.ok===true))return true;
+  }catch{}
+  if((!appSession || (appSession.stamp()===revision && appSession.current())) &&
+     !getToken() && typeof showToastWarn==='function'){
+    showToastWarn(typeof lang!=='undefined' && lang==='ge'
+      ? 'ბრაუზერიდან გამოხვედით. სერვერზე სესიის დასრულება ვერ დადასტურდა.'
+      : 'Вы вышли в этом браузере. Завершение сессии на сервере не подтверждено.');
+  }
+  return false;
+}
+
 async function apiRequest(method, path, body=null, extraHeaders={}){
   const headers = { 'Content-Type': 'application/json', ...extraHeaders };
   const token = getToken();
@@ -175,7 +196,10 @@ const CaucasAPI = {
 
   logout(){
     if(typeof doLogout==='function') return doLogout();
-    if(setToken(null)!==false) localStorage.removeItem('ch_user');
+    const departing=getToken();
+    if(setToken(null)===false)return;
+    localStorage.removeItem('ch_user');
+    if(departing)return revokeDepartingSession(departing);
   },
 
   // ── LOADS ───────────────────────────────────────────
