@@ -261,9 +261,28 @@ async def prepare_schema(engine, *, verify_application=False, bootstrap_empty=Fa
             await connection.run_sync(prepare_transport_bump)
             await connection.run_sync(prepare_legal_workflow)
             await connection.run_sync(prepare_notification_preferences)
+            await connection.run_sync(prepare_session_revocations)
+            await connection.run_sync(prepare_active_transport_routes)
             from app.services.schema_readiness import verify_connection
             await connection.run_sync(verify_connection)
     return source_result
+
+
+def _apply_release_revision(connection, name):
+    path = Path(__file__).resolve().parents[1] / 'alembic/versions' / (name + '.py')
+    spec = importlib.util.spec_from_file_location(name + '_release_migration', path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    migration.op = Operations(MigrationContext.configure(connection))
+    return migration.upgrade()
+
+
+def prepare_session_revocations(connection):
+    return _apply_release_revision(connection, '035_session_revocations')
+
+
+def prepare_active_transport_routes(connection):
+    return _apply_release_revision(connection, '036_active_transport_routes')
 
 
 def prepare_notification_preferences(connection):

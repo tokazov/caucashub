@@ -42,12 +42,19 @@ async def structure(ctx):
         for table in Base.metadata.sorted_tables:
             if table.name in TABLES:
                 continue
+            indexes = inspector.get_indexes(table.name)
+            # SQLite reflects a partial index predicate as a TextClause.
+            # Compare the complete SQL, not the object's allocation address.
+            for index in indexes:
+                options = index.get("dialect_options", {})
+                if options.get("sqlite_where") is not None:
+                    options["sqlite_where"] = str(options["sqlite_where"])
             result[table.name] = {
                 "columns": [column for column in inspector.get_columns(table.name)
                             if not (table.name == "deals" and column["name"] == FLAG)],
                 "pk": inspector.get_pk_constraint(table.name), "fk": inspector.get_foreign_keys(table.name),
                 "unique": inspector.get_unique_constraints(table.name), "checks": inspector.get_check_constraints(table.name),
-                "indexes": inspector.get_indexes(table.name)}
+                "indexes": indexes}
         return repr(result)
     async with ctx["engine"].connect() as connection:
         return await connection.run_sync(catalog)
