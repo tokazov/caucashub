@@ -25,6 +25,18 @@ def _verify_route_index(connection):
     name = 'transport_subscriptions'
     try:
         dialect = connection.dialect.name
+        if dialect == 'sqlite':
+            # SQLAlchemy index reflection issues PRAGMAs. Startup and health
+            # must remain SELECT-only. Accept both metadata and 036's DDL.
+            sql = connection.scalar(text(
+                "SELECT sql FROM sqlite_master WHERE type='index' AND name=:idx AND tbl_name=:tbl"
+            ), {'idx': ACTIVE_ROUTE_INDEX, 'tbl': name})
+            definition = ' '.join((sql or '').lower().split())
+            prefix = (f"create unique index {ACTIVE_ROUTE_INDEX} on {name} "
+                      "(user_id, from_city, to_city) where is_active is ")
+            if definition not in (prefix + '1', prefix + 'true'):
+                raise SchemaNotReady("Active transport route uniqueness unavailable")
+            return
         index = next((i for i in inspect(connection).get_indexes(name)
                       if i['name'] == ACTIVE_ROUTE_INDEX), None)
         if (not index or not index['unique']
@@ -32,7 +44,7 @@ def _verify_route_index(connection):
             raise SchemaNotReady("Active transport route uniqueness unavailable")
         where = str(index.get('dialect_options', {}).get(dialect + '_where', ''))
         predicate = ' '.join(where.lower().strip('() ').split())
-        if predicate != 'is_active is true' and not (dialect == 'sqlite' and predicate == 'is_active is 1'):
+        if predicate != 'is_active is true':
             raise SchemaNotReady("Active transport route predicate unavailable")
         if dialect == 'postgresql' and not connection.scalar(text(
             "SELECT indisvalid AND indisready FROM pg_index "

@@ -123,3 +123,10 @@ async def test_upgrade_and_readiness_preserve_markers(notification_db):
         await conn.execute(text("DROP INDEX uq_transport_subscriptions_active_route"))
     with pytest.raises(SchemaNotReady):
         await verify_application_schema(engine)
+    async with engine.begin() as conn:
+        await conn.execute(text(
+            "CREATE UNIQUE INDEX uq_transport_subscriptions_active_route "
+            "ON transport_subscriptions (user_id, from_city, to_city) WHERE is_active IS FALSE"
+        ))
+    with pytest.raises(SchemaNotReady):
+        await verify_application_schema(engine)
